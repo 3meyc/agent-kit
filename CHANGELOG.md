@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-11-30 — twenty-second `stable`
+
+`stable` points at the commit that adds this entry. ask known facts at once, no interactive commands from the chat, landings and issues read from git, removed backlog rows stay removed
+
 - session: a sub-session's commit no longer prints `parent-files:` for every file it holds when `kit.json` has no `parentFiles`. `parentOwned` read an empty glob list the way a `match` list reads it, as every path; an empty or missing `parentFiles` now owns nothing, and only top-level `<paths.sdlc>/*.md` stay the main session's (#57).
 - session: rows `/backlog pick` and `expire` removed stay removed after a merge. `<paths.sdlc>/backlog.md` no longer merges by union, which kept both sides of a conflicting hunk and so brought removed rows back when another branch had appended a row beside them. It merges as text; `worktree-flow regenerate` settles a conflicted backlog by the rows' Source (a row either side removed stays removed, a row either side added lands once) and stages it, and `/close-out` and `/close-siblings` send a backlog conflict there. Since a merge reads the attributes of the branch checked out, the `worktree-setup` hook and `worktree-flow conflicts` set `merge=text` for the backlog in the clone's `.git/info/attributes`, so a branch cut before the union line went merges the same way; `conflicts` names a union line still in `.gitattributes`, and `/backlog triage`, `pick` and `expire` delete it (#56).
 - core: always-on chat rule 12: a fact the user likely knows (a count, a weight, a size) is asked in the reply where it comes up, even while work goes on with an estimate, never filled in silently and asked later. The Tooling limits table gains a row for interactive commands in the desktop app: the chat's `!` input cannot send keystrokes, so a Y/n prompt, `gh auth login`/`refresh` or a password hangs; use a non-interactive flag, else a terminal tab opened with the terminal tools and linked, or the user's own terminal. The worst-case core SessionStart output grows from 6,948 to 7,422 of its 8,000 characters.
