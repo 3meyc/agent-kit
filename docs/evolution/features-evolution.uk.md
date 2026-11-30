@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.1.0
-last_verified: 2026-11-23
+version: 1.2.0
+last_verified: 2026-11-30
 ---
 
 # Як зростали функції
@@ -92,8 +92,15 @@ flowchart TD
   subgraph r21["21-й stable, 11-23"]
     parityIgnore["[core] Перевірка паритету docs пропускає шляхи<br/>тека сторінок лише українською проходить"]
   end
+  subgraph r22["22-й stable, 11-30"]
+    landingsGit["[session] Злиття перевіряються в git<br/>issues, які виправляє злиття, названі й закриті"]
+    knownFacts["[core] Відомі факти питаємо одразу<br/>жодних інтерактивних команд із чату"]
+    backlogRows["[session] Видалені рядки backlog лишаються видаленими<br/>конфлікт backlog зливається за рядками"]
+    landingsGit --> knownFacts --> backlogRows
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
+  r21 --> r22
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -101,9 +108,9 @@ flowchart TD
   classDef frameworks fill:#d8f5a2,stroke:#66a80f,color:#3a5f0b
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts core
   class sdlcLessons,gapIssuesF sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows session
   class shortNames frameworks
   class firstPlugins,gitDep,docsCatch infrastructure
 ```
@@ -149,3 +156,6 @@ flowchart TD
 | Triage in verdict order, Open | 2026-11-19 | CHANGELOG 2026-11-20, дев'ятнадцятий `stable` |
 | Docs catch up with the 19th stable | 2026-11-20 | CHANGELOG 2026-11-20, двадцятий `stable` |
 | Docs parity can leave paths out | 2026-11-23 | CHANGELOG 2026-11-23, двадцять перший `stable` |
+| Landings read from git | 11-25 → 11-26 | CHANGELOG 2026-11-30, двадцять другий `stable` |
+| Known facts asked at once | 2026-11-26 | CHANGELOG 2026-11-30, двадцять другий `stable` |
+| Removed backlog rows stay removed | 2026-11-27 | CHANGELOG 2026-11-30, двадцять другий `stable` |

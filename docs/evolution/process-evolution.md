@@ -1,7 +1,7 @@
 ---
 id: process-evolution
-version: 1.0.0
-last_verified: 2026-11-20
+version: 1.0.1
+last_verified: 2026-11-30
 ---
 
 # How the way of working grew
