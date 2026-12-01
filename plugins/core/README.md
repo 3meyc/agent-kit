@@ -33,7 +33,7 @@ quietly when its id is listed.
 | 4 | `shell-deletions` | PreToolUse and PostToolUse Bash, PowerShell | Snapshots tracked files a script-running command deletes, for the session ledger; the only hook that does (the session plugin's former copy is gone) | `ledger` is not `true`, the command runs no script, or `hooks.off` lists it or `ledger-shell-deletions`, the former copy's id |
 | 5 | `codegraph-sync` | PreToolUse Bash, PowerShell, CodeGraph MCP tools | Syncs a linked worktree's own CodeGraph index before a query reads it | no `.codegraph/codegraph.db` in the worktree, or no `codegraph` CLI |
 | 6 | `rtk-rewrite` | PreToolUse Bash, PowerShell | Hands the call to RTK's own hook (`rtk hook claude`) and passes its answer on: a command RTK has a filter for runs as `rtk <command>`, so its output reaches the agent compressed. RTK answers `allow` only for a command the user's own permission rules already allow | no `rtk` binary, or a settings file (user, project, local) still runs `rtk hook claude` itself |
-| 7 | `codegraph-prompt` | UserPromptSubmit | Hands the prompt to CodeGraph's own hook (`codegraph prompt-hook`), which adds CodeGraph context to a prompt about code structure | no `.codegraph/` at or above the working folder, no `codegraph` CLI, or a settings file still runs `codegraph prompt-hook` itself |
+| 7 | `codegraph-prompt` | UserPromptSubmit | Hands the prompt to CodeGraph's own hook (`codegraph prompt-hook`), run in the session's working folder, and shapes its answer: the full block (verbatim source, call paths) passes only when the prompt names a symbol or file CodeGraph matched — a code-shaped name (`parseToken`, `load_store`) or one written as code (`` `plan` ``, `plan(`) as a whole word, or a file's base name with its extension as a path segment; any other answer becomes one line naming up to three matched symbols and pointing to `codegraph_explore`, or nothing when none matched. CodeGraph's "different git worktree" notice is dropped when the index belongs to the session's own worktree | no `.codegraph/` at or above the working folder, no `codegraph` CLI, or a settings file still runs `codegraph prompt-hook` itself |
 | 8 | `tools-check` | SessionStart | One short note when rtk, CodeGraph or Fallow is missing or off the pin in [tools.json](tools.json), offering `/core:kit-tools`; probed at most once a day (cached by pin in the plugin's data folder) | every tool is at its pin, or the session restarted after a compaction |
 
 Hooks 4 to 6 share one PreToolUse process for shell calls (`hooks/shell-pre.mjs`), so a shell
@@ -47,9 +47,10 @@ delete your own entry the kit hook stands aside, so the tool never runs twice. R
 matches `Bash` only, so PowerShell calls skip it; hook 6 matches both. Without the entry rtk
 prints `No hook installed — run rtk init -g` on every command; `kit tools` silences it with
 `[hooks] suppress_hook_warning = true` in rtk's config.toml (the file `rtk config` names), or add
-that line yourself. Do not run `rtk init -g`: it writes the entry back, and then you delete it again. Whether CodeGraph adds context to a given prompt is
-CodeGraph's choice; the kit only passes its answer on _(unverified: no prompt tried so far got an
-answer from `codegraph prompt-hook` 1.6.2)_.
+that line yourself. Do not run `rtk init -g`: it writes the entry back, and then you delete it again. Whether CodeGraph answers a given prompt is
+CodeGraph's choice: 1.6.2 sends its full block for any prompt with a structural word ("how",
+"where", "call", in many languages), so chat prompts got source dumps until hook 7 began to shape
+them (#58).
 
 ## Commands
 

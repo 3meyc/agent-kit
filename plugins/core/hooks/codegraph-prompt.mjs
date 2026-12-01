@@ -7,12 +7,17 @@
  * returns at once and says nothing. While a settings file still holds a `codegraph prompt-hook`
  * entry (the user's own, written by hand or by an installer), this hook stands aside, so the
  * context is never added twice. Never blocks the prompt; a failure is one stderr line.
+ *
+ * CodeGraph runs in the session's working folder (its worktree check compares its own process
+ * folder with the index root), and its answer is shaped by `codegraph-answer.mjs`: the full
+ * source block only when the prompt names a matched symbol or file exactly, else one pointer line.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit, rootFor } from "../lib/kit-config.mjs";
+import { sameWorktree, shapeAnswer } from "./codegraph-answer.mjs";
 import { ownHookPresent, settingsFiles } from "./own-hooks.mjs";
 
 export const HOOK_ID = "codegraph-prompt";
@@ -32,9 +37,12 @@ export function indexedRoot(dir, exists = existsSync) {
   }
 }
 
-/** Run `codegraph prompt-hook` with `payload` on stdin; `.cmd` shims need a shell on Windows. */
-function runCodegraph(payload) {
-  const options = { input: payload, encoding: /** @type {const} */ ("utf8"), timeout: TIMEOUT_MS };
+/**
+ * Run `codegraph prompt-hook` in `cwd` with `payload` on stdin; `.cmd` shims need a shell on Windows.
+ * @param {string} payload @param {string} cwd
+ */
+function runCodegraph(payload, cwd) {
+  const options = { input: payload, cwd, encoding: /** @type {const} */ ("utf8"), timeout: TIMEOUT_MS };
   return isWindows
     ? spawnSync("codegraph prompt-hook", { ...options, shell: true })
     : spawnSync("codegraph", ["prompt-hook"], options);
@@ -44,15 +52,16 @@ function runCodegraph(payload) {
  * CodeGraph's answer for this prompt (text for the hook's stdout), or "" when there is none.
  * @param {{ prompt?: unknown, cwd?: string }} input
  * @param {import("../lib/kit-config.mjs").Kit} config
- * @param {{ spawn?: (payload: string) => import("node:child_process").SpawnSyncReturns<string>, files?: string[], exists?: (path: string) => boolean }} [deps]
+ * @param {{ spawn?: (payload: string, cwd: string) => import("node:child_process").SpawnSyncReturns<string>, files?: string[], exists?: (path: string) => boolean, realpath?: (path: string) => string }} [deps]
  */
-export function run(input, config, { spawn = runCodegraph, files, exists = existsSync } = {}) {
+export function run(input, config, { spawn = runCodegraph, files, exists = existsSync, realpath } = {}) {
   if (hookOff(HOOK_ID, config)) return "";
   if (typeof input?.prompt !== "string" || input.prompt.trim() === "") return "";
   const cwd = input.cwd ?? process.cwd();
-  if (!indexedRoot(cwd, exists)) return "";
+  const root = indexedRoot(cwd, exists);
+  if (!root) return "";
   if (ownHookPresent(OWN_HOOK, files ?? settingsFiles(rootFor(cwd)))) return "";
-  const result = spawn(JSON.stringify(input));
+  const result = spawn(JSON.stringify(input), resolve(cwd));
   if (result.error && /** @type {NodeJS.ErrnoException} */ (result.error).code === "ENOENT") return "";
   if (result.error) throw result.error;
   const stderr = String(result.stderr ?? "");
@@ -60,7 +69,8 @@ export function run(input, config, { spawn = runCodegraph, files, exists = exist
     if (/not recognized|not found/i.test(stderr)) return "";
     throw new Error(stderr.trim().split(/\r?\n/)[0] || `codegraph prompt-hook exited ${result.status}`);
   }
-  return String(result.stdout ?? "");
+  const same = sameWorktree(cwd, root, { exists, ...(realpath && { realpath }) });
+  return shapeAnswer(String(result.stdout ?? ""), input.prompt, { sameWorktree: same });
 }
 
 if (isDirectRun(import.meta.url)) {
