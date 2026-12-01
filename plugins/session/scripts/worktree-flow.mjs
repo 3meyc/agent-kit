@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { isDirectRun, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 import { escapeRegExp, inLedger, readKit } from "../lib/kit-config.mjs";
+import { backlogPath, ensureBacklogMerge, mergeBacklog, unionLineNote } from "./backlog-merge.mjs";
 import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
 
 /**
@@ -19,7 +20,7 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *   worktree-flow conflicts [--json] predicted merge conflicts with the base and every active worktree
  *   worktree-flow land [--dry-run]   fast-forward the base to this branch; never merges, never pushes
  *   worktree-flow land --dry-run --report   the same dry run, exiting 0 on a refusal too (close-out's preload)
- *   worktree-flow regenerate [--dry-run]    rebuild conflicted generated files by `kit.json` `regenerate`
+ *   worktree-flow regenerate [--dry-run]    merge a conflicted backlog by its rows; rebuild conflicted generated files by `kit.json` `regenerate`
  *   worktree-flow remove <path>      remove a clean worktree whose commits are all in its base
  *   worktree-flow stale-remote [--base <b>] [--landing] [<branch>...]
  *                                    which branches on origin the base already holds; deletes nothing
@@ -556,6 +557,12 @@ function cmdAdopt({ args, cwd }) {
 
 function cmdConflicts({ flags, cwd }) {
   const { me, all } = current(cwd);
+  // Before any merge the landing flows make: the clone merges the backlog as text (#56).
+  const backlog = ensureBacklogMerge(me.path);
+  // On stderr under --json, so the report stays one JSON array.
+  const note = flags.has("--json") ? console.error : console.log;
+  if (backlog.error) note(backlog.error);
+  if (backlog.union) note(unionLineNote(backlog.sdlc));
   const report = conflictsOf(me, all, cwd);
   if (flags.has("--json")) return console.log(JSON.stringify(report, null, 2));
   if (report.length === 0) return console.log("no base and no other active worktree to compare with");
@@ -909,11 +916,38 @@ export function regeneratePlan(unmerged, rules) {
   return { steps, left: unmerged.filter((path) => !taken.has(path)) };
 }
 
+/**
+ * Merge a conflicted `<paths.sdlc>/backlog.md` by its rows from git's three stages, write and
+ * stage it; a refusal leaves it conflicted and says why. `--dry-run` reports which of the two.
+ * @param {string} top @param {string} path @param {boolean} dryRun
+ */
+function regenerateBacklog(top, path, dryRun) {
+  // Untrimmed, and null for a stage git lacks (no base in add/add, no side in modify/delete).
+  const stage = (n) => {
+    const shown = spawnSync("git", ["show", `:${n}:${path}`], { cwd: top, encoding: "utf8" });
+    return shown.status === 0 ? shown.stdout : null;
+  };
+  const merged = mergeBacklog({ base: stage(1), ours: stage(2), theirs: stage(3) });
+  if ("refused" in merged) return console.log(`${dryRun ? `would leave ${path}` : `${path} left`} conflicted: ${merged.refused}`);
+  if (dryRun) return console.log(`would merge ${path} by its rows`);
+  writeFileSync(join(top, ...path.split("/")), merged.text);
+  const added = git(["add", "--", path], top);
+  if (!added.ok) fail(added.err);
+  return console.log(`merged ${path} by its rows; staged`);
+}
+
 function cmdRegenerate({ flags, cwd }) {
   const top = thisWorktree(cwd).path;
-  const unmerged = (gitOut(["diff", "--name-only", "--diff-filter=U"], top) ?? "").split("\n").filter(Boolean);
-  if (unmerged.length === 0) return console.log("no conflicted files");
-  const { steps, left } = regeneratePlan(unmerged, kitOf(top).regenerate);
+  // NUL-separated, so a path git would quote (non-ASCII) compares as written.
+  const conflicted = (gitOut(["diff", "--name-only", "--diff-filter=U", "-z"], top) ?? "").split("\0").filter(Boolean);
+  if (conflicted.length === 0) return console.log("no conflicted files");
+  const kit = kitOf(top);
+  const backlog = backlogPath(kit.paths.sdlc);
+  // A refused backlog stays conflicted: no kit.json rule may take it over (C4).
+  if (conflicted.includes(backlog)) regenerateBacklog(top, backlog, flags.has("--dry-run"));
+  const unmerged = conflicted.filter((path) => path !== backlog);
+  if (unmerged.length === 0) return undefined;
+  const { steps, left } = regeneratePlan(unmerged, kit.regenerate);
   if (steps.length === 0) return console.log(`no kit.json regenerate rule matches the conflicted files: ${unmerged.join(", ")}`);
   for (const step of steps) {
     if (flags.has("--dry-run")) {
@@ -976,9 +1010,11 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
   worktree-flow conflicts [--json]        predicted merge conflicts with the base and every active worktree
   worktree-flow land [--dry-run]          fast-forward the base to this branch; never merges, never pushes
   worktree-flow land --dry-run --report   the same dry run, but a refusal is printed and exits 0
-  worktree-flow regenerate [--dry-run]    during a merge, rebuild each conflicted file a kit.json
-                                          regenerate rule matches (this branch's side, then the
-                                          rule's command) and stage it; other conflicts stay
+  worktree-flow regenerate [--dry-run]    during a merge, merge a conflicted <paths.sdlc>/backlog.md
+                                          by its rows (a removed row stays removed), and rebuild
+                                          each conflicted file a kit.json regenerate rule matches
+                                          (this branch's side, then the rule's command); stage
+                                          each; other conflicts stay
   worktree-flow remove <path | branch> [--drop-ledger]
                                           remove a clean worktree whose commits are all in its base
   worktree-flow stale-remote [--base <b>] [--landing] [--json] [<branch>...]

@@ -155,9 +155,10 @@ a file a neighbour touched there is flagged here too.
    `base: <base>`, or `git merge --no-edit <base>` when the app refuses that base. Resolve, run the
    project's checks, conclude the merge with `/git commit` (a conflicted path resolved by hand is
    `git add`ed by the user first; exit 7 names any left), and dry-run again. A conflicted
-   generated file is never resolved by hand: `worktree-flow regenerate` rebuilds each one a
-   `kit.json` `regenerate` rule names and stages it; resolve its sources first when they
-   conflict too. When the session
+   generated file or `<sdlc>/backlog.md` goes to `worktree-flow regenerate` first, never straight
+   to a hand edit: it merges the backlog by its rows and rebuilds each file a `kit.json`
+   `regenerate` rule names, staging each; resolve a generated file's sources first when they
+   conflict too. Only a backlog it leaves conflicted, saying why, is resolved by hand. When the session
    started in a worktree cut from an older commit (its SessionStart said `starts <n> commit(s)
    behind <base>` and it was not adopted), its work was done against older files: name that in
    the resume, and check the merged base's changes to the files this session touched
@@ -237,8 +238,9 @@ below; `adopt` steps past the files the SessionStart hooks already wrote (`.code
 ledger's `INDEX.md`). Its `prompt` names the files, what done looks like, and the entry point
 (`/sdlc:intent <new-slug>` for anything that needs an agreed outcome first), opening with
 `First run: worktree-flow adopt <base> — this worktree's base is <base>.`
-and closing with `When the work is done (after /sdlc:finish for an SDLC item), run /close-out.`
-Three proposals per turn at most; any further ones go to the record's `## Next`.
+and closing with `When the work is done (after /sdlc:finish for an SDLC item), run /close-out; it lands your branch on <base>.`
+Every sub-session brief says who lands its branch, this one or its parent when notified, so a
+finished branch never waits on a question the user may archive away. Three proposals per turn at most; any further ones go to the record's `## Next`.
 
 A **child with an open parent** (§ 2 step 6) proposes no cards and runs no triage: each follow-up
 goes to its record's `## Next` with its What and `— why:` (`/handoff`), and its § 5 recap names
