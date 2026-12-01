@@ -626,6 +626,19 @@ describe("worktree-flow in a real repository", () => {
     expect(listed).not.toContain("claude/w2");
   });
 
+  it("counts an untracked ledger record in a new .claude/ as the ledger's, not as dirty", () => {
+    const w1 = join(root, "w1");
+    mkdirSync(join(w1, ".claude", "ledger"), { recursive: true });
+    writeFileSync(join(w1, ".claude", "ledger", "2026-06-01-aaaaaaaa.md"), "# record\n");
+    try {
+      const row = JSON.parse(flow(join(root, "main"), "status", "--json").stdout).find((r) => r.branch === "claude/w1");
+      expect(row.dirty).toBe(0);
+      expect(row.dirtyLedger).toBe(1);
+    } finally {
+      rmSync(join(w1, ".claude"), { recursive: true, force: true });
+    }
+  });
+
   it("refuses to land while the base has commits the branch lacks", () => {
     const w2 = join(root, "w2");
     git(w2, "config", "branch.claude/w2.kitBase", "feat/MYAPP-APP-9");

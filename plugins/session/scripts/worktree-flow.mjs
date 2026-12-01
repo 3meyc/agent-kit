@@ -342,8 +342,13 @@ function baseOf(branch, ref, root, cwd) {
   return { base: guess, source: guess ? "guessed" : null };
 }
 
+/**
+ * Uncommitted files of a worktree, the ledger's apart. `-uall` lists each untracked file: the
+ * collapsed form shows a new `.claude/` as one row, which is not inside the ledger folder, so a
+ * worktree holding only an untracked ledger record would read as dirty.
+ */
 function dirtyCounts(path) {
-  const lines = (gitOut(["status", "--porcelain", "--untracked-files=normal"], path) ?? "").split("\n").filter(Boolean);
+  const lines = (gitOut(["status", "--porcelain", "--untracked-files=all"], path) ?? "").split("\n").filter(Boolean);
   const paths = lines.map((line) => line.slice(3));
   const kit = kitOf(path);
   const ledger = paths.filter((p) => inLedger(p.replace(/\/$/, ""), kit)).length;
