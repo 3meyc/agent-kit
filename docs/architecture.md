@@ -37,15 +37,19 @@ flowchart BT
   svelte --> core
   python --> core
   sdlc -. "optional" .-> session
+  styles
 
   classDef base fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#111827
   classDef kit fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827
+  classDef free fill:#f3f4f6,stroke:#6b7280,stroke-width:2px,stroke-dasharray:5 3,color:#111827
   class core base
   class sdlc,session,svelte,python kit
+  class styles free
 ```
 
-- Green: `core`, which every plugin needs
+- Green: `core`, which every plugin but `styles` needs
 - Violet: the plugins built on it
+- Grey, dashed: `styles`, opt-in output styles; needs no other plugin
 
 | ID | Plugin | Contains |
 | --- | --- | --- |
@@ -54,6 +58,7 @@ flowchart BT
 | 3 | `session` | Ledger hooks and scripts, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git` with the `git-ops` agent, `/ui-fixes`, worktree set-up and landing, the `evolution` pages |
 | 4 | `svelte` | Svelte 5 conventions |
 | 5 | `python` | Python conventions |
+| 6 | `styles` | The `styles:discussion` output style |
 
 ## What a project keeps
 

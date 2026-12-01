@@ -97,7 +97,9 @@ and enables the plugins in its committed `.claude/settings.json`; it installs no
 claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core@agent-kit --scope user
 ```
 
-Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `python`).
+Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `python`, `styles`).
+`styles` only makes the `styles:discussion` output style available; a project picks it with
+`outputStyle` in its `.claude/settings.json` ([styles](../plugins/styles/README.md)).
 
 Then the machine tools the kit's hooks use, each optional: rtk (compressed shell output), CodeGraph
 (a code graph) and Fallow (dead-code and duplication audits). In a Claude session run

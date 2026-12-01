@@ -19,6 +19,7 @@ flowchart TB
     session
     svelte
     python
+    styles
   end
   subgraph overlay["Overlay kit — optional, often private"]
     org["org plugin: rules, domain skills,<br/>tools package, CI workflows"]
@@ -34,7 +35,7 @@ flowchart TB
   classDef kit fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827
   classDef over fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#111827
   classDef proj fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#111827
-  class core,sdlc,session,svelte,python kit
+  class core,sdlc,session,svelte,python,styles kit
   class org over
   class manifest,own proj
 ```
@@ -60,6 +61,7 @@ Three layers, each with one owner:
 | 3 | `session` | Session ledger, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git`, `/ui-fixes`, worktree flow, commit script | `core` |
 | 4 | `svelte` | Svelte 5 runes, Vitest and accessibility conventions | `core` |
 | 5 | `python` | Python conventions | `core` |
+| 6 | `styles` | Opt-in output styles: `styles:discussion`, a thinking partner that takes a side and ends in keep, defer or drop | — |
 
 ## Quick start
 
