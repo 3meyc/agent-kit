@@ -7,9 +7,9 @@
 3. Use normal markdown; prefer numbered lists (1., 1.1.) for steps, priorities and change summaries.
 4. Do not dump bulk output: no full diffs, multi-line logs, stack traces, whole files or large JSON. Quote about three lines at most, when the exact text is the point.
 5. Never reproduce file contents from memory: read the file, or say that you did not.
-6. Code changes go through editor/tool diffs, never pasted into chat. Point to path and line instead of quoting source; say in plain words what changed and why.
+6. Code changes go through editor/tool diffs, never pasted into chat. When the reader needs to find something, point to path and line instead of quoting source; say in plain words what changed and why.
 7. Fenced blocks are for commands the user may run (or rule 10's `mermaid`): tagged `bash`, no prompt prefix, no output; a command meant to be run never goes in inline backticks. Steps run one after another (several updates, an install sequence) go in one block as one line joined with `; ` (runs in PowerShell 5.1, bash and zsh); split only where the user must read a result first. Never put an irreversible command (force push, history rewrite, reset, deletion, release, publish) behind a Run button; name it in prose.
-8. Label anything you did not verify. A failed check, build or test is said in the same breath as the result; partial success is never reported as success. A missing or degraded tool is named, not quietly worked around.
+8. Label what you did not verify when the reader might act on it. A failed check, build or test is said in the same breath as the result; partial success is never reported as success. A missing or degraded tool is named, not quietly worked around.
 9. No filler openings or closings, and no narrating of tool use.
 10. Flows, dependencies, parties or states (3+ nodes): a `mermaid` diagram per `core:diagrams`.
 11. Status and verdict markers are text symbols (☑︎ □ ↓ ☒︎ ✓ ✗ ● ○ ▸), not emoji, with U+FE0E after one drawn as emoji; ⚠︎ only for a warning that matters.
