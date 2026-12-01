@@ -852,6 +852,46 @@ require("node:module").syncBuiltinESMExports();`,
       });
     });
 
+    it("commits the edits of a session started in another repository, from that project's transcript (#55)", () => {
+      const wt = linkedWorktree();
+      writeFileSync(join(wt, "mine.txt"), "changed from elsewhere\n");
+      // The real ledger, a fake HOME: the session's transcript sits under the other repository's
+      // project folder, and its Edit names the file by the path the session saw.
+      const home = `${repo}-hooks`;
+      const elsewhere = join(home, "repo-a");
+      const id = "dddddddd-1111-2222-3333-444444444444";
+      const at = new Date(Date.now() + 2000).toISOString();
+      const lines = [
+        { type: "user", timestamp: at, cwd: elsewhere, sessionId: id, message: { content: "Change the tool" } },
+        {
+          type: "assistant",
+          timestamp: at,
+          cwd: elsewhere,
+          sessionId: id,
+          message: {
+            content: [{ type: "tool_use", id: "e1", name: "Edit", input: { file_path: join(wt, "mine.txt") } }],
+          },
+        },
+      ];
+      const projects = join(home, ".claude", "projects", elsewhere.replace(/[^A-Za-z0-9]/g, "-"));
+      mkdirSync(projects, { recursive: true });
+      writeFileSync(join(projects, `${id}.jsonl`), lines.map((line) => JSON.stringify(line)).join("\n"));
+      const realLedger = { ...env, HOME: home, USERPROFILE: home };
+      delete realLedger.CLAUDE_CONFIG_DIR;
+
+      const result = commitSession([], "test: from elsewhere", {
+        cwd: wt,
+        args: ["--worktree", "--session", "dddddddd"],
+        env: realLedger,
+      });
+
+      expect(result.stderr).not.toContain("no session found");
+      expect(result.stderr).not.toContain("not by this session");
+      expect(result.status).toBe(0);
+      expect(inWorktree(wt, "show", "--name-only", "--format=", "HEAD")).toBe("mine.txt");
+      expect(inWorktree(wt, "log", "-1", "--format=%(trailers:key=Session-Id,valueonly)")).toBe(id);
+    });
+
     describe("during a merge", () => {
       /**
        * The worktree's branch merges the main checkout's: mine.txt conflicts, theirs.txt merges

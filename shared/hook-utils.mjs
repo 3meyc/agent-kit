@@ -138,6 +138,11 @@ function firstCwd(lines) {
   return null;
 }
 
+/** The first `cwd` a transcript records: the directory its session started in, or null. @param {string} transcriptPath */
+export function transcriptCwd(transcriptPath) {
+  return firstCwd(readFileSync(transcriptPath, "utf8").split("\n"));
+}
+
 /**
  * The checkout a transcript's turns ran in: the worktree under `root` its first `cwd` names, or
  * `root` itself. Read from the lines, not the folder name, because a slug cannot be turned back

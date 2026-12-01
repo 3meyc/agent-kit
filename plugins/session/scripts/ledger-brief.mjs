@@ -26,7 +26,7 @@ import { join, resolve } from "node:path";
 import { gitDirtyFiles, isDirectRun, parseWorktrees, readHookInput } from "../lib/hook-utils.mjs";
 import { ledgerDir, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
 import { branchSessions, gitCloseFacts, lastActive, splitItems } from "./ledger-autoclose.mjs";
-import { UNCOMMITTED_RECORD_DAYS, openPaths } from "./ledger-claims.mjs";
+import { UNCOMMITTED_RECORD_DAYS, latestEdits, openPaths } from "./ledger-claims.mjs";
 import { filePaths, frontMatterString, listRecords, parseFileLines, parseNextItems } from "./ledger-record.mjs";
 import { clip } from "./ledger-text.mjs";
 import { readCommitFacts } from "./ledger-utils.mjs";
@@ -135,14 +135,15 @@ export function unmergedRecordNames(names, own, sinceDay = "") {
  * flags and commits it stored.
  * @template {{ id: string, flags: string[], commits: boolean, editedAt: Map<string, string> }} R
  * @param {R} r
- * @param {{ lastCommitSec: (path: string) => number | null, dirty: Set<string>, commitsBySession: Map<string, string[]> }} facts
+ * @param {{ lastCommitSec: (path: string) => number | null, dirty: Set<string>, commitsBySession: Map<string, string[]>, latestEdit?: (path: string) => number | null }} facts
+ *   `latestEdit`: the newest edit per path over the records read together (`latestEdits`).
  * @returns {R}
  */
-export function withComputedFacts(r, { lastCommitSec, dirty, commitsBySession }) {
+export function withComputedFacts(r, { lastCommitSec, dirty, commitsBySession, latestEdit }) {
   const commits = r.commits || (commitsBySession.get(r.id)?.length ?? 0) > 0;
   if (!r.editedAt.size) return { ...r, commits };
   const files = [...r.editedAt].map(([path, at]) => ({ path, at }));
-  const open = openPaths(files, lastCommitSec, dirty).length > 0;
+  const open = openPaths(files, lastCommitSec, dirty, latestEdit).length > 0;
   return { ...r, commits, flags: open ? [...r.flags, "uncommitted"] : r.flags };
 }
 
@@ -234,14 +235,15 @@ function labelOf(r, width) {
 /** The newest `CANDIDATES` live records, with the facts a commit changes computed from git. */
 function readCandidates(names) {
   const commitFacts = readCommitFacts(ROOT);
+  const records = names.slice(0, CANDIDATES).map((n) => ({ name: n, record: readRecord(join(LEDGER_DIR, n)) }));
+  const latest = latestEdits(records.map(({ record }) => record.editedAt));
   const facts = {
     lastCommitSec: (path) => commitFacts.lastCommit.get(path) ?? commitFacts.sinceSec,
     dirty: gitDirtyFiles(ROOT),
     commitsBySession: commitFacts.commitsBySession,
+    latestEdit: (path) => latest.get(path) ?? null,
   };
-  return names
-    .slice(0, CANDIDATES)
-    .map((n) => ({ name: n, ...withComputedFacts(readRecord(join(LEDGER_DIR, n)), facts) }));
+  return records.map(({ name, record }) => ({ name, ...withComputedFacts(record, facts) }));
 }
 
 /**

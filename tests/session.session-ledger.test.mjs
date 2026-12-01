@@ -284,6 +284,69 @@ describe("session-ledger --files", () => {
 
     expect(files()).toEqual(["notes.md"]);
   });
+
+  describe("for a session started in another repository (#55)", () => {
+    /** The other repository the session ran in, and its own project folder under the fake HOME. */
+    const elsewhere = () => join(root, "repo-a");
+    const elsewhereDir = () => join(home, ".claude", "projects", elsewhere().replace(/[^A-Za-z0-9]/g, "-"));
+    const editIn = (file, at, sidechain = false) => ({
+      ...edit("x", at, sidechain),
+      cwd: elsewhere(),
+      message: {
+        content: [{ type: "tool_use", id: `edit-${file}`, name: "Edit", input: { file_path: file } }],
+      },
+    });
+
+    beforeEach(() => mkdirSync(elsewhere(), { recursive: true }));
+
+    it("lists its Edit/Write paths inside this checkout from the other project's transcript", () => {
+      writeJsonl(join(elsewhereDir(), `${ID}.jsonl`), [
+        { type: "user", timestamp: later(1), cwd: elsewhere(), sessionId: ID, message: { content: "Change the tool" } },
+        editIn(join(repo, "mine.md"), later(2)),
+        editIn(join(elsewhere(), "own.md"), later(3)),
+        // Its shell ran in the other repository: neither the path nor the run window is this tree's.
+        ...bash("b1", "echo hi > other.md", later(4), later(5), elsewhere(), false),
+      ]);
+      writeFileSync(join(repo, "other.md"), "a neighbour wrote this\n");
+      writeJsonl(join(elsewhereDir(), ID, "subagents", "agent-a1.jsonl"), [
+        { type: "user", timestamp: later(6), isSidechain: true, cwd: elsewhere(), sessionId: ID, message: { content: "Edit notes.md" } },
+        editIn(join(repo, "notes.md"), later(7), true),
+      ]);
+
+      expect(files()).toEqual(["mine.md", "notes.md"]);
+    });
+
+    it("resolves its id for --refresh without writing a record here", () => {
+      writeJsonl(join(elsewhereDir(), `${ID}.jsonl`), [
+        { type: "user", timestamp: later(1), cwd: elsewhere(), sessionId: ID, message: { content: "Change the tool" } },
+        editIn(join(repo, "mine.md"), later(2)),
+      ]);
+      const env = { ...process.env, HOME: home, USERPROFILE: home, LEDGER_NO_SUMMARY: "1" };
+      delete env.CLAUDE_CODE_SESSION_ID;
+      delete env.CLAUDE_CONFIG_DIR;
+      const result = spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), "--refresh", "aaaaaaaa"], {
+        cwd: repo,
+        encoding: "utf8",
+        env,
+      });
+
+      expect(result.stdout).toBe(`${ID}\t\n`);
+      expect(existsSync(join(repo, ".claude", "ledger"))).toBe(false);
+    });
+
+    it("still prefers a transcript in this checkout's own folder", () => {
+      writeJsonl(join(transcriptDir(), `${ID}.jsonl`), [
+        { type: "user", timestamp: later(1), sessionId: ID, message: { content: "Edit notes.md" } },
+        edit("notes.md", later(2)),
+      ]);
+      writeJsonl(join(elsewhereDir(), `${ID}.jsonl`), [
+        { type: "user", timestamp: later(1), cwd: elsewhere(), sessionId: ID, message: { content: "Change the tool" } },
+        editIn(join(repo, "mine.md"), later(2)),
+      ]);
+
+      expect(files()).toEqual(["notes.md"]);
+    });
+  });
 });
 
 describe("session-ledger --files around a merge", () => {
@@ -320,7 +383,8 @@ describe("session-ledger --files around a merge", () => {
     expect(files()).toEqual(["clash.md"]);
   });
 
-  it("closes the resolved conflict's claim once the merge commit takes it", () => {
+  /** The merge commit takes the resolved clash.md after the session's edit. */
+  function commitMerge() {
     mergeStoppedOnConflict();
     writeFileSync(join(repo, "clash.md"), "ours and side\n");
     git("add", "clash.md");
@@ -329,10 +393,29 @@ describe("session-ledger --files around a merge", () => {
       env: { ...process.env, GIT_COMMITTER_DATE: later(10) },
     });
     expect(merged.status).toBe(0);
-    writeFileSync(join(repo, "clash.md"), "a later edit by someone else\n");
+  }
+
+  it("closes the resolved conflict's claim once the merge commit takes it and another session edits it later", () => {
+    commitMerge();
+    writeFileSync(join(repo, "clash.md"), "a later edit by another session\n");
     writeJsonl(join(transcriptDir(), `${ID}.jsonl`), transcript());
+    const OTHER = "bbbbbbbb-1111-2222-3333-444444444444";
+    writeJsonl(join(transcriptDir(), `${OTHER}.jsonl`), [
+      { type: "user", timestamp: later(11), sessionId: OTHER, message: { content: "Edit clash.md" } },
+      { ...edit("clash.md", later(12)), sessionId: OTHER },
+    ]);
 
     expect(files()).toEqual([]);
+    expect(files("bbbbbbbb")).toEqual(["clash.md"]);
+  });
+
+  it("keeps the claim while the file still differs from the commit and no later edit is known (#63)", () => {
+    commitMerge();
+    // The commit took an older blob; nothing this checkout knows of wrote the difference.
+    writeFileSync(join(repo, "clash.md"), "the session's edit the commit missed\n");
+    writeJsonl(join(transcriptDir(), `${ID}.jsonl`), transcript());
+
+    expect(files()).toEqual(["clash.md"]);
   });
 });
 

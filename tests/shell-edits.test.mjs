@@ -219,8 +219,23 @@ describe("shellWriteTargets", () => {
       "git cherry-pick -n abc123",
       "git cherry-pick -nx abc123",
       "git -c rebase.autoStash=true pull --rebase",
+      // Git reads a bare `-c key` as true; `-x` takes its value attached or after a switch cluster.
+      "git -c rebase.autoStash rebase dev",
+      "git -c merge.autostash pull",
+      "git rebase -x'pnpm test' dev",
+      "git rebase -xtrue dev",
+      "git rebase -ix true dev",
+      "git rebase --exec='pnpm test' dev",
     ]) {
       expect(integration(command)).toEqual({ opaque: true, integrates: false });
+    }
+    for (const command of [
+      "git -c rebase.autoStash=false rebase dev",
+      "git -c rebase.autoStash= rebase dev",
+      "git rebase -Xours dev",
+      "git rebase -i --onto main dev",
+    ]) {
+      expect(integration(command)).toEqual({ opaque: false, integrates: true });
     }
     expect(integration("git cherry-pick -Sname abc123")).toEqual({ opaque: false, integrates: true });
     expect(integration("git status")).toEqual({ opaque: false, integrates: false });

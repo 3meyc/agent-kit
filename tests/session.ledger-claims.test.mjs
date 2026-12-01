@@ -4,8 +4,10 @@ import {
   collectClaims,
   formatShared,
   landedElsewhere,
+  latestEdits,
   openPaths,
   parseCommitLog,
+  pathStillOpen,
   sharedPaths,
 } from "../plugins/session/scripts/ledger-claims.mjs";
 
@@ -185,12 +187,75 @@ describe("openPaths", () => {
   ];
   const commitSec = (iso) => Date.parse(iso) / 1000;
 
+  const lastCommit = new Map([
+    ["a.ts", commitSec("2026-09-27T09:00:00Z")],
+    ["b.ts", commitSec("2026-09-27T11:00:00Z")],
+  ]);
+  const lastCommitSec = (p) => lastCommit.get(p) ?? null;
+
   it("keeps dirty paths no commit touched since their edit", () => {
-    const lastCommit = new Map([
-      ["a.ts", commitSec("2026-09-27T09:00:00Z")],
-      ["b.ts", commitSec("2026-09-27T11:00:00Z")],
+    const laterEdit = () => Date.parse("2026-09-27T12:00:00Z");
+    expect(openPaths(files, lastCommitSec, new Set(["a.ts", "b.ts"]), laterEdit)).toEqual(["a.ts"]);
+  });
+
+  it("keeps a dirty path a later commit touched while no later edit is known (#63)", () => {
+    const own = (p) => (p === "b.ts" ? Date.parse("2026-09-27T10:00:00Z") : null);
+    expect(openPaths(files, lastCommitSec, new Set(["a.ts", "b.ts"]), own)).toEqual(["a.ts", "b.ts"]);
+    expect(openPaths(files, lastCommitSec, new Set(["a.ts", "b.ts"]))).toEqual(["a.ts", "b.ts"]);
+  });
+
+  it("drops a path a later commit touched once it is clean", () => {
+    expect(openPaths(files, lastCommitSec, new Set(["a.ts"]))).toEqual(["a.ts"]);
+  });
+});
+
+describe("pathStillOpen and latestEdits", () => {
+  const edited = Date.parse("2026-09-27T10:00:00Z");
+  const committedAfter = () => Date.parse("2026-09-27T11:00:00Z") / 1000;
+
+  it("reopens a committed path only while it is dirty and no newer edit is known", () => {
+    const git = { lastCommitSec: committedAfter, dirty: new Set(["a.ts"]) };
+    expect(pathStillOpen("a.ts", edited, git)).toBe(true);
+    expect(pathStillOpen("a.ts", edited, { ...git, latestEdit: () => edited })).toBe(true);
+    expect(pathStillOpen("a.ts", edited, { ...git, latestEdit: () => edited + 1 })).toBe(false);
+    expect(pathStillOpen("a.ts", edited, { ...git, dirty: new Set() })).toBe(false);
+  });
+
+  it("keeps the newest edit of each path over several sessions", () => {
+    const latest = latestEdits([
+      new Map([["a.ts", "2026-09-27T10:00:00Z"]]),
+      null,
+      new Map([
+        ["a.ts", "2026-09-27T12:00:00Z"],
+        ["b.ts", "not a time"],
+      ]),
     ]);
-    expect(openPaths(files, (p) => lastCommit.get(p) ?? null, new Set(["a.ts", "b.ts"]))).toEqual(["a.ts"]);
+    expect([...latest]).toEqual([["a.ts", Date.parse("2026-09-27T12:00:00Z")]]);
+  });
+});
+
+describe("collectClaims on a path a later commit touched", () => {
+  const now = Date.parse("2026-09-27T12:00:00Z");
+  const committedAt = () => Date.parse("2026-09-27T10:30:00Z") / 1000;
+  const live = (id, at) => ({ id, mtimeMs: now, editedAt: () => new Map([["a.ts", at]]) });
+  const base = {
+    own: ["a.ts"],
+    ownPrefixes: ["mine"],
+    now,
+    records: [],
+    lastCommitSec: committedAt,
+    dirty: new Set(["a.ts"]),
+  };
+
+  it("keeps another session's claim while the path is dirty and its edit is the latest known", () => {
+    const claims = collectClaims({ ...base, transcripts: [live("other", "2026-09-27T10:00:00Z")] });
+    expect(claims).toEqual([{ id: "other", label: undefined, paths: ["a.ts"] }]);
+  });
+
+  it("drops it when the committing session edited the path later, or the path is clean", () => {
+    const transcripts = [live("other", "2026-09-27T10:00:00Z"), live("mine-1", "2026-09-27T11:00:00Z")];
+    expect(collectClaims({ ...base, transcripts })).toEqual([]);
+    expect(collectClaims({ ...base, transcripts: transcripts.slice(0, 1), dirty: new Set() })).toEqual([]);
   });
 });
 

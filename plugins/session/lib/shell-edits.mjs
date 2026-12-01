@@ -168,18 +168,23 @@ const GIT_TREE_CHANGING = new Set([
  * session's edit, so they get no run window; a conflict the session then resolves is credited to
  * the resolving call. Each maps to the options that make the call opaque after all: a squash or
  * `cherry-pick -n` leaves the result for the session to commit as its own, `--autostash` rewrites
- * the session's dirty files, and `rebase --exec` runs a command of its own.
+ * the session's dirty files, and `rebase --exec` runs a command of its own: `-x <cmd>`, `-x'cmd'`
+ * with the value attached, or `-x` after value-less switches in one cluster (`-ix true`).
  */
 const GIT_INTEGRATING = new Map([
   ["merge", /^--(squash|autostash)$/],
   ["pull", /^--(squash|autostash)$/],
-  ["rebase", /^(-x|--exec(=.*)?|--autostash)$/],
+  ["rebase", /^(-[fikmnqrv]*x|--exec(=.*)?$|--autostash$)/],
   // `-n` bundled with cherry-pick's other value-less switches (`-nx`); `-S<key>` may hold an `n`.
   ["cherry-pick", /^(-[esx]*n[esx]*|--no-commit)$/],
 ]);
 
-/** `git -c rebase.autoStash=true …`: autostash turned on for one call. Set in a config file, it goes unseen. */
-const AUTOSTASH_CONFIG = /^(merge|rebase)\.autostash=(true|yes|on|1)$/i;
+/**
+ * `git -c rebase.autoStash=true …`, or the bare `-c rebase.autoStash` git reads as true: autostash
+ * turned on for one call. Set in a config file, it goes unseen: the transcript is read after the
+ * fact, when the config, and which file applied in the command's directory, may have changed.
+ */
+const AUTOSTASH_CONFIG = /^(merge|rebase)\.autostash(=(true|yes|on|1))?$/i;
 
 /** PowerShell parameters that take no value, so the next word is positional. */
 const PS_SWITCHES = new Set([

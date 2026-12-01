@@ -10,7 +10,8 @@
  * Whether a claim is still open comes from git, not from spotting a commit in the transcript:
  * commits now run through a script or inside the `/git` fork's own transcript, and often take
  * only some of a session's paths. A path is still a session's work while no commit touched it
- * after that session last edited it.
+ * after that session last edited it, or while it is still dirty and no other session edited it
+ * since (`pathStillOpen`).
  */
 
 /** A transcript written to this recently belongs to a session that may still be open, whose record can lag. */
@@ -30,6 +31,45 @@ export const UNCOMMITTED_RECORD_DAYS = 14;
  */
 export function claimStillOpen(editedAtMs, lastCommitSec) {
   return lastCommitSec === null || lastCommitSec < Math.floor(editedAtMs / 1000);
+}
+
+/**
+ * Whether a session's edit of `path` is still its work. Open while no commit touched the path since
+ * the edit (`claimStillOpen`). A later commit closes it only when the path is clean again: a commit
+ * may take an older blob (a staged version, another session's commit of the same file), and the
+ * working copy that still differs from `HEAD` is then the session's uncommitted edit. Unless another
+ * session's known edit of the path is newer than this one (`latestEdit`): the difference is then
+ * that session's work. `dirty` is `git status` once, so no per-path blob comparison is needed.
+ * @param {string} path @param {number} editedAtMs
+ * @param {{
+ *   lastCommitSec: (path: string) => number | null,
+ *   dirty: Set<string>,
+ *   latestEdit?: (path: string) => number | null,
+ * }} git `latestEdit`: the newest edit time in ms any session this checkout knows made, this one
+ *   included; null when none is known, which leaves this edit the latest.
+ */
+export function pathStillOpen(path, editedAtMs, { lastCommitSec, dirty, latestEdit = () => null }) {
+  if (claimStillOpen(editedAtMs, lastCommitSec(path))) return true;
+  if (!dirty.has(path)) return false;
+  const latest = latestEdit(path);
+  return latest === null || editedAtMs >= latest;
+}
+
+/**
+ * The newest edit time of each path, in ms, over several sessions' `path → ISO time` maps: what
+ * `pathStillOpen` calls the latest known edit.
+ * @param {Iterable<Map<string, string> | null | undefined>} sources
+ * @returns {Map<string, number>}
+ */
+export function latestEdits(sources) {
+  const latest = new Map();
+  for (const source of sources) {
+    for (const [path, at] of source ?? []) {
+      const ms = Date.parse(at);
+      if (!Number.isNaN(ms) && ms > (latest.get(path) ?? -Infinity)) latest.set(path, ms);
+    }
+  }
+  return latest;
 }
 
 /**
@@ -84,6 +124,9 @@ export function landedElsewhere(
  * even when it claims nothing. An older session is judged by its record: a settled one by each
  * path's stored edit time, an older one only while flagged `uncommitted`, bounded by its last write.
  * A record whose work has landed in `HEAD` claims nothing (`landed`, see `landedElsewhere`).
+ * A path a commit touched after the edit stays claimed while it is in `dirty` and no other session
+ * read here edited it later (`pathStillOpen`); the own session's live transcripts count as edits
+ * here, so the commit's own later edit closes the older claim.
  * @param {{
  *   own: string[],
  *   ownPrefixes: string[],
@@ -92,24 +135,37 @@ export function landedElsewhere(
  *   records: { id: string, label?: string, branch?: string, day: string, mtimeMs: number, flags: string[], pending: string[], editedAt?: Map<string, string> }[],
  *   lastCommitSec: (path: string) => number | null,
  *   landed?: (record: { id: string, branch?: string }, path: string) => boolean,
- * }} input
+ *   dirty?: Set<string>,
+ * }} input `dirty` defaults to none, which closes every claim a later commit touched.
  * @returns {SessionClaim[]}
  */
-export function collectClaims({ own, ownPrefixes, now, transcripts, records, lastCommitSec, landed = () => false }) {
+export function collectClaims({
+  own,
+  ownPrefixes,
+  now,
+  transcripts,
+  records,
+  lastCommitSec,
+  landed = () => false,
+  dirty = new Set(),
+}) {
   const wanted = new Set(own);
   const isOwn = (id) => ownPrefixes.some((prefix) => id.startsWith(prefix));
   const labels = new Map(records.map((r) => [r.id, r.label]));
   const live = new Set();
-  const claims = [];
+  /** Each other session's edit times (ms) of the commit's paths, before the open test. */
+  const candidates = [];
+  /** Every edit read, the own session's included: what "a later edit" is judged against. */
+  const known = [];
   for (const transcript of transcripts) {
-    if (isOwn(transcript.id) || now - transcript.mtimeMs > LIVE_TRANSCRIPT_HOURS * 3_600_000) continue;
+    if (now - transcript.mtimeMs > LIVE_TRANSCRIPT_HOURS * 3_600_000) continue;
     const editedAt = transcript.editedAt();
     if (!editedAt) continue;
+    const edits = new Map([...editedAt].filter(([path]) => wanted.has(path)).map(([path, at]) => [path, Date.parse(at)]));
+    known.push(edits);
+    if (isOwn(transcript.id)) continue;
     live.add(transcript.id);
-    const paths = [...editedAt]
-      .filter(([path, at]) => wanted.has(path) && claimStillOpen(Date.parse(at), lastCommitSec(path)))
-      .map(([path]) => path);
-    if (paths.length) claims.push({ id: transcript.id, label: labels.get(transcript.id), paths });
+    candidates.push({ id: transcript.id, label: labels.get(transcript.id), edits, record: null });
   }
   for (const record of records) {
     if (isOwn(record.id) || live.has(record.id)) continue;
@@ -119,27 +175,42 @@ export function collectClaims({ own, ownPrefixes, now, transcripts, records, las
     const settled = record.editedAt?.size > 0;
     if (!settled && !record.flags.includes("uncommitted")) continue;
     const editedAt = (path) => (settled ? Date.parse(record.editedAt.get(path) ?? "") : record.mtimeMs);
-    const paths = record.pending.filter(
-      (path) =>
-        wanted.has(path) &&
-        !Number.isNaN(editedAt(path)) &&
-        claimStillOpen(editedAt(path), lastCommitSec(path)) &&
-        !landed(record, path),
+    const edits = new Map(
+      record.pending.filter((path) => wanted.has(path) && !Number.isNaN(editedAt(path))).map((path) => [path, editedAt(path)]),
     );
-    if (paths.length) claims.push({ id: record.id, label: record.label, paths });
+    known.push(edits);
+    candidates.push({ id: record.id, label: record.label, edits, record });
+  }
+  const latestEdit = (path) => {
+    const times = known.map((edits) => edits.get(path)).filter((ms) => ms !== undefined && !Number.isNaN(ms));
+    return times.length ? Math.max(...times) : null;
+  };
+  const claims = [];
+  for (const { id, label, edits, record } of candidates) {
+    const paths = [...edits]
+      .filter(
+        ([path, ms]) =>
+          pathStillOpen(path, ms, { lastCommitSec, dirty, latestEdit }) &&
+          (record === null || !landed(record, path)),
+      )
+      .map(([path]) => path);
+    if (paths.length) claims.push({ id, label, paths });
   }
   return claims;
 }
 
 /**
- * A session's files that are still its work: dirty, and no commit touched them since its edit.
- * `uncommitted` is this list being non-empty, computed when a record is read, never stored.
+ * A session's files that are still its work: dirty, and either no commit touched them since its
+ * edit or no other known session edited them since (`pathStillOpen`). `uncommitted` is this list
+ * being non-empty, computed when a record is read, never stored.
  * @param {{ path: string, at: string }[]} files @param {(path: string) => number | null} lastCommitSec
  * @param {Set<string>} dirty
+ * @param {(path: string) => number | null} [latestEdit] newest known edit per path (`latestEdits`
+ *   over the records read together); without it this session's edit counts as the latest.
  */
-export function openPaths(files, lastCommitSec, dirty) {
+export function openPaths(files, lastCommitSec, dirty, latestEdit = () => null) {
   return files
-    .filter(({ path, at }) => dirty.has(path) && claimStillOpen(Date.parse(at), lastCommitSec(path)))
+    .filter(({ path, at }) => dirty.has(path) && pathStillOpen(path, Date.parse(at), { lastCommitSec, dirty, latestEdit }))
     .map(({ path }) => path);
 }
 

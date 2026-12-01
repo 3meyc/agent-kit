@@ -13,12 +13,14 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  claimStillOpen,
+  LIVE_TRANSCRIPT_HOURS,
   collectClaims,
   formatShared,
   landedElsewhere,
+  latestEdits,
   openPaths,
   parseCommitLog,
+  pathStillOpen,
   sharedPaths,
 } from "./ledger-claims.mjs";
 import {
@@ -46,6 +48,7 @@ import {
   parseWorktrees,
   readHookInput,
   readTranscriptLines,
+  transcriptCwd,
   transcriptDirs,
   transcriptRoot,
 } from "../lib/hook-utils.mjs";
@@ -190,6 +193,25 @@ function relPath(raw, root = ROOT) {
 }
 
 /**
+ * A path a session from another checkout wrote, relative to `root` as a POSIX path, or null when it
+ * lies outside `root` or in a worktree nested under it. Its folder is compared as a real path too:
+ * the session may name it through a symlink (macOS `/var`, a Windows 8.3 name) while `root` comes
+ * from git.
+ * @param {unknown} raw @param {string} root
+ */
+function pathInCheckout(raw, root) {
+  const file = resolve(String(raw));
+  const candidates = [file];
+  try {
+    candidates.push(join(realpathSync.native(dirname(file)), basename(file)));
+  } catch {
+    // Its folder is gone: only the path as written can match.
+  }
+  const inside = candidates.find((path) => isInCheckout(path, root) && relative(root, path) !== "");
+  return inside === undefined ? null : relative(root, inside).split("\\").join("/");
+}
+
+/**
  * Scratch files belong to the session, not to the project; the record is for the latter.
  *
  * Hook output is excluded for the same reason. A backfill writes dozens of ledger records, and
@@ -228,11 +250,16 @@ function isCommitCommand(command) {
  * @param {string} transcriptPath
  * @param {string} [root] The checkout the session ran in: this one, or for `--refresh` and
  *   `--transcript` the worktree `transcriptRoot` names, so its turns and paths read as it saw them.
+ * @param {{ foreign?: boolean }} [options] `foreign`: the session ran in another checkout (another
+ *   repository, or a tree this one is not) and wrote files in `root` by absolute path. Its turns are
+ *   all read, but only its Edit/Write paths inside `root` count: its shell commands ran elsewhere,
+ *   so neither the paths they name nor their run windows say anything about this tree.
  * @returns {ReturnType<typeof emptyRecord> | null}
  */
-function parseTranscript(transcriptPath, root = ROOT) {
+function parseTranscript(transcriptPath, root = ROOT, { foreign = false } = {}) {
   const state = {
     root,
+    foreign,
     record: emptyRecord(basename(transcriptPath, ".jsonl")),
     toolUseById: new Map(),
     commitCalls: new Set(),
@@ -244,14 +271,16 @@ function parseTranscript(transcriptPath, root = ROOT) {
     summarizer: false,
   };
 
-  for (const line of readTranscriptLines(transcriptPath, root)) {
+  // A foreign session's sub-agents ran beside it, so its own tree decides which of their files count.
+  const linesRoot = foreign ? (transcriptCwd(transcriptPath) ?? root) : root;
+  for (const line of readTranscriptLines(transcriptPath, linesRoot)) {
     const entry = parseTranscriptLine(line);
     if (entry) readEntry(state, entry);
     if (state.summarizer) return null;
   }
 
   if (state.record.prompts.length === 0) return null;
-  mergeShellEdits(state, transcriptPath);
+  if (!foreign) mergeShellEdits(state, transcriptPath);
   return finishRecord(state);
 }
 
@@ -275,7 +304,7 @@ function readEntry(state, entry) {
   // session that enters a worktree and later leaves it (or removes it) would otherwise have this
   // checkout's hook rewrite the worktree's merged record: the last branch seen, paths prefixed
   // with `.claude/worktrees/<name>/`, and flags lost because those paths match no rule.
-  if (typeof entry.cwd === "string" && !isInCheckout(entry.cwd, state.root)) return;
+  if (!state.foreign && typeof entry.cwd === "string" && !isInCheckout(entry.cwd, state.root)) return;
   noteEntryBranch(record, entry);
   if (entry.isCompactSummary) record.compactions += 1;
   readMessage(state, entry);
@@ -396,7 +425,8 @@ const EDIT_TOOL_NAMES = new Set(["Edit", "Write", "MultiEdit"]);
 
 function noteToolEdit(state, block, input, entry) {
   if (!EDIT_TOOL_NAMES.has(block.name) || !input.file_path) return;
-  const path = relPath(input.file_path, state.root);
+  const path = state.foreign ? pathInCheckout(input.file_path, state.root) : relPath(input.file_path, state.root);
+  if (path === null) return;
   if (/[\\/]memory[\\/]/.test(String(input.file_path))) state.record.memoryFiles.add(basename(path));
   else if (inLedger(path, KIT)) noteLedgerEdit(state.record.ledgerEditedAt, path, entry.timestamp);
   else if (!isNoisePath(path)) countToolEdit(state.edited, path, entry.timestamp);
@@ -627,10 +657,12 @@ function renderIndex() {
     "| Date | Session | Prompt | Edits | Flags |",
     "| --- | --- | --- | ---: | --- |",
   ];
+  const latest = latestEdits(records.map((r) => r.editedAt));
+  const latestEdit = (path) => latest.get(path) ?? null;
   for (const r of records.slice(0, INDEX_ROWS_MAX)) {
     const prompt = r.label.replace(/\|/g, "\\|");
     lines.push(
-      `| ${r.date} | [${r.id.slice(0, 8)}](${r.file}) | ${prompt} | ${r.editedCount} | ${flagsWhenRead(r).join(" ")} |`,
+      `| ${r.date} | [${r.id.slice(0, 8)}](${r.file}) | ${prompt} | ${r.editedCount} | ${flagsWhenRead(r, latestEdit).join(" ")} |`,
     );
   }
   const footer = indexCountLine(records.length - INDEX_ROWS_MAX, archived);
@@ -645,7 +677,8 @@ function renderIndex() {
 }
 
 /**
- * Files a session edited that no commit took since and that are still dirty in git, one per line — the
+ * Files a session edited that are still dirty in git and that no commit took since (or one did, but no
+ * other session edited them later: `pathStillOpen`), one per line — the
  * list to commit through `git-commit-session.mjs` when other sessions share the working tree. Prefixes are the session ids
  * (a resumed session has a new id, so pass both). The session's own ledger record is included so
  * it lands in the same commit, and so is any other ledger file it wrote with Edit or Write (a
@@ -654,29 +687,32 @@ function renderIndex() {
  * a file another session dirtied is not listed unless this session also wrote it.
  *
  * Reads the live transcript, not the record: the record is written at Stop, so edits made in the
- * very turn that commits would otherwise be invisible. Records are the fallback when the
- * transcript is on another machine.
+ * very turn that commits would otherwise be invisible. A session that ran in another checkout (a
+ * session of another repository that wrote here by absolute path) has its transcript under that
+ * checkout's project folder; `sessionTranscripts` finds it there and only its Edit/Write paths
+ * inside this checkout count. Records are the fallback when the transcript is on another machine.
  * @param {string[]} prefixes
  */
 function printSessionFiles(prefixes) {
   if (prefixes.length === 0) return;
   const edited = new Set();
   for (const prefix of prefixes) {
-    const transcripts = listTranscripts().filter((path) => basename(path).startsWith(prefix));
-    for (const transcriptPath of transcripts) addTranscriptFiles(edited, transcriptPath);
-    if (transcripts.length > 0) continue;
+    const { paths, foreign } = sessionTranscripts(prefix, [TRANSCRIPT_DIR]);
+    for (const transcriptPath of paths) addTranscriptFiles(edited, transcriptPath, foreign);
+    if (paths.length > 0) continue;
     for (const { path: file } of recordsFor(prefix)) addRecordFiles(edited, file);
   }
   const dirty = dirtyFiles();
   for (const path of [...edited].sort()) if (dirty.has(path)) console.log(path);
 }
 
-function addTranscriptFiles(edited, transcriptPath) {
-  const record = parseQuietly(transcriptPath);
+function addTranscriptFiles(edited, transcriptPath, foreign = false) {
+  const record = parseQuietly(transcriptPath, { foreign });
   if (!record) return;
-  edited.add(recordRel(recordPath(record)));
+  // A session from another checkout keeps its record there.
+  if (!foreign) edited.add(recordRel(recordPath(record)));
   for (const [path, at] of [...record.editedAt, ...record.ledgerEditedAt]) {
-    if (claimStillOpen(Date.parse(at), lastCommitSec(path))) edited.add(path);
+    if (stillOpen(path, Date.parse(at))) edited.add(path);
   }
 }
 
@@ -686,8 +722,34 @@ function addRecordFiles(edited, file) {
   const writtenAt = statSync(file).mtimeMs;
   for (const path of meta?.pending ?? []) {
     const at = pendingEditTime(meta, path, writtenAt);
-    if (!Number.isNaN(at) && claimStillOpen(at, lastCommitSec(path))) edited.add(path);
+    if (!Number.isNaN(at) && stillOpen(path, at)) edited.add(path);
   }
+}
+
+/** `pathStillOpen` against this checkout: its commits, its dirty files and the edits it knows of. */
+function stillOpen(path, editedAtMs) {
+  return pathStillOpen(path, editedAtMs, { lastCommitSec, dirty: dirtyFiles(), latestEdit: latestKnownEdit });
+}
+
+/** Newest edit per path over the live transcripts in this checkout's folder and its records; read on first use. */
+let knownEdits = null;
+
+/**
+ * The newest edit of `path` that a session this checkout knows of made, in ms, or null. Asked only
+ * for a path a commit touched after a session's edit while it is still dirty (`pathStillOpen`), so
+ * the transcripts are parsed only then.
+ * @param {string} path
+ */
+function latestKnownEdit(path) {
+  if (knownEdits === null) {
+    const now = Date.now();
+    const live = listTranscripts().filter((t) => now - statSync(t).mtimeMs <= LIVE_TRANSCRIPT_HOURS * 3_600_000);
+    knownEdits = latestEdits([
+      ...live.map((t) => parseQuietly(t)?.editedAt),
+      ...listRecords(LEDGER_DIR).map(({ path: file }) => readFrontMatter(file)?.editedAt),
+    ]);
+  }
+  return knownEdits.get(path) ?? null;
 }
 
 /** A settled record carries each path's edit time; an older one only the file's last write. */
@@ -712,25 +774,68 @@ function refreshRecord(transcriptPath) {
  * Rewrite each session's record from its live transcript and print `<full id>\t<record path>`, so
  * the commit script can commit the record current to the moment and name the session in its
  * trailer. A session whose transcript is on another machine prints its record unchanged; one too
- * small for a record prints its id with no path.
+ * small for a record prints its id with no path, and so does one that ran in another checkout
+ * (its record is kept there) when this ledger holds none of its records.
  * @param {string[]} prefixes
  */
 function refreshRecords(prefixes) {
   for (const prefix of prefixes) {
     // A worktree session's record is merged here once its branch lands, and outlives the worktree.
-    const transcripts = listTranscripts(transcriptDirs(ROOT)).filter((path) => basename(path).startsWith(prefix));
-    for (const transcriptPath of transcripts) refreshRecord(transcriptPath);
-    if (transcripts.length > 0) continue;
-    for (const { path: file } of recordsFor(prefix)) {
+    const { paths, foreign } = sessionTranscripts(prefix, transcriptDirs(ROOT));
+    if (!foreign) for (const transcriptPath of paths) refreshRecord(transcriptPath);
+    if (paths.length > 0 && !foreign) continue;
+    const records = recordsFor(prefix);
+    for (const { path: file } of records) {
       const meta = readFrontMatter(file);
       if (meta?.id) console.log(`${meta.id}\t${recordRel(file)}`);
     }
+    if (records.length === 0) for (const transcriptPath of paths) console.log(`${basename(transcriptPath, ".jsonl")}\t`);
   }
 }
 
-function parseQuietly(transcriptPath) {
+/**
+ * A session's transcripts: in `dirs`, this checkout's own project folders, else in any project
+ * folder on this machine — a session started in another repository that wrote files here by
+ * absolute path (#55). Session ids are unique, so a prefix names one session wherever its folder
+ * is. This checkout's folder family (its own and its worktrees') is not searched again: a worktree
+ * session found there would read as foreign and hide its records here.
+ * @param {string} prefix @param {string[]} dirs
+ * @returns {{ paths: string[], foreign: boolean }}
+ */
+function sessionTranscripts(prefix, dirs) {
+  const own = listTranscripts(dirs).filter((path) => basename(path).startsWith(prefix));
+  if (own.length > 0) return { paths: own, foreign: false };
+  const family = (name) => name === PROJECT_SLUG || name.startsWith(`${PROJECT_SLUG}--claude-worktrees-`);
+  const elsewhere = projectFolders()
+    .filter((dir) => !family(basename(dir)))
+    .flatMap((dir) =>
+      readdirSync(dir)
+        .filter((name) => name.startsWith(prefix) && name.endsWith(".jsonl"))
+        .map((name) => join(dir, name)),
+    );
+  return { paths: elsewhere, foreign: elsewhere.length > 0 };
+}
+
+/**
+ * Every Claude Code project folder on this machine: under `~/.claude/projects`, where this script
+ * reads its own, and under `CLAUDE_CONFIG_DIR/projects` when that is set.
+ */
+function projectFolders() {
+  const bases = new Set([join(homedir(), ".claude", "projects")]);
+  if (process.env.CLAUDE_CONFIG_DIR) bases.add(join(resolve(process.env.CLAUDE_CONFIG_DIR), "projects"));
+  return [...bases]
+    .filter((base) => existsSync(base))
+    .flatMap((base) =>
+      readdirSync(base, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(base, entry.name)),
+    );
+}
+
+/** @param {string} transcriptPath @param {{ foreign?: boolean }} [options] */
+function parseQuietly(transcriptPath, options = {}) {
   try {
-    return parseTranscript(transcriptPath);
+    return parseTranscript(transcriptPath, ROOT, options);
   } catch (error) {
     if (process.env.LEDGER_DEBUG) console.error(error);
     return null;
@@ -743,11 +848,14 @@ const facts = () => (commitFacts ??= readCommitFacts(ROOT));
 /** Newest commit time of a path, in seconds; the window's start when none falls inside it. */
 const lastCommitSec = (path) => facts().lastCommit.get(path) ?? facts().sinceSec;
 
-/** A settled record's open paths; an older record keeps the `uncommitted` flag it stored. */
-function flagsWhenRead(meta) {
+/**
+ * A settled record's open paths; an older record keeps the `uncommitted` flag it stored.
+ * @param {(path: string) => number | null} latestEdit newest edit per path over the records read together
+ */
+function flagsWhenRead(meta, latestEdit) {
   if (!meta.editedAt.size) return meta.flags;
   const files = [...meta.editedAt].map(([path, at]) => ({ path, at }));
-  return openPaths(files, lastCommitSec, dirtyFiles()).length ? [...meta.flags, "uncommitted"] : meta.flags;
+  return openPaths(files, lastCommitSec, dirtyFiles(), latestEdit).length ? [...meta.flags, "uncommitted"] : meta.flags;
 }
 
 /**
@@ -770,11 +878,17 @@ function printConflicts(ownPrefixes, paths, allowed) {
     if (!meta?.id) continue;
     records.push({ ...meta, day: name.slice(0, 10), mtimeMs: statSync(file).mtimeMs });
   }
-  const transcripts = listTranscripts().map((path) => ({
+  const listed = (path, foreign = false) => ({
     id: basename(path, ".jsonl"),
     mtimeMs: statSync(path).mtimeMs,
-    editedAt: () => parseQuietly(path)?.editedAt ?? null,
-  }));
+    editedAt: () => parseQuietly(path, { foreign })?.editedAt ?? null,
+  });
+  const transcripts = listTranscripts().map((path) => listed(path));
+  // A committing session from another checkout: its edits here are what a later edit is judged by.
+  for (const prefix of ownPrefixes) {
+    const { paths: own, foreign } = sessionTranscripts(prefix, [TRANSCRIPT_DIR]);
+    if (foreign) transcripts.push(...own.map((path) => listed(path, true)));
+  }
   const claims = collectClaims({
     own: paths,
     ownPrefixes,
@@ -783,6 +897,7 @@ function printConflicts(ownPrefixes, paths, allowed) {
     records,
     lastCommitSec,
     landed: landedTest(),
+    dirty,
   });
   const shared = sharedPaths(paths, claims, dirty, allowed);
   for (const line of formatShared(shared)) console.log(line);
