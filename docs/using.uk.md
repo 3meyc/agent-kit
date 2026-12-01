@@ -97,7 +97,9 @@ flowchart TD
 claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core@agent-kit --scope user
 ```
 
-Повторіть встановлення для кожного потрібного плагіна (`sdlc`, `session`, `svelte`, `python`).
+Повторіть встановлення для кожного потрібного плагіна (`sdlc`, `session`, `svelte`, `python`,
+`styles`). `styles` лише робить доступним стиль виводу `styles:discussion`; проєкт обирає його
+полем `outputStyle` у своєму `.claude/settings.json` ([styles](../plugins/styles/README.uk.md)).
 
 Далі — машинні інструменти, якими користуються хуки набору, кожен необов'язковий: rtk (стиснутий
 вивід оболонки), CodeGraph (граф коду) і Fallow (аудит мертвого коду й дублікатів). У сесії Claude

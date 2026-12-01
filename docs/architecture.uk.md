@@ -37,15 +37,19 @@ flowchart BT
   svelte --> core
   python --> core
   sdlc -. "необов'язково" .-> session
+  styles
 
   classDef base fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#111827
   classDef kit fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827
+  classDef free fill:#f3f4f6,stroke:#6b7280,stroke-width:2px,stroke-dasharray:5 3,color:#111827
   class core base
   class sdlc,session,svelte,python kit
+  class styles free
 ```
 
-- Зелений: `core`, потрібний кожному плагіну
+- Зелений: `core`, потрібний кожному плагіну, крім `styles`
 - Фіолетовий: плагіни, побудовані на ньому
+- Сірий, пунктир: `styles`, стилі виводу, які вмикають свідомо; інших плагінів не потребує
 
 | ID | Плагін | Містить |
 | --- | --- | --- |
@@ -54,6 +58,7 @@ flowchart BT
 | 3 | `session` | Хуки й скрипти журналу сесій, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git` з агентом `git-ops`, `/ui-fixes`, підготовка й злиття worktree, сторінки `evolution` |
 | 4 | `svelte` | Домовленості для Svelte 5 |
 | 5 | `python` | Домовленості для Python |
+| 6 | `styles` | Стиль виводу `styles:discussion` |
 
 ## Що лишається в проєкті
 

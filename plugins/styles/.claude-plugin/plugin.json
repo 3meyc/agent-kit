@@ -1,0 +1,10 @@
+{
+  "name": "styles",
+  "description": "Opt-in output styles: discussion, a thinking partner that takes a side and ends in keep, defer or drop",
+  "author": {
+    "name": "3meyc"
+  },
+  "homepage": "https://github.com/3meyc/agent-kit",
+  "repository": "https://github.com/3meyc/agent-kit",
+  "license": "MIT"
+}
