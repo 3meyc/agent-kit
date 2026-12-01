@@ -29,7 +29,7 @@ import { branchSessions, gitCloseFacts, lastActive, splitItems } from "./ledger-
 import { UNCOMMITTED_RECORD_DAYS, latestEdits, openPaths } from "./ledger-claims.mjs";
 import { filePaths, frontMatterString, listRecords, parseFileLines, parseNextItems } from "./ledger-record.mjs";
 import { clip } from "./ledger-text.mjs";
-import { readCommitFacts } from "./ledger-utils.mjs";
+import { readCommitFacts, worktreeHost } from "./ledger-utils.mjs";
 import { mergedCleanWorktrees } from "./worktree-flow.mjs";
 
 /** This plugin's hook id, as `kit.json` `hooks.off` names it. */
@@ -374,15 +374,44 @@ export const RECORD_RULES = [
   "starts with `(unverified)`. Front matter and ## Files are computed: never edit them.",
 ];
 
-/** @param {{ cwd?: unknown }} payload */
+/**
+ * The record rules for a session sharing another session's worktree (`worktreeHost`, #47): the Stop
+ * hook writes it no record, so its record's text goes to its parent in its final report.
+ * @param {string} host The id of the session that owns the worktree.
+ */
+export function hostedRules(host) {
+  return [
+    `This session shares the worktree of session ${host.slice(0, 8)}, which owns its \`.claude/\`: the Stop hook`,
+    "writes no ledger record for it. End your final report with a `for the parent:` item holding the record's",
+    "text — title, ## Intent, ## Decisions (rejected approaches too), ## Next (each item opens with its entry",
+    "point); the parent writes the record from it (/close-siblings § 2 step 4, /close-out § 1).",
+  ];
+}
+
+/** The rules this session gets: the hosted ones when it shares another session's worktree. */
+function recordRules(payload) {
+  if (typeof payload.transcript_path !== "string" || typeof payload.session_id !== "string") return RECORD_RULES;
+  const now = Date.now();
+  const host = worktreeHost({
+    transcriptPath: payload.transcript_path,
+    sessionId: payload.session_id,
+    root: ROOT,
+    startedAt: now,
+    endedAt: now,
+  });
+  return host ? hostedRules(host) : RECORD_RULES;
+}
+
+/** @param {{ cwd?: unknown, transcript_path?: unknown, session_id?: unknown }} payload */
 async function main(payload) {
   ROOT = rootFor(payload.cwd);
   KIT = readKit(ROOT);
   if (!ledgerHookOn(HOOK_ID, KIT)) return;
   LEDGER_DIR = ledgerDir(ROOT, KIT);
+  const rules = recordRules(payload);
   const names = listRecords(LEDGER_DIR, { archive: false }).map((r) => r.name);
   if (names.length === 0) {
-    console.log(RECORD_RULES.join("\n"));
+    console.log(rules.join("\n"));
     return;
   }
 
@@ -412,7 +441,7 @@ async function main(payload) {
     "",
     `Open the record under ${KIT.paths.ledger}/ before reopening any topic above.`,
     "",
-    ...RECORD_RULES,
+    ...rules,
   ];
   console.log(lines.join("\n"));
 }

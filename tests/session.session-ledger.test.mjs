@@ -419,6 +419,58 @@ describe("session-ledger --files around a merge", () => {
   });
 });
 
+describe("session-ledger --conflicts after a merge commit on the same branch (#63, part 2)", () => {
+  const OTHER = "bbbbbbbb-1111-2222-3333-444444444444";
+  const dated = (at, ...args) =>
+    spawnSync("git", args, { cwd: repo, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: at, GIT_AUTHOR_DATE: at } });
+
+  /**
+   * This session edits shared.md; a `side` branch committed before that edit is merged with a merge
+   * commit after it; another session edits shared.md later and commits it. `sideFile` is what
+   * `side` changed, so the merge's first-parent diff holds shared.md only when it is shared.md.
+   */
+  function conflictsAfterMerge(sideFile) {
+    git("checkout", "-q", "--", ".");
+    writeFileSync(join(repo, "shared.md"), "base\n");
+    writeFileSync(join(repo, "unrelated.md"), "base\n");
+    git("add", ".");
+    git(...COMMIT, "-m", "shared base");
+    git("switch", "-q", "-c", "side");
+    writeFileSync(join(repo, sideFile), "side\n");
+    dated(later(10), ...COMMIT, "-am", "side work");
+    git("switch", "-q", "-");
+    expect(dated(later(40), ...COMMIT.slice(0, -2), "merge", "-q", "--no-ff", "-m", "merge side", "side").status).toBe(0);
+    writeFileSync(join(repo, "shared.md"), "another session's later edit\n");
+    writeJsonl(join(transcriptDir(), `${ID}.jsonl`), [
+      { type: "user", timestamp: later(19), sessionId: ID, message: { content: "Edit shared.md" } },
+      edit("shared.md", later(20)),
+    ]);
+    writeJsonl(join(transcriptDir(), `${OTHER}.jsonl`), [
+      { type: "user", timestamp: later(59), sessionId: OTHER, message: { content: "Edit shared.md again" } },
+      { ...edit("shared.md", later(60)), sessionId: OTHER },
+    ]);
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
+    delete env.CLAUDE_CODE_SESSION_ID;
+    return spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), "--conflicts", "bbbbbbbb", "--", "shared.md"], {
+      cwd: repo,
+      encoding: "utf8",
+      env,
+    });
+  }
+
+  it("closes a claim on a path the merge commit brought in after the edit", () => {
+    const result = conflictsAfterMerge("shared.md");
+    expect(result.stdout).toBe("");
+    expect(result.status).toBe(0);
+  });
+
+  it("keeps the claim when the merge commit did not touch the path", () => {
+    const result = conflictsAfterMerge("unrelated.md");
+    expect(result.stdout).toContain("shared.md\talso claimed by aaaaaaaa");
+    expect(result.status).toBe(2);
+  });
+});
+
 describe("session-ledger --files on a file a script deleted", () => {
   /** Core's Pre/PostToolUse shell-deletions hook, fed the payload Claude Code sends for a shell call. */
   function shellHook(event, id, command, sessionId = ID) {
@@ -675,8 +727,11 @@ describe("session-ledger on a pasted prompt", () => {
  * the record names in each checkout's ledger and the run's stderr.
  */
 function hookMode(scriptRepo, payload, extraEnv = {}) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, LEDGER_NO_SUMMARY: "1", ...extraEnv };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, LEDGER_NO_SUMMARY: "1" };
+  // The runner may itself be a desktop-app side session; a test names that fact when it wants it.
   delete env.CLAUDE_CODE_SESSION_ID;
+  delete env.CLAUDE_CODE_CHILD_SESSION;
+  Object.assign(env, extraEnv);
   const result = spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs")], {
     cwd: scriptRepo,
     encoding: "utf8",
@@ -743,6 +798,104 @@ describe("session-ledger hook mode for a worktree session", () => {
     expect(run.status).toBe(0);
     expect(run.names(worktree())).toEqual([]);
     expect(run.names(repo)).toEqual([]);
+  });
+});
+
+describe("session-ledger for a side session sharing its parent's worktree (#47)", () => {
+  const PARENT = "bbbbbbbb-1111-2222-3333-444444444444";
+  const worktree = () => join(repo, ".claude", "worktrees", "shared");
+  // Both sessions started in the worktree, so both transcripts sit in its project folder.
+  const folder = () => join(home, ".claude", "projects", worktree().replace(/[^A-Za-z0-9]/g, "-"));
+  const line = (sessionId, at, content) => ({ type: "user", timestamp: at, cwd: worktree(), sessionId, message: { content } });
+  const editIn = (file, at) => ({
+    type: "assistant",
+    timestamp: at,
+    cwd: worktree(),
+    sessionId: ID,
+    message: { content: [{ type: "tool_use", id: `edit-${file}`, name: "Edit", input: { file_path: join(worktree(), file) } }] },
+  });
+  const side = () => join(folder(), `${ID}.jsonl`);
+  const payload = () => ({ session_id: ID, transcript_path: side(), cwd: worktree(), hook_event_name: "Stop" });
+  const CHILD = { CLAUDE_CODE_CHILD_SESSION: "1" };
+  /** The parent started the worktree session an hour ago; `lastAt` is its newest line. */
+  const parent = (lastAt) =>
+    writeJsonl(join(folder(), `${PARENT}.jsonl`), [line(PARENT, later(-3600), "Lead the item"), line(PARENT, lastAt, "Start a side session")]);
+  const ledgerFiles = () => (existsSync(join(worktree(), ".claude", "ledger")) ? readdirSync(join(worktree(), ".claude", "ledger")) : []);
+  const run = (args, extraEnv) => {
+    const env = { ...process.env, HOME: home, USERPROFILE: home, LEDGER_NO_SUMMARY: "1", ...extraEnv };
+    return spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), ...args], { cwd: worktree(), encoding: "utf8", env });
+  };
+
+  beforeEach(() => {
+    git("worktree", "add", "-q", worktree(), "-b", "claude/lead");
+    writeJsonl(side(), [line(ID, later(1), "Fix the side issue in the lead's worktree"), editIn("notes.md", later(2))]);
+  });
+
+  it("writes no record, and no index, for a side session while the session that owns the worktree runs", () => {
+    parent(later(-2));
+    const result = hookMode(repo, payload(), CHILD);
+    expect(result.status).toBe(0);
+    expect(ledgerFiles()).toEqual([]);
+    const log = readFileSync(join(repo, ".git", "session-ledger-hook.log"), "utf8");
+    expect(log).toContain(`no record for ${ID}: shares the worktree of ${PARENT}`);
+  });
+
+  it("writes the record when the app does not mark the session as started by another", () => {
+    parent(later(-2));
+    hookMode(repo, payload());
+    expect(ledgerFiles().filter((name) => name !== "INDEX.md")).toHaveLength(1);
+  });
+
+  it("writes the record when the earlier session had stopped before this one started", () => {
+    // A session that takes over a finished session's worktree owns it from then on.
+    parent(later(-1800));
+    hookMode(repo, payload(), CHILD);
+    expect(ledgerFiles().filter((name) => name !== "INDEX.md")).toHaveLength(1);
+  });
+
+  it("stays without a record after a resume, which keeps the session's id", () => {
+    parent(later(-2));
+    hookMode(repo, payload(), CHILD);
+    const resumed = readFileSync(side(), "utf8") + JSON.stringify(line(ID, later(86_400), "Go on")) + "\n";
+    writeFileSync(side(), resumed);
+    hookMode(repo, payload(), CHILD);
+    expect(ledgerFiles()).toEqual([]);
+  });
+
+  it("--refresh prints the id with no path, and --record says the parent writes the record", () => {
+    parent(later(-2));
+    const env = { ...CHILD, CLAUDE_CODE_SESSION_ID: ID };
+    expect(run(["--refresh", ID], env).stdout).toBe(`${ID}\t\n`);
+    const record = run(["--record"], env);
+    expect(record.stdout).toBe("");
+    expect(record.stderr).toContain("shares the worktree of bbbbbbbb");
+    expect(record.stderr).toContain("for the parent:");
+    expect(ledgerFiles()).toEqual([]);
+  });
+});
+
+describe("session-ledger on a resumed session", () => {
+  it("keeps writing the record of its original id, named by its first day", () => {
+    // `claude --resume` keeps the session id (`--fork-session` makes a new one), so the transcript
+    // grows under the same id, a day later here.
+    const transcript = join(transcriptDir(), `${ID}.jsonl`);
+    const payload = { session_id: ID, transcript_path: transcript, cwd: repo, hook_event_name: "Stop" };
+    const first = [
+      { type: "user", timestamp: later(1), cwd: repo, sessionId: ID, message: { content: "Edit mine.md for the test" } },
+      { ...edit("mine.md", later(2)), cwd: repo },
+    ];
+    writeJsonl(transcript, first);
+    expect(hookMode(repo, payload).names(repo)).toHaveLength(1);
+    writeJsonl(transcript, [
+      ...first,
+      { type: "user", timestamp: later(86_400), cwd: repo, sessionId: ID, message: { content: "Now edit notes.md too" } },
+      { ...edit("notes.md", later(86_401)), cwd: repo },
+    ]);
+    const names = hookMode(repo, payload).names(repo);
+    expect(names).toEqual([`${first[0].timestamp.slice(0, 10)}-aaaaaaaa.md`]);
+    const text = readFileSync(join(repo, ".claude", "ledger", names[0]), "utf8");
+    expect(text).toContain("mine.md");
+    expect(text).toContain("notes.md");
   });
 });
 

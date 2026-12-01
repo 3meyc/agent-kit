@@ -3,18 +3,20 @@
 // Moved here from the source projects' `hook-utils.mjs`; the generic helpers are in
 // `../lib/hook-utils.mjs` (vendored from `shared/`).
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   EDIT_TOOLS,
   SHELL_TOOLS,
   gitDirtyFiles,
+  isInCheckout,
   projectRoot,
   readTranscriptLines,
   repoRelativePath,
   shellDeletionsLog,
 } from "../lib/hook-utils.mjs";
 import { parseCommitLog } from "./ledger-claims.mjs";
+import { SUMMARIZER_MARKER } from "./ledger-summarize.mjs";
 import { globToRegExp, shellWriteTargets } from "../lib/shell-edits.mjs";
 
 /**
@@ -58,6 +60,111 @@ export function readCommitFacts(root = projectRoot()) {
     run(["--all", "--format=%x00%h %ct%x09%(trailers:key=Session-Id,valueonly,separator=%x2C)"]),
   );
   return { lastCommit, commitsBySession, sinceSec };
+}
+
+/**
+ * How long before a side session's first line the session hosting it may have written its last
+ * one: the parent writes its start-session call just before the side session starts.
+ */
+export const HOST_SLACK_MS = 5 * 60_000;
+
+/** Whether `root` is a linked worktree: its git dir is not the common one. */
+function isLinkedWorktree(root) {
+  const out = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (out.status !== 0) return false;
+  const [gitDir, common] = out.stdout.trim().split("\n");
+  return Boolean(gitDir && common) && resolve(gitDir) !== resolve(common);
+}
+
+/** A cwd inside `root`, as written or as its real path (a transcript may name it through a symlink). */
+function cwdIn(cwd, root) {
+  if (isInCheckout(cwd, root)) return true;
+  try {
+    return isInCheckout(realpathSync.native(cwd), root);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A transcript's own lines, read cheaply: when it first wrote and from where, and every time it
+ * wrote. Null for the summarizer's `claude -p` session, and for a file that cannot be read.
+ * @param {string} path @param {string} id
+ */
+function ownTimes(path, id) {
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
+  if (text.includes(SUMMARIZER_MARKER)) return null;
+  const times = [];
+  let cwd = null;
+  for (const line of text.split("\n")) {
+    if (!line.includes(id)) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const ms = entry.sessionId === id && typeof entry.timestamp === "string" ? Date.parse(entry.timestamp) : NaN;
+    if (Number.isNaN(ms)) continue;
+    if (cwd === null && typeof entry.cwd === "string") cwd = entry.cwd;
+    times.push(ms);
+  }
+  return times.length ? { started: Math.min(...times), cwd, times } : null;
+}
+
+/**
+ * The session whose desktop-app worktree this one shares, or null when this session owns the tree
+ * it runs in (#47). The app lets only the session that owns a worktree edit its `.claude/`, so a
+ * side session started in its parent's worktree cannot fill in a record there.
+ *
+ * Nothing local names a worktree's owner, so this asks for every fact that points to sharing, and
+ * keeps the record (the old behaviour) when one is missing:
+ * 1. the app marks this session as started by another session (`CLAUDE_CODE_CHILD_SESSION=1`; not
+ *    documented, so its absence only turns this off);
+ * 2. `root` is a linked worktree;
+ * 3. another session started in this worktree before this one (its transcript sits in the same
+ *    project folder and its first line's cwd is inside `root`), is not the summarizer, and wrote
+ *    between `HOST_SLACK_MS` before this session's start and `endedAt`: the two ran at the same
+ *    time, so this one shares the tree rather than took it over after the first one finished.
+ * The earliest such session is the host. The window only grows as a session goes on, so a session
+ * found hosted stays hosted, a resume included.
+ * @param {{ transcriptPath: string, sessionId: string, root: string, startedAt: string | number, endedAt: string | number, env?: NodeJS.ProcessEnv }} session
+ *   `startedAt`/`endedAt`: this session's first and last line (ISO or ms); at SessionStart, now.
+ * @returns {string | null} the host's session id
+ */
+export function worktreeHost({ transcriptPath, sessionId, root, startedAt, endedAt, env = process.env }) {
+  if (env.CLAUDE_CODE_CHILD_SESSION !== "1") return null;
+  const start = typeof startedAt === "number" ? startedAt : Date.parse(startedAt);
+  const end = typeof endedAt === "number" ? endedAt : Date.parse(endedAt);
+  if (Number.isNaN(start) || Number.isNaN(end) || !isLinkedWorktree(root)) return null;
+  const from = start - HOST_SLACK_MS;
+  const dir = dirname(transcriptPath);
+  let names;
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith(".jsonl") && basename(name, ".jsonl") !== sessionId);
+  } catch {
+    return null;
+  }
+  let host = null;
+  for (const name of names) {
+    const path = join(dir, name);
+    // A transcript last written before the window cannot hold a line inside it.
+    if (statSync(path).mtimeMs < from) continue;
+    const id = basename(name, ".jsonl");
+    const own = ownTimes(path, id);
+    if (!own || own.started >= start || own.cwd === null || !cwdIn(own.cwd, root)) continue;
+    if (!own.times.some((ms) => ms >= from && ms <= end)) continue;
+    if (host === null || own.started < host.started) host = { id, started: own.started };
+  }
+  return host?.id ?? null;
 }
 
 /**

@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "./session/vitest-compat.mjs";
 import {
   countUnverified,
+  hostedRules,
   openNextItems,
   owedCountLine,
   RECORD_RULES,
@@ -183,6 +184,45 @@ describe("ledger-brief.mjs as a process", () => {
       expect(result.stderr).toBe("");
       expect(result.stdout).toContain("- 2026-10-21 Worktree record");
       expect(result.stdout).not.toContain("Main record");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("tells a side session sharing its parent's worktree that the parent writes its record (#47)", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "ledger-brief-"));
+    const main = join(realpathSync.native(tmp), "main");
+    const wt = join(main, ".claude", "worktrees", "shared");
+    const home = join(realpathSync.native(tmp), "home");
+    const PARENT = "bbbbbbbb-1111-2222-3333-444444444444";
+    const SIDE = "cccccccc-1111-2222-3333-444444444444";
+    const git = (...args) =>
+      spawnSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=T", "-c", "commit.gpgsign=false", ...args], { cwd: main });
+    try {
+      mkdirSync(main, { recursive: true });
+      git("init", "-q");
+      writeFileSync(join(main, "kit.json"), KIT_ON);
+      git("add", "kit.json");
+      git("commit", "-q", "-m", "base");
+      git("worktree", "add", "-q", "-b", "claude/lead", wt);
+      const folder = join(home, ".claude", "projects", wt.replace(/[^A-Za-z0-9]/g, "-"));
+      mkdirSync(folder, { recursive: true });
+      const at = (seconds) => new Date(Date.now() + seconds * 1000).toISOString();
+      const line = (timestamp) => JSON.stringify({ type: "user", timestamp, cwd: wt, sessionId: PARENT, message: { content: "x" } });
+      // The parent started in the worktree an hour ago and just started the side session.
+      writeFileSync(join(folder, `${PARENT}.jsonl`), `${line(at(-3600))}\n${line(at(-5))}\n`);
+      const brief = (extraEnv) => {
+        const env = { ...process.env, HOME: home, USERPROFILE: home };
+        // The runner may itself be a desktop-app side session.
+        delete env.CLAUDE_CODE_CHILD_SESSION;
+        Object.assign(env, extraEnv);
+        const payload = { cwd: wt, session_id: SIDE, transcript_path: join(folder, `${SIDE}.jsonl`), source: "startup" };
+        return spawnSync(process.execPath, [BRIEF], { cwd: wt, encoding: "utf8", env, input: JSON.stringify(payload) });
+      };
+      const hosted = brief({ CLAUDE_CODE_CHILD_SESSION: "1" });
+      expect(hosted.stdout).toBe(`${hostedRules(PARENT).join("\n")}\n`);
+      expect(hosted.stdout).toContain("for the parent:");
+      expect(brief({}).stdout).toBe(`${RECORD_RULES.join("\n")}\n`);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

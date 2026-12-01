@@ -58,10 +58,23 @@ with no recap is summarized by the plugin's detached summarizer (a cheap model; 
 it off with `ledger-summarize` in `kit.json` `hooks.off`) — a safety net, not the intended path,
 since it only saw the transcript.
 
+**A side session sharing another session's worktree** gets no record (#47): the desktop app lets
+only the session that owns a worktree edit its `.claude/`, so the Stop hook writes none for it,
+and `session-ledger --record` above and the session-start brief say so. Its record's text goes to
+its parent instead: the session ends its final report with a `for the parent:` item holding the
+`title:`, `## Intent`, `## Decisions` and `## Next` in the format below, and the parent writes the
+record from it (`/close-siblings` § 2 step 4, `/close-out` § 1 Main-session steps). The hook
+counts it as hosted only when the app marks it as started by another session
+(`CLAUDE_CODE_CHILD_SESSION=1`), its tree is a linked worktree, and a session that started in that
+worktree before it wrote between five minutes before its start and its last line; otherwise it
+keeps its own record as before.
+
 The steps:
 
 1. **No record path above** (it says "no record yet": the Stop hook has not run in this session)
-   — say so, and ask the user to run `/handoff` again next turn. Stop here.
+   — say so, and ask the user to run `/handoff` again next turn. Stop here. When it says instead
+   that this session shares another's worktree, do steps 3 to 6 in the reply rather than in a
+   file: the `for the parent:` item, with the sections, is the record, and the reply's last item.
 2. Read the record. Leave the front matter (`flags`, `commits`, `pending`) and `## Files` alone —
    they are computed. Add `title: "<6-10 words>"` after `date:` if it is missing.
 3. Replace the placeholders, or update what an earlier `/handoff` or commit wrote:

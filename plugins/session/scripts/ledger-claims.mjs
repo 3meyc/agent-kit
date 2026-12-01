@@ -27,7 +27,9 @@ export const UNCOMMITTED_RECORD_DAYS = 14;
 /**
  * Git stores commit times in whole seconds, so an edit and a commit in the same second compare as
  * committed: a stale claim would stop the next commit, a missed one only in that one-second race.
- * @param {number} editedAtMs @param {number | null} lastCommitSec `git log -1 --format=%ct -- <path>`
+ * @param {number} editedAtMs @param {number | null} lastCommitSec the path's newest commit time, a merge
+ *   commit counted for the paths it changed against its first parent (`readCommitFacts`): a merge
+ *   that brought the path in after the edit closes the claim; one that did not touch it does not.
  */
 export function claimStillOpen(editedAtMs, lastCommitSec) {
   return lastCommitSec === null || lastCommitSec < Math.floor(editedAtMs / 1000);

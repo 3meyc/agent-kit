@@ -55,7 +55,9 @@ each that landed is `grep -l "^branch: <its branch>$" <ledger>/*.md` (on the bas
 item in that record's `## Next` (apart from `mark done:` and `for the parent:` items, which are
 Main-session steps below) is a row of the triage table, with its `<id8> <n>` as Source. None is
 dropped unnamed: the app's note quotes only the start of a child's report, so the record, not the
-note, is the source.
+note, is the source. A child that shared this session's worktree has no record until this session
+writes it from the child's `for the parent:` item (Main-session steps, item 4); read that item in
+the child's full last report (`mcp__ccd_session_mgmt__list_events` when the note was cut).
 
 **Charter.** A session that starts sub-sessions works from a charter: the numbered list of items
 it set out to do, in the user's own ids (T1, W2 …), written in its first reply and in its record's
@@ -135,6 +137,14 @@ in every sub-session (the sdlc workflow's Project bindings, Sub-session):
 3. **Children's items** (Children's follow-ups, above): a `mark done:` item is carried out with
    `session-ledger --done <id8> <n>`, a `for the parent:` item is written here, then each is
    marked done in the child's record.
+4. **A child sharing this session's worktree has no record** (#47): the desktop app lets only the
+   worktree's owner edit its `.claude/`, so the Stop hook writes none for it (its brief and
+   `session-ledger --record` say so). It ends its final report with a `for the parent:` item
+   holding its record's `title:`, Intent, Decisions and Next instead. In the child, that item is
+   the record step of § 2 step 1 and of `/handoff`. Here, the parent writes it as the child's
+   record, `<ledger>/<child's first day>-<child id8>.md` with `id:`, `date:`, `branch:` and
+   `title:` in the front matter and the three sections, and commits it with its own work through
+   `/git commit`; its Next items are triage rows like any child's.
 
 ## 2. Land, when Not done is empty or the user says land anyway
 
@@ -147,7 +157,9 @@ conflict (one file per session). The brief also reads every other worktree's unm
 a file a neighbour touched there is flagged here too.
 
 1. Uncommitted session files: commit them first through `/git commit`, with the ledger record
-   written (format: `/handoff`) — an uncommitted record is lost when the worktree goes.
+   written (format: `/handoff`) — an uncommitted record is lost when the worktree goes. A child
+   sharing its parent's worktree has no record to write: its record's text is the `for the
+   parent:` item of its final report (§ 1 Main-session steps, item 4).
    Commit only on the user's word: the close-out question below (§ 5) carries it, so one answer
    commits and lands, never a commit question followed by a landing question.
 2. The landing preview above says the base has commits this branch lacks: bring them in here, so any

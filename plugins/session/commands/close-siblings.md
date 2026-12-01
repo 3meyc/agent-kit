@@ -48,6 +48,9 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
    only through this step. Its
    `mark done: <id8> <n>` and `for the parent: <file>: <edit>` items are the main-session edits
    it left to this session (`/close-out` § 1, Main-session steps); § 2 step 4 carries them out.
+   A sub-session that shared this session's worktree has no record (#47): its last report (read
+   in full) ends with a `for the parent:` item holding its record's title, Intent, Decisions and
+   Next, and its Next items are the rows here.
 6. Show one table: session (linked), branch, tip, commits ahead, finished or why not, open
    follow-ups (count). Then the triage table from step 5.
 
@@ -68,8 +71,11 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
    `for the parent:` item names (a changelog line, a roadmap or `<sdlc>/*.md` tick, a release
    note), the backlog rows of § 1 step 5's deferred items, then `session-ledger --done <child id8> <k>` for the item itself (add `--in-child` when
    this session is itself a sub-session). A changelog line comes
-   from the merged branches' commit subjects when a child left none. Commit them through
-   `/git commit` before § 3.
+   from the merged branches' commit subjects when a child left none. A sub-session that shared
+   this worktree gets its record written here from its report's `for the parent:` item:
+   `<ledger>/<its first day>-<its id8>.md`, front matter `id:`, `date:`, `branch:`, `title:`, then
+   its Intent, Decisions and Next (`/close-out` § 1 Main-session steps, item 4). Commit them
+   through `/git commit` before § 3.
 5. Then `worktree-flow issues --base <base>`: the issues the merged tree's commits close or
    mention, the sub-sessions' included, since a sub-session closes none itself. Build the close
    list from it exactly as `/close-out` § 1 Issues says (an issue a sub-session's report or

@@ -52,7 +52,7 @@ import {
   transcriptDirs,
   transcriptRoot,
 } from "../lib/hook-utils.mjs";
-import { createShellEditTracker, readCommitFacts, readShellDeletions } from "./ledger-utils.mjs";
+import { createShellEditTracker, readCommitFacts, readShellDeletions, worktreeHost } from "./ledger-utils.mjs";
 import { isChildSession } from "./session-role.mjs";
 import { hookOff, inLedger, ledgerDir, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
 
@@ -757,12 +757,31 @@ function pendingEditTime(meta, path, writtenAt) {
   return meta.editedAt.size ? Date.parse(meta.editedAt.get(path) ?? "") : writtenAt;
 }
 
+/**
+ * The session whose worktree this session shares (`worktreeHost`), or null. The environment
+ * describes this process's own session, so only that session's record is asked about: the live
+ * hook's, and `--refresh` of the calling session's own id.
+ * @param {ReturnType<typeof emptyRecord>} record @param {string} transcriptPath @param {string} root
+ */
+function hostOf(record, transcriptPath, root) {
+  if (!record.started) return null;
+  return worktreeHost({ transcriptPath, sessionId: record.id, root, startedAt: record.started, endedAt: record.ended ?? record.started });
+}
+
+/** The hook log's line for a session that gets no record because it shares another's worktree. */
+function logHosted(record, host) {
+  appendHookLog(HOOK_LOG_NAME, [new Date().toISOString(), `no record for ${record.id}: shares the worktree of ${host}`, `root:${ROOT}`].join("\t"), ROOT);
+}
+
 /** @param {string} transcriptPath */
 function refreshRecord(transcriptPath) {
-  const record = parseTranscript(transcriptPath, rootOf(transcriptPath));
+  const root = rootOf(transcriptPath);
+  const record = parseTranscript(transcriptPath, root);
+  // A session sharing another's worktree hands its record's text to its parent instead (#47).
+  const hosted = record && record.id === process.env.CLAUDE_CODE_SESSION_ID && hostOf(record, transcriptPath, root);
   // A session too small for a record still owns its commit: print its id, so the trailer is set.
   // So does every session of a project that keeps no ledger.
-  if (!record || isTrivial(record) || !KIT.ledger) {
+  if (!record || isTrivial(record) || !KIT.ledger || hosted) {
     console.log(`${basename(transcriptPath, ".jsonl")}\t`);
     return;
   }
@@ -1194,12 +1213,30 @@ function runRecord(args) {
     return;
   }
   const match = recordsFor(prefix.slice(0, 8))[0];
+  const host = match ? null : ownHost(prefix);
   if (match) console.log(recordRel(match.path));
-  else {
+  else if (host) {
+    console.error(
+      `session-ledger --record: this session shares the worktree of ${host.slice(0, 8)} and gets no record here; end its final report with a "for the parent:" item holding the record's title, Intent, Decisions and Next, which the parent writes into its ledger`,
+    );
+  } else {
     console.error(
       `session-ledger --record: no record yet for ${prefix.slice(0, 8)}; the Stop hook writes it at the end of the turn, and git-commit-session writes and commits it with this session's next commit`,
     );
   }
+}
+
+/**
+ * The host of the calling session (`hostOf`), when `prefix` is that session's own id; else null.
+ * @param {string} prefix
+ */
+function ownHost(prefix) {
+  const own = process.env.CLAUDE_CODE_SESSION_ID;
+  if (!own || !own.startsWith(prefix)) return null;
+  const { paths, foreign } = sessionTranscripts(own, [TRANSCRIPT_DIR]);
+  if (foreign || paths.length === 0) return null;
+  const record = parseQuietly(paths[0]);
+  return record ? hostOf(record, paths[0], ROOT) : null;
 }
 
 function runFiles(args) {
@@ -1348,10 +1385,20 @@ function parseForRecord(path, explicit) {
 function writeRecords(transcripts, backfill, explicit) {
   let written = 0;
   let skipped = 0;
+  let hosted = 0;
   for (const path of transcripts) {
     const record = parseForRecord(path, explicit);
     if (!record || isTrivial(record)) {
       skipped += 1;
+      continue;
+    }
+    // Only the live hook knows whose session it runs for: the environment is that session's. A
+    // session sharing another's worktree may not edit its `.claude/`, so a stub written there could
+    // be neither filled in nor left out of a land; the parent writes its record instead (#47).
+    const host = backfill || explicit ? null : hostOf(record, path, ROOT);
+    if (host) {
+      logHosted(record, host);
+      hosted += 1;
       continue;
     }
     const { path: writtenPath, authored } = writeRecord(record);
@@ -1360,7 +1407,7 @@ function writeRecords(transcripts, backfill, explicit) {
     if (!backfill && authored.size === 0) spawnSummarizer(writtenPath, path);
     written += 1;
   }
-  return { written, skipped };
+  return { written, skipped, hosted };
 }
 
 /**
@@ -1373,8 +1420,9 @@ function isSummarizerRun(args) {
 }
 
 function recordTranscripts(transcripts, backfill, explicit) {
-  const { written, skipped } = writeRecords(transcripts, backfill, explicit);
-  if (written === 0 && !existsSync(LEDGER_DIR)) return;
+  const { written, skipped, hosted } = writeRecords(transcripts, backfill, explicit);
+  // A hosted session leaves the shared `.claude/` alone, the index included.
+  if (written === 0 && (hosted > 0 || !existsSync(LEDGER_DIR))) return;
   const total = renderIndex();
   if (backfill || explicit) console.log(`ledger: ${written} record(s) written, ${skipped} skipped, ${total} in index`);
 }
