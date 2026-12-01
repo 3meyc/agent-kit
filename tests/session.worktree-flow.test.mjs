@@ -193,6 +193,11 @@ describe("closeCommand", () => {
       'gh issue close 5 --repo o/r --comment "Fixed on dev by: fix: say HOME x; docs: b"',
     );
   });
+
+  it("names only the commits that close the issue, not one that merely mentions it", () => {
+    const row = { number: 5, repo: "o/r", subjects: ["fix: a", "docs: changelog for #5"], closers: ["fix: a"] };
+    expect(closeCommand(row, "dev")).toBe('gh issue close 5 --repo o/r --comment "Fixed on dev by: fix: a"');
+  });
 });
 
 describe("verdictFor", () => {

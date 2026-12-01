@@ -842,7 +842,7 @@ export function issueLines(rows, { base, defaultBranch }) {
       const state = row.state ?? `state unknown${row.error ? ` (${row.error})` : ""}`;
       const how = row.closes ? "closes" : "mentions";
       const title = row.title ? ` "${row.title}"` : "";
-      const by = row.subjects.map((s) => `"${s}"`).join(", ");
+      const by = (row.closes && row.closers?.length ? row.closers : row.subjects).map((s) => `"${s}"`).join(", ");
       let todo = "";
       if (row.state === "closed") todo = "already closed";
       else if (!row.closes) todo = "close by hand only if this work finishes it";
@@ -854,13 +854,15 @@ export function issueLines(rows, { base, defaultBranch }) {
 
 /**
  * The `gh issue close` line for an issue a landing fixed on a base that is not the default branch.
- * The comment names the base and the commit subjects, stripped of characters a shell would read
+ * The comment names the base and the subjects of the commits that close it (a commit that only
+ * mentions the issue, a changelog line say, is left out), stripped of characters a shell would read
  * inside double quotes (bash, zsh and PowerShell alike). Pure.
- * @param {{ number: number, repo: string | null, subjects: string[] }} row @param {string} base
+ * @param {{ number: number, repo: string | null, subjects: string[], closers?: string[] }} row @param {string} base
  */
 export function closeCommand(row, base) {
   const branch = base.replace(/^origin\//, "");
-  const subjects = row.subjects.join("; ").replace(/["`$\\]/g, "");
+  const by = row.closers?.length ? row.closers : row.subjects;
+  const subjects = by.join("; ").replace(/["`$\\]/g, "");
   return `gh issue close ${row.number} --repo ${row.repo} --comment "Fixed on ${branch} by: ${subjects}"`;
 }
 
@@ -892,9 +894,10 @@ function cmdIssues({ flags, values, cwd }) {
   for (const entry of log.split("\x1e").map((e) => e.trim()).filter(Boolean)) {
     const [subject, body = ""] = entry.split("\x1f");
     for (const ref of issueRefs(body, repo)) {
-      const row = byRef.get(ref.ref) ?? { ...ref, closes: false, subjects: [] };
+      const row = byRef.get(ref.ref) ?? { ...ref, closes: false, subjects: [], closers: [] };
       row.closes ||= ref.closes;
       row.subjects.push(subject);
+      if (ref.closes) row.closers.push(subject);
       byRef.set(ref.ref, row);
     }
   }
