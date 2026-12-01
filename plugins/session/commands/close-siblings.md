@@ -100,8 +100,9 @@ stops § 4: report it with its output.
 ## 4. Land on the base
 
 1. `worktree-flow land --dry-run`. When the base has commits this branch lacks, merge them in here
-   (`sync_with_base_branch` with `base: <base>`, or `git merge --no-edit <base>`), run the checks
-   again and dry-run again.
+   (`sync_with_base_branch` with `base: <base>`, or `git merge --no-edit <base>`), then
+   `worktree-flow deps` (a reinstall when the base changed a lockfile), run the checks again and
+   dry-run again. The sub-session merges of § 2 take `worktree-flow deps` too, before § 3's checks.
 2. `worktree-flow land`: a fast-forward of the base, nothing else. If it refuses (an uncommitted
    edit in the base's checkout), report the file; the user settles it.
 3. Push the base (`/git push` from its checkout, or `git push origin <base>`) only when the user's

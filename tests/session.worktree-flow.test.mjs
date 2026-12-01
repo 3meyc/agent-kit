@@ -666,6 +666,18 @@ describe("worktree-flow in a real repository", () => {
     git(w2, "checkout", "--", "b.txt");
   });
 
+  it("deps reinstalls after a merge only when a dependency file changed since ORIG_HEAD", () => {
+    const w2 = join(root, "w2");
+    expect(flow(w2, "deps", "HEAD").stdout).toContain("no dependency file changed since HEAD");
+    const before = git(w2, "rev-parse", "HEAD").stdout.trim();
+    commit(w2, "requirements.txt", "left-pad\n");
+    const plan = flow(w2, "deps", before);
+    expect(plan.stdout).toContain("requirements.txt changed");
+    expect(plan.stdout).toContain("kit.json sets no commands.install");
+    git(w2, "reset", "-q", "--hard", before);
+    expect(flow(w2, "deps", "no-such-ref").stderr).toContain("no commit no-such-ref");
+  });
+
   it("removes a merged worktree and its branch, and refuses an unmerged one", () => {
     const main = join(root, "main");
     expect(flow(main, "remove", join(root, "w2")).stderr).toContain("refusing to remove");

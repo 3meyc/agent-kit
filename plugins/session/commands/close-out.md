@@ -152,8 +152,10 @@ a file a neighbour touched there is flagged here too.
    commits and lands, never a commit question followed by a landing question.
 2. The landing preview above says the base has commits this branch lacks: bring them in here, so any
    conflict is resolved by this session, in this worktree — the app's `sync_with_base_branch` with
-   `base: <base>`, or `git merge --no-edit <base>` when the app refuses that base. Resolve, run the
-   project's checks, conclude the merge with `/git commit` (a conflicted path resolved by hand is
+   `base: <base>`, or `git merge --no-edit <base>` when the app refuses that base. Right after the
+   merge, `worktree-flow deps` reinstalls dependencies when the base changed a lockfile or manifest
+   (`kit.json` `commands.install`), so the checks and the lint hook run against the base's tools.
+   Resolve, run the project's checks, conclude the merge with `/git commit` (a conflicted path resolved by hand is
    `git add`ed by the user first; exit 7 names any left), and dry-run again. A conflicted
    generated file or `<sdlc>/backlog.md` goes to `worktree-flow regenerate` first, never straight
    to a hand edit: it merges the backlog by its rows and rebuilds each file a `kit.json`

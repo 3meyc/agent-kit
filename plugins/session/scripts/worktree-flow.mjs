@@ -17,6 +17,7 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *   worktree-flow role [child|main]  show, or record, whether this is a sub-session (`session-role.mjs`)
  *   worktree-flow adopt <ref>        move a fresh worktree (no commits of its own) onto <ref>, then
  *                                    reinstall dependencies when a lockfile or manifest changed
+ *   worktree-flow deps [<from>]      the same reinstall after a merge of the base (from ORIG_HEAD)
  *   worktree-flow conflicts [--json] predicted merge conflicts with the base and every active worktree
  *   worktree-flow land [--dry-run]   fast-forward the base to this branch; never merges, never pushes
  *   worktree-flow land --dry-run --report   the same dry run, exiting 0 on a refusal too (close-out's preload)
@@ -560,6 +561,23 @@ function cmdAdopt({ args, cwd }) {
   installAfterAdopt(adoptInstallPlan({ changed, nodeModulesMissing, install: readKit(top).commands.install }), top);
 }
 
+/**
+ * After a merge of the base (or any move of HEAD), reinstall dependencies when a lockfile or
+ * manifest differs between `<from>` and HEAD, or `node_modules` is missing: the same rule `adopt`
+ * applies. `<from>` defaults to `ORIG_HEAD`, which git sets before a merge, reset or rebase.
+ */
+function cmdDeps({ args, cwd }) {
+  const top = thisWorktree(cwd).path;
+  const from = args[0] ?? "ORIG_HEAD";
+  if (!gitOut(["rev-parse", "--verify", "--quiet", `${from}^{commit}`], top)) fail(`no commit ${from} to compare with; pass one`);
+  const changed = (gitOut(["diff", "--name-only", from, "HEAD"], top) ?? "").split("\n").filter(Boolean);
+  const nodeModulesMissing = existsSync(join(top, "package.json")) && !existsSync(join(top, "node_modules"));
+  const plan = adoptInstallPlan({ changed, nodeModulesMissing, install: readKit(top).commands.install });
+  if (plan.action === "none") return console.log(`worktree-flow: no dependency file changed since ${from}; nothing to install`);
+  installAfterAdopt(plan, top);
+  return undefined;
+}
+
 function cmdConflicts({ flags, cwd }) {
   const { me, all } = current(cwd);
   // Before any merge the landing flows make: the clone merges the backlog as text (#56).
@@ -977,6 +995,7 @@ const COMMANDS = {
   base: cmdBase,
   role: cmdRole,
   adopt: cmdAdopt,
+  deps: cmdDeps,
   conflicts: cmdConflicts,
   land: cmdLand,
   regenerate: cmdRegenerate,
@@ -1012,6 +1031,8 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
   worktree-flow adopt <ref>               move a fresh worktree (no commits of its own) onto <ref>;
                                           when a lockfile or manifest changed, or node_modules is
                                           missing, run kit.json commands.install (else print a hint)
+  worktree-flow deps [<from>]             the same install rule after merging the base in: compare
+                                          <from> (default ORIG_HEAD, set by the merge) with HEAD
   worktree-flow conflicts [--json]        predicted merge conflicts with the base and every active worktree
   worktree-flow land [--dry-run]          fast-forward the base to this branch; never merges, never pushes
   worktree-flow land --dry-run --report   the same dry run, but a refusal is printed and exits 0
