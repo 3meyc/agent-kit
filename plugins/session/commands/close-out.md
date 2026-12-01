@@ -340,3 +340,13 @@ product or the way of working, not of git.
    Decisions and Next hold the same facts for agents, and a second copy would rot (the reason the
    record has no Result section). `/handoff --export` renders the same format for a reader
    outside the repo.
+8. **Working together**, the resume's last part unless `kit.json` `closeOut.feedback` is `false`:
+   three to five lines, first person, about the collaboration in this session only:
+   1. one thing in the user's way of asking or reviewing that helped;
+   2. one habit that cost a round, with the moment it happened;
+   3. when there is one, a single honest observation the user would not see alone.
+
+   Each line names the moment it comes from (a request, a correction, a review). No generic praise
+   and no advice that would fit anyone: a line with no moment behind it is left out, and so is the
+   whole part when the session was too short to have any. Chat only, like the resume; it counts
+   apart from the 250 words.

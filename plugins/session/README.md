@@ -136,6 +136,7 @@ quiet unless `kit.json` sets `"ledger": true`.
 | 15 | `ledgerAutoClose.questionDays` | `7` | Days after a record was last active before its `Open question at Stop` item counts as closed: hidden from the brief, listed apart by `--owed`, marked by `--sweep` |
 | 16 | `parentFiles` | `[]` | Globs of shared summary files only the main session edits; a sub-session's commit of one prints `parent-files:` |
 | 17 | `regenerate` | none | `[{ "match": [globs], "command": "…" }]`: generated files `worktree-flow regenerate` rebuilds after a merge conflict |
+| 18 | `closeOut.feedback` | `true` | `/close-out` and `/close-siblings` end the session resume with Working together, a few first-person lines on the collaboration; `false` leaves it out |
 
 `preflight` names a project's optional steps, never a tool the kit knows: each has a
 `description`, an optional `command`, optional `match` globs (left out: any commit outside the

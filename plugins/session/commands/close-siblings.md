@@ -168,4 +168,6 @@ results (§ 3), pushed or not and the CI run's result, the issues closed and the
 (with why, or "closing on the next push"), archived sessions (linked), the ones
 left alone with the reason, the remote branches deleted and kept (with the reason), and the
 sub-sessions' follow-ups by verdict (kept: done here or proposed as a session; deferred: the
-backlog rows added; dropped, with the reason).
+backlog rows added; dropped, with the reason). Unless `kit.json` `closeOut.feedback` is `false`,
+end with one **Working together** paragraph for the whole family of sessions, not one per child,
+by the rules of `/close-out` § 6 item 8: first person, each point tied to a moment of this work.

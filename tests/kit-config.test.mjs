@@ -198,6 +198,12 @@ describe("lintOnEdit, kitCommand and raw", () => {
     expect(normalizeKit({ docsParity: { ignore: "docs/guide/**" } }).docsParity).toEqual({ ignore: [] });
   });
 
+  it("keeps close-out feedback on unless closeOut.feedback is false", () => {
+    expect(normalizeKit({}).closeOut).toEqual({ feedback: true });
+    expect(normalizeKit({ closeOut: { feedback: false } }).closeOut).toEqual({ feedback: false });
+    expect(normalizeKit({ closeOut: { feedback: "no" } }).closeOut).toEqual({ feedback: true });
+  });
+
   it("reads parentFiles and regenerate rules, dropping unusable ones", () => {
     expect(normalizeKit({}).parentFiles).toEqual([]);
     expect(normalizeKit({ parentFiles: ["CHANGELOG.md", 3, ""] }).parentFiles).toEqual(["CHANGELOG.md"]);

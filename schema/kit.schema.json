@@ -212,6 +212,18 @@
         }
       }
     },
+    "closeOut": {
+      "type": "object",
+      "description": "Optional parts of `/close-out` and `/close-siblings`.",
+      "additionalProperties": false,
+      "properties": {
+        "feedback": {
+          "type": "boolean",
+          "default": true,
+          "description": "End the session resume with Working together: three to five first-person lines on the collaboration in this session (what in the user's way of asking helped, a habit that cost a round, one honest observation), each naming the moment it comes from. Chat only. `false` leaves it out."
+        }
+      }
+    },
     "devServer": {
       "type": "object",
       "description": "The project's local development server.",
