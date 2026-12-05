@@ -1,6 +1,6 @@
 ---
 name: kit-dotfiles
-description: Keep the user's global Claude Code layer — ~/.claude/settings.json, the global CLAUDE.md, their own skills, agents, commands and output styles — in a private dotfiles folder they push as their own git repo, and link it onto each machine. Use when the user asks to sync or carry their Claude Code setup between machines, set up a new machine from their dotfiles, or back up their user settings and skills.
+description: Keep the user's global Claude Code layer — ~/.claude/settings.json, the global CLAUDE.md, their own skills, agents, commands and output styles, and any path they list — in a private dotfiles folder they push as their own git repo, and link it onto each machine. Use when the user asks to sync or carry their Claude Code setup between machines, set up a new machine from their dotfiles, or back up their user settings and skills.
 ---
 
 1. See where things stand (changes nothing):
@@ -12,8 +12,8 @@ description: Keep the user's global Claude Code layer — ~/.claude/settings.jso
    The folder is `KIT_DOTFILES`, else `~/.claude-dotfiles`; pass `--dir <folder>` when the user
    keeps it elsewhere. "does not exist" means this is the first machine (step 2) or the repo is not
    cloned yet (step 3). Each path in the folder sits at its root under its base name
-   (`~/.config/agent-kit/naming-guard.txt` is `naming-guard.txt`); `dotfiles.json` says where each
-   comes from.
+   (`~/.config/agent-kit/naming-guard.txt` is `naming-guard.txt`); the kit's `dotfiles.json` says
+   where each comes from, and the folder's own `dotfiles.json` where each of the user's (step 5).
 
 2. **First machine: seed the folder.** Show the plan, then run it once the user agrees:
 
@@ -66,7 +66,15 @@ description: Keep the user's global Claude Code layer — ~/.claude/settings.jso
    kit dotfiles collect
    ```
 
-5. Run `kit dotfiles check` again and report each line that is not `ok`. Changes to
+5. **A path of the user's own** (a tool's config outside `~/.claude`) goes into the folder's
+   `dotfiles.json`, which `init` writes empty and which travels with the repo: add
+   `{ "path": "~/…", "what": "…" }` to its `portable` list on the user's word, naming the path,
+   then run step 2's `init` to copy it in and step 3's `apply` to link it. Every command refuses
+   the whole list when a path is not under `~/` with forward slashes, overlaps a path already
+   carried or a never-sync one, or takes a base name the folder already uses; relay the refusal
+   as printed, and fix the entry, never the guard.
+
+6. Run `kit dotfiles check` again and report each line that is not `ok`. Changes to
    `~/.claude/settings.json` reach a running session only after a restart.
 
 (`kit` is on the Bash PATH while the plugin is enabled; outside a session the same command is

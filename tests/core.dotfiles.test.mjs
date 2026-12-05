@@ -5,7 +5,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
-import { clashingNames, dotfilesDir, folderProblems, ignoreLines, mergeManifests, newerSide, parseDotfilesArgs, pathState, readDotfilesManifest, runDotfiles, scanText } from "../plugins/core/src/dotfiles.mjs";
+import { clashingNames, dotfilesDir, folderProblems, ignoreLines, mergeManifests, newerSide, OWN_PATHS_FILE, OWN_PATHS_TEMPLATE, ownPathProblems, parseDotfilesArgs, pathState, readDotfilesManifest, readOwnPaths, runDotfiles, scanText } from "../plugins/core/src/dotfiles.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "agent-kit-dotfiles-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -34,7 +34,7 @@ describe("dotfiles.json", () => {
     const names = manifest.portable.map((item) => item.path.split("/").at(-1));
     assert.equal(new Set(names).size, names.length);
     for (const item of manifest.portable) assert.ok(item.what, item.path);
-    assert.deepEqual(ignoreLines(manifest), ["skills/synced/", ".DS_Store", "Thumbs.db", "desktop.ini"]);
+    assert.deepEqual(ignoreLines(manifest), ["skills/synced/", "skills/.trash/", ".DS_Store", "Thumbs.db", "desktop.ini"]);
     assert.deepEqual(clashingNames(manifest), []);
     assert.deepEqual(clashingNames({ portable: [{ path: "~/a/list.txt", what: "" }, { path: "~/b/list.txt", what: "" }], neverSync: [] }), ["list.txt"]);
     const never = manifest.neverSync.map((item) => item.path);
@@ -88,7 +88,7 @@ describe("kit dotfiles init, apply and check", () => {
     assert.ok(existsSync(join(dir, "settings.json")));
     assert.ok(existsSync(join(dir, "skills", "mine", "SKILL.md")));
     assert.equal(existsSync(join(dir, "skills", "synced")), false);
-    assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), "skills/synced/\n.DS_Store\nThumbs.db\ndesktop.ini\n");
+    assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), "skills/synced/\nskills/.trash/\n.DS_Store\nThumbs.db\ndesktop.ini\n");
     assert.match(out, /leave ~\/\.claude\/skills\/synced/);
     assert.match(out, /gh repo create <you>\/claude-dotfiles --private/);
     assert.match(out, /init -b main/);
@@ -133,6 +133,9 @@ describe("kit dotfiles init, apply and check", () => {
     const home = makeHome("junk");
     rmSync(join(home, ".claude", "skills", "mine"), { recursive: true });
     writeFileSync(join(home, ".claude", "skills", ".DS_Store"), "x");
+    // The desktop app moves a skill it drops from its copy into skills/.trash/.
+    mkdirSync(join(home, ".claude", "skills", ".trash", "123-abc", "old-skill"), { recursive: true });
+    writeFileSync(join(home, ".claude", "skills", ".trash", "123-abc", "old-skill", "SKILL.md"), "dropped\n");
     mkdirSync(join(home, ".claude", "agents"));
     writeFileSync(join(home, ".claude", "agents", "helper.md"), "agent\n");
     writeFileSync(join(home, ".claude", "agents", ".DS_Store"), "x");
@@ -215,6 +218,102 @@ describe("kit dotfiles init, apply and check", () => {
     assert.equal(checked.code, 1);
     assert.match(checked.out, /FAIL {2}\.credentials\.json is in the folder/);
     assert.equal(run(["apply", "--dir", join(home, "missing")], home).code, 1);
+  });
+});
+
+describe("the user's own paths in the folder's dotfiles.json", () => {
+  /** A seeded home whose folder lists `portable` as the user's own paths. */
+  function withOwn(name, portable) {
+    const home = makeHome(name);
+    run(["init"], home);
+    const dir = join(home, ".claude-dotfiles");
+    writeFileSync(join(dir, OWN_PATHS_FILE), `${JSON.stringify({ portable })}\n`);
+    return { home, dir };
+  }
+
+  function runErr(args, home) {
+    const errors = [];
+    const original = console.error;
+    console.error = (line) => errors.push(line);
+    try {
+      const code = runDotfiles(args, { home, env: {}, print: () => {} });
+      return { code, err: errors.join("\n") };
+    } finally {
+      console.error = original;
+    }
+  }
+
+  it("is written empty by init, scans clean and changes nothing", () => {
+    const home = makeHome("own-empty");
+    const dry = run(["init", "--dry-run"], home);
+    assert.match(dry.out, /write dotfiles\.json/);
+    const { code, out } = run(["init"], home);
+    assert.equal(code, 0, out);
+    const dir = join(home, ".claude-dotfiles");
+    assert.equal(readFileSync(join(dir, OWN_PATHS_FILE), "utf8"), OWN_PATHS_TEMPLATE);
+    assert.deepEqual(readOwnPaths(dir), { portable: [] });
+    assert.doesNotMatch(run(["init"], home).out, /write dotfiles\.json/);
+    const checked = run(["check"], home);
+    assert.equal(checked.code, 0, checked.out);
+    assert.deepEqual(readOwnPaths(join(home, "missing")), { portable: [] });
+  });
+
+  it("carries a listed path through init, apply, collect and check like a kit path", () => {
+    const { home, dir } = withOwn("own-carry", [{ path: "~/.config/tool/list.txt/", what: "my list" }]);
+    mkdirSync(join(home, ".config", "tool"), { recursive: true });
+    writeFileSync(join(home, ".config", "tool", "list.txt"), "one\n");
+    assert.deepEqual(readOwnPaths(dir).portable, [{ path: "~/.config/tool/list.txt", what: "my list" }]);
+    const seeded = run(["init"], home);
+    assert.match(seeded.out, /copy {2}~\/\.config\/tool\/list\.txt/);
+    assert.equal(readFileSync(join(dir, "list.txt"), "utf8"), "one\n");
+    assert.match(run(["check"], home).out, /ok {4}~\/\.config\/tool\/list\.txt: a copy/);
+    const applied = run(["apply"], home);
+    assert.equal(applied.code, 0, applied.out);
+    assert.equal(readFileSync(join(home, ".config", "tool", "list.txt"), "utf8"), "one\n");
+    assert.match(run(["collect"], home).out, /ok {4}~\/\.config\/tool\/list\.txt: (linked|the same)/);
+    const checked = run(["check"], home);
+    assert.equal(checked.code, 0, checked.out);
+    assert.doesNotMatch(checked.out, /warn/);
+  });
+
+  it("refuses a path every machine cannot share, one already carried, a never-sync one or a reserved name", () => {
+    const own = [
+      { path: "/etc/hosts" },
+      { path: "~\\AppData\\tool.json" },
+      { path: "~/.claude/CLAUDE.md" },
+      { path: "~/.claude/skills/mine" },
+      { path: "~/.claude" },
+      { path: "~/.claude/projects/notes.md" },
+      { path: "~/.config/tool/dotfiles.json" },
+      { path: "~/.config/a/list.txt" },
+      { path: "~/.config/a/list.txt" },
+    ].map((item) => ({ ...item, what: "" }));
+    const problems = ownPathProblems(manifest, own);
+    assert.equal(problems.length, 8, problems.join("\n"));
+    assert.match(problems[0], /^\/etc\/hosts: write it as ~\//);
+    assert.match(problems[1], /forward slashes/);
+    assert.match(problems[2], /~\/\.claude\/CLAUDE\.md already carries it$/);
+    assert.match(problems[3], /~\/\.claude\/skills already carries it \(one path inside the other\)/);
+    assert.match(problems[4], /already carries it/);
+    assert.match(problems[5], /overlaps ~\/\.claude\/projects, which never travels/);
+    assert.match(problems[6], /keeps dotfiles\.json for itself/);
+    assert.match(problems[7], /^~\/\.config\/a\/list\.txt: ~\/\.config\/a\/list\.txt already carries it/);
+    assert.deepEqual(ownPathProblems(manifest, [{ path: "~/.config/tool/list.txt", what: "" }]), []);
+  });
+
+  it("stops every action on a bad list, naming the file and the path, before touching anything", () => {
+    const { home, dir } = withOwn("own-bad", [{ path: "~/.claude.json", what: "" }]);
+    const refused = runErr(["apply"], home);
+    assert.equal(refused.code, 1);
+    assert.match(refused.err, /dotfiles\.json lists a path it cannot carry/);
+    assert.match(refused.err, /~\/\.claude\.json: overlaps ~\/\.claude\.json, which never travels/);
+    assert.equal(lstatSync(join(home, ".claude", "settings.json")).isSymbolicLink(), false);
+    writeFileSync(join(dir, OWN_PATHS_FILE), "{ not json");
+    assert.match(runErr(["check"], home).err, /is not valid JSON/);
+    writeFileSync(join(dir, OWN_PATHS_FILE), '{ "portable": [{ "what": "no path" }] }');
+    assert.match(runErr(["check"], home).err, /must be a list of/);
+    writeFileSync(join(dir, OWN_PATHS_FILE), '{ "portable": [{ "path": "~/.config/x/settings.json" }] }');
+    assert.match(runErr(["check"], home).err, /share the base name settings\.json/);
   });
 });
 

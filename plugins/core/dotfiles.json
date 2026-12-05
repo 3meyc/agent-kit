@@ -7,8 +7,8 @@
     {
       "path": "~/.claude/skills",
       "what": "Your own user skills",
-      "exclude": ["synced"],
-      "excludeWhy": "the Claude desktop app's managed copy of Anthropic's skills; each machine's app rebuilds it"
+      "exclude": ["synced", ".trash"],
+      "excludeWhy": "the Claude desktop app's own: its managed copy of Anthropic's skills, and the ones it removed from that copy; each machine's app keeps its own"
     },
     { "path": "~/.claude/agents", "what": "Your own user agents" },
     { "path": "~/.claude/commands", "what": "Your own slash commands" },

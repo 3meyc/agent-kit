@@ -413,8 +413,9 @@ machine, so an edit on one machine reaches the others with a commit and a pull. 
 | ID | Kind | What |
 | --- | --- | --- |
 | 1 | Travels | `~/.claude/settings.json`, `~/.claude/CLAUDE.md` and the `RTK.md` it may import, your own skills, agents, commands and output styles, agent-kit's naming guard list ([dotfiles.json](../plugins/core/dotfiles.json)) |
-| 2 | Stays on the machine | `skills/synced/`, the desktop app's managed copy of Anthropic's skills: left out and written into the folder's `.gitignore`, and kept in place when `apply` links the skills folder. OS junk (`.DS_Store`, `Thumbs.db`, `desktop.ini`) is never copied and is ignored too |
+| 2 | Stays on the machine | `skills/synced/`, the desktop app's managed copy of Anthropic's skills, and `skills/.trash/`, where the app moves a skill it drops from that copy: left out and written into the folder's `.gitignore`, and kept in place when `apply` links the skills folder. OS junk (`.DS_Store`, `Thumbs.db`, `desktop.ini`) is never copied and is ignored too |
 | 3 | Never in the folder | Sign-in tokens (`~/.claude/.credentials.json`), `~/.claude.json`, installed plugins, session transcripts and memory (`~/.claude/projects`); `check` fails when one is there |
+| 4 | Yours, on request | Any other file or folder under your home, listed in the folder's own `dotfiles.json` (item 6) |
 
 1. **First machine.** Seed the folder (`--dir <folder>`, else `KIT_DOTFILES`, else
    `~/.claude-dotfiles`). It copies what exists and scans the result: a `FAIL` line names a token
@@ -481,7 +482,19 @@ kit dotfiles collect --dry-run
 kit dotfiles collect
 ```
 
-6. **An overlay kit** can offer the same steps under its own command name, with its own manifest
+6. **Carry a path of your own.** `init` writes an empty `dotfiles.json` into the folder; list
+   each extra path there, and it travels with the repo, so every machine carries the same list.
+   Each entry is `{ "path": "~/…", "what": "…" }`, plus `"exclude"` for entries of a folder that
+   stay on the machine. Every command refuses the whole list, naming the file and the path, when
+   a path is not under `~/` with forward slashes, overlaps a path already carried or one that
+   never travels, or takes a base name the folder already uses. Then run `init` to copy the new
+   path in and `apply` to link it.
+
+```json
+{ "portable": [{ "path": "~/.config/my-tool/config.toml", "what": "my-tool settings" }] }
+```
+
+7. **An overlay kit** can offer the same steps under its own command name, with its own manifest
    (the base list plus its paths) and its own default folder, from the `agent-kit` package
    ([core README](../plugins/core/README.md)).
 

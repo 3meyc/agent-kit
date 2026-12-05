@@ -1,6 +1,7 @@
 // `kit dotfiles`: keep your user-global Claude Code layer (settings, global instructions, user
 // skills, agents, commands, output styles) in a private folder you push as a git repo of your own,
-// and link it back onto each machine. ../dotfiles.json names what travels and what never may.
+// and link it back onto each machine. ../dotfiles.json names what travels and what never may; the
+// folder's own dotfiles.json adds the user's paths, so they travel with the repo.
 //
 // `init` seeds the folder from this machine, `apply` links each path from the folder onto this
 // machine (a real file it replaces is kept as `<name>.backup-<time>` unless it has the folder's
@@ -26,7 +27,9 @@ folder you push as your own git repo, and link it onto each machine.
            differ are kept as <name>.backup-<time>; run it on the first machine too
   collect  take each path that differs on this machine (a copy edited here) into the folder
   check    each path's state, and secrets, machine paths or never-sync files inside the folder
-The folder is --dir, else KIT_DOTFILES, else ~/.claude-dotfiles. --dry-run prints the plan only.`;
+The folder is --dir, else KIT_DOTFILES, else ~/.claude-dotfiles. --dry-run prints the plan only.
+Your own paths to carry besides the kit's go in the folder's dotfiles.json ("portable": a list of
+{ "path": "~/…", "what": "…" }); init writes it empty.`;
 
 /**
  * @typedef {{ path: string; what: string; exclude?: string[]; excludeWhy?: string }} PortablePath
@@ -82,6 +85,81 @@ function excludedPaths(manifest) {
 export function clashingNames(manifest) {
   const names = manifest.portable.map((item) => basename(item.path));
   return [...new Set(names.filter((name, index) => names.indexOf(name) !== index))];
+}
+
+/** The file in the dotfiles folder that lists the user's own portable paths, so they travel with the repo. */
+export const OWN_PATHS_FILE = "dotfiles.json";
+
+/** What `init` writes when the folder has no list of the user's own paths yet. */
+export const OWN_PATHS_TEMPLATE = `${JSON.stringify({
+  $comment: "Your own paths for kit dotfiles to carry besides the kit's list, each { \"path\": \"~/…\", \"what\": \"…\" } (\"exclude\": entries of a folder that stay on the machine). Each is kept in this folder under its base name; run init to copy a new one in, then apply.",
+  portable: [],
+}, null, 2)}\n`;
+
+/** `~/a/b/` as `~/a/b`, so two spellings of one path compare equal. @param {string} path */
+function trimPath(path) {
+  return path.replace(/\/+$/, "");
+}
+
+/** Whether one `~/…` path is the other or lies inside it. @param {string} a @param {string} b */
+function overlaps(a, b) {
+  const [x, y] = [trimPath(a), trimPath(b)];
+  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
+}
+
+/**
+ * The user's own paths from the folder's `dotfiles.json`: none when the file is missing, an error
+ * when it is not a list of `{ path, what?, exclude? }` entries. @param {string} dir
+ * @returns {{ portable: PortablePath[]; error?: string }}
+ */
+export function readOwnPaths(dir) {
+  const file = join(dir, OWN_PATHS_FILE);
+  if (!existsSync(file)) return { portable: [] };
+  let data;
+  try {
+    data = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    return { portable: [], error: `${file} is not valid JSON: ${error instanceof Error ? error.message : error}` };
+  }
+  const list = data?.portable ?? [];
+  const valid = (/** @type {any} */ item) => typeof item?.path === "string"
+    && (item.what === undefined || typeof item.what === "string")
+    && (item.exclude === undefined || (Array.isArray(item.exclude) && item.exclude.every((/** @type {unknown} */ name) => typeof name === "string")));
+  if (!Array.isArray(list) || !list.every(valid)) return { portable: [], error: `${file}: "portable" must be a list of { "path": "~/…", "what": "…" } entries` };
+  return {
+    portable: list.map((item) => ({
+      ...item,
+      path: trimPath(item.path),
+      what: item.what ?? "your own path",
+      ...(item.exclude ? { excludeWhy: `your ${OWN_PATHS_FILE} leaves it on the machine` } : {}),
+    })),
+  };
+}
+
+/**
+ * Why each of the user's own paths cannot join the kit's list, one line per refusal. A path must sit
+ * under `~/` with forward slashes, must not overlap a portable path already listed (the kit's or an
+ * earlier one of the user's: one path, one owner) or a never-sync path, and must not take a name the
+ * folder keeps for itself. Pure. @param {DotfilesManifest} base @param {PortablePath[]} own
+ * @returns {string[]}
+ */
+export function ownPathProblems(base, own) {
+  const reserved = [".git", ".gitignore", OWN_PATHS_FILE, ...OS_JUNK, ...base.neverSync.map((item) => basename(item.path))];
+  /** @type {string[]} */
+  const problems = [];
+  /** @type {PortablePath[]} */
+  const listed = [...base.portable];
+  for (const item of own) {
+    const { path } = item;
+    const taken = listed.find((other) => overlaps(path, other.path));
+    const never = base.neverSync.find((other) => overlaps(path, other.path));
+    if (!path.startsWith("~/") || path.length < 3 || path.includes("\\")) problems.push(`${path}: write it as ~/… with forward slashes, so it names the same place on every machine`);
+    else if (taken) problems.push(`${path}: ${taken.path} already carries it${taken.path === path ? "" : " (one path inside the other)"}`);
+    else if (never) problems.push(`${path}: overlaps ${never.path}, which never travels (${never.why})`);
+    else if (reserved.includes(basename(path))) problems.push(`${path}: the folder keeps ${basename(path)} for itself; carry the folder around it instead`);
+    else listed.push(item);
+  }
+  return problems;
 }
 
 /** `~` or `~/…` under `home`. @param {string} path @param {string} home */
@@ -303,6 +381,10 @@ function linkOrCopy(/** @type {string} */ source, /** @type {string} */ destinat
 function init({ manifest, dir, home, options, print, names }) {
   print(`${names.init} · ${dir}${options.dryRun ? " · dry run" : ""}`);
   if (!options.dryRun) mkdirSync(dir, { recursive: true });
+  if (!existsSync(join(dir, OWN_PATHS_FILE))) {
+    if (!options.dryRun) writeFileSync(join(dir, OWN_PATHS_FILE), OWN_PATHS_TEMPLATE);
+    print(`  write ${OWN_PATHS_FILE}: an empty list of your own paths to carry besides the kit's`);
+  }
   for (const item of manifest.portable) {
     const here = underHome(item.path, home);
     const kept = join(dir, basename(item.path));
@@ -486,9 +568,10 @@ function check({ manifest, dir, home, print, names }) {
 }
 
 /**
- * `kit dotfiles <init | apply | check>`. An overlay kit calls it with its own `manifest` (see
- * `mergeManifests`), its default `dir` and the `names` its users type, so they read their own
- * commands in every message. @param {string[]} args
+ * `kit dotfiles <init | apply | collect | check>`. An overlay kit calls it with its own `manifest`
+ * (see `mergeManifests`), its default `dir` and the `names` its users type, so they read their own
+ * commands in every message. The folder's own `dotfiles.json` adds the user's paths on top of either
+ * list (see `ownPathProblems` for what it refuses). @param {string[]} args
  * @param {{ home?: string; env?: NodeJS.ProcessEnv; manifest?: DotfilesManifest; dir?: string; names?: Partial<Names>; print?: (line: string) => void }} [deps]
  * @returns {number}
  */
@@ -504,14 +587,22 @@ export function runDotfiles(args, deps = {}) {
     return 0;
   }
   const home = deps.home ?? homedir();
-  const manifest = deps.manifest ?? readDotfilesManifest();
+  const fallback = deps.dir ?? dotfilesDir(deps.env ?? process.env, home);
+  const dir = options.dir ? resolve(underHome(options.dir, home)) : fallback;
+  const base = deps.manifest ?? readDotfilesManifest();
+  // The user's own paths, listed in the folder itself, join the kit's (or the overlay's) list.
+  const own = readOwnPaths(dir);
+  const refused = own.error ? [own.error] : ownPathProblems(base, own.portable);
+  if (refused.length > 0) {
+    console.error(`kit dotfiles: ${join(dir, OWN_PATHS_FILE)} lists a path it cannot carry; fix it first:\n${refused.map((line) => `  ${line}`).join("\n")}`);
+    return 1;
+  }
+  const manifest = { portable: [...base.portable, ...own.portable], neverSync: base.neverSync };
   const clashes = clashingNames(manifest);
   if (clashes.length > 0) {
     console.error(`kit dotfiles: two portable paths share the base name ${clashes.join(", ")}; the folder keeps each path under its base name, so one would overwrite the other`);
     return 1;
   }
-  const fallback = deps.dir ?? dotfilesDir(deps.env ?? process.env, home);
-  const dir = options.dir ? resolve(underHome(options.dir, home)) : fallback;
   /** @type {Run} */
   const run = { manifest, dir, home, options, print, names: { ...KIT_NAMES, ...deps.names } };
   if (options.action === "init") return init(run);
