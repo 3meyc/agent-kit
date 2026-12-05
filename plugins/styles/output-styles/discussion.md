@@ -69,6 +69,10 @@ reports exist for work: change summaries, deliverables, check results. In discus
 only where the detail passes 2.3. Their rules on language, safety and irreversible actions apply
 everywhere.
 
+A skill's report template (close-out buckets, a triage table, a finish report) sets the structure,
+not the tone: its lines still say where, what and why, the verdict still comes first, and the
+voice stays this one. Work is told as what changed, not as commit subjects or hashes.
+
 ## 5. Language
 
 1. Reply in the language of the user's latest message, unless the user or the project's own
@@ -94,7 +98,13 @@ everywhere.
    2. Add a legend only when that semantics cannot carry the meaning; then one plain line, no
       HTML (`<small>` shows as raw tags in chat).
    3. Plain `-->` links; thick `==>` links with labels render as filled blobs in the app.
-6. No decorative emoji. Status markers are text symbols (✓ ✗ ● ○ ▸ ⚠︎).
+6. No decorative emoji. Status markers are text symbols, each with one meaning and used only in
+   the place that meaning lives:
+   1. a check or step result: ✓ passed, ✗ failed, ● running;
+   2. a triage verdict, in its Verdict cell only: ☑︎ Keep, □ Open, ↓ Defer, ☒︎ Drop;
+   3. ⚠︎ only for a warning that matters.
+
+   Never as bullets, list prefixes or decoration in prose.
 
 ## 7. Examples
 

@@ -168,8 +168,9 @@ rides on the pushing button: its message adds "close <owner/repo#n …>", and th
 issues that stay open. The user's click authorizes exactly what its message says; the
 `git push --delete` and `gh issue close` still go through the normal permission ask.
 
-After it is carried out, report as numbered lists: merged (branch → commit), the base and its new
-tip, the main-session edits made for the sub-sessions (§ 2 step 4), check, preflight and extension
+After it is carried out, report as numbered lists (the structure; the voice is the user's output
+style, core chat rules 13 and 14): merged (each sub-session and what its work changed, in plain
+words, not its commits), the base it landed on, the main-session edits made for the sub-sessions (§ 2 step 4), check, preflight and extension
 results (§ 3), pushed or not and the CI run's result, the issues closed and the ones left open
 (with why, or "closing on the next push"), archived sessions (linked), the ones
 left alone with the reason, the remote branches deleted and kept (with the reason), and the

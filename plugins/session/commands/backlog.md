@@ -66,7 +66,8 @@ ones). A sub-session runs no triage: its follow-ups wait in its record for its p
    from the item's `— why:`, else written here, else `(no reason given)`), **Source**
    (`<id8> <n>`, or `this session`), **Verdict** (proposed, its marker before the word, a text symbol,
    not an emoji: `☑︎ Keep, done here`, `□ Open`, `↓ Defer`, `☒︎ Drop`; the first and the last
-   carry U+FE0E so they draw as text). Rows go in verdict order, Keep and Open first,
+   carry U+FE0E so they draw as text). The markers live in the Verdict cell only, never as
+   bullets in the text around the table. Rows go in verdict order, Keep and Open first,
    then Defer, then Drop; each keeps the id it was given, so the ids may run out of order.
 2. **Proposed verdict.**
    1. **Keep** only when leaving it hurts concretely: a defect a user sees, a release blocker, a
@@ -75,7 +76,8 @@ ones). A sub-session runs no triage: its follow-ups wait in its record for its p
       system): it stays open for them.
    3. **Defer** for the rest: polish, wording, refactors, process tweaks.
    4. **Drop** when the Why does not hold up: already done elsewhere, superseded, no reason given.
-3. **Ask.** Show the table, then end the turn with `mcp__ccd_turn__wrap_up` (elsewhere, one closing
+3. **Ask.** Show the table (its columns are the structure; the words in them and around it follow
+   the user's output style, core chat rule 13), then end the turn with `mcp__ccd_turn__wrap_up` (elsewhere, one closing
    question); inside `/close-out` or `/close-siblings` it rides on their one question instead. The
    first button accepts the proposed verdicts. The user may answer by ids instead, lists and ranges
    alike (`F1 keep, F5–F7 drop`); a row the answer does not name keeps its proposed verdict.

@@ -493,9 +493,9 @@ same brief, filled from the project's scope map.
    only on your word; the full test suite and build run in the parent at `/close-siblings`.
 4. Run inside a child session, `/ui-fixes` starts nothing: it runs the brief in place.
 
-## 10. Diagrams and markers in chat
+## 10. Diagrams, markers and report voice in chat
 
-`core`'s always-on chat rules shape two things you see in answers:
+`core`'s always-on chat rules shape three things you see in answers:
 
 1. **Diagrams.** An answer about a flow, dependencies, steps between parties or states (about three
    or more related nodes) carries a `mermaid` diagram, drawn by the `core:diagrams` skill: one
@@ -503,9 +503,15 @@ same brief, filled from the project's scope map.
    labels, and a numbered legend right after it. The desktop app's Code tab draws it; a terminal
    shows its source, which is kept small enough to read as text. A project's docs rules may set
    their own palette for diagrams in files.
-2. **Markers.** Status and verdict markers are text symbols, not emoji: ☑︎ □ ↓ ☒︎ ✓ ✗ ● ○ ▸, each
-   followed by U+FE0E where a system would draw it as emoji; ⚠︎ only for a warning that matters.
-   The triage table (§ 6) marks its verdicts this way.
+2. **Markers.** Status and verdict markers are text symbols, not emoji, each followed by U+FE0E
+   where a system would draw it as emoji. Each has one meaning and appears only where it lives:
+   check results ✓ passed, ✗ failed, ● running; triage verdicts ☑︎ Keep, □ Open, ↓ Defer,
+   ☒︎ Drop, in the Verdict cell of the triage table (§ 6) only; ⚠︎ for a warning that matters.
+   None of them is a list bullet or decoration.
+3. **Report voice.** A skill's report template (the close-out buckets and resume, the triage
+   table, the finish report) sets the structure; tone, wording and formatting follow your output
+   style and global instructions. Work is told as what changed, where and why, not as commit
+   subjects or hashes; a commit you need to find is named by what it did and when.
 
 ## Troubleshooting
 

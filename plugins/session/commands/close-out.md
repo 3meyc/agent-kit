@@ -33,6 +33,10 @@ items in `paths.sdlc` (default `docs/sdlc`), the ledger in `paths.ledger` (defau
 `.claude/ledger`, and only when `"ledger": true`), recipes in `paths.recipes`, and the checks in
 `commands` (`check`, `test`, `build`). Below, `<sdlc>` and `<ledger>` stand for those paths.
 
+The formats below (the buckets, the triage table, the session resume) set the structure only:
+tone, wording and formatting follow the user's output style and global instructions (core chat
+rule 13), and work is told as what changed and why, not as commit subjects (rule 14).
+
 ## 1. Resume
 
 Build it from evidence, not memory: the SDLC item when there is one (`<sdlc>/archive/*-<slug>/`
@@ -315,7 +319,8 @@ for a reader who did not follow the session: what changed in the repo and why, a
 product or the way of working, not of git.
 
 1. **Sources, not memory.** The _what_ comes from the commit subjects since the base
-   (`git log <base>..HEAD --format=%s`) and the archived item's plan; the _why_ from the intent's
+   (`git log <base>..HEAD --format=%s`) and the archived item's plan, retold in plain words,
+   never quoted; the _why_ from the intent's
    "What to implement", the plan's Deviations and the record's `## Decisions`. Nothing that is
    not in one of those goes in. A plan Deviation (`IMPROVED`, `FORCED`, `BLOCKED`) is quoted as
    its line's _why_ verbatim, not reworded: it is already a "what — why".

@@ -12,8 +12,10 @@ A `SessionStart` hook prints [rules/always-on.md](rules/always-on.md), which Cla
 into the session as context (no copy in the project). It holds:
 
 1. **Chat output**: length, formatting, runnable command blocks, reporting what was not verified,
-   when to draw a Mermaid diagram (how: the `diagrams` skill), asking a fact the user knows at
-   once instead of guessing it.
+   when to draw a Mermaid diagram (how: the `diagrams` skill), each status marker in its one
+   place, asking a fact the user knows at once instead of guessing it, a skill's report template
+   setting the structure while the user's output style sets the voice, and work told as what
+   changed and why rather than as the git log.
 2. **Shell per OS**: detect the shell first, PowerShell pitfalls, the kit's portable `count-lines`
    and `git-branch-context`.
 3. **Tooling limits**: what to do when a tool refuses, plus the generic limits (desktop-app base

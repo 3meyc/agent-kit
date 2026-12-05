@@ -116,8 +116,10 @@ unfinished work precisely; preserve unrelated edits and report any gate still pe
 2. Stage only the item's source and destination paths and other explicitly owned
    record changes. Commit by the commit flow and verify success. Never stage the whole item
    root or include another item's work.
-3. Report the verified revision, check results, archive path, and remaining merge
-   state. Merge only with explicit user authorization; follow project policy for
+3. Report the check results, archive path, and remaining merge state; the verified revision
+   stays in the evidence, not the chat. These items are the report's structure; its tone and wording follow the user's output
+   style (core chat rule 13), and the work is told as what changed and why, not as commit
+   subjects (rule 14). Merge only with explicit user authorization; follow project policy for
    merge strategy, branch cleanup, worktrees, and pushing. Preserve authorization
    already given in the session.
 4. Close out (Project bindings: Close-out). With the `session` plugin, run its `/close-out`:
