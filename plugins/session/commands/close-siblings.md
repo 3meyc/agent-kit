@@ -52,8 +52,8 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
    in full) ends with a `for the parent:` item holding its record's title, Intent, Decisions and
    Next, and its Next items are the rows here.
 6. Show one table: session (linked), branch, tip, commits ahead, finished or why not, open
-   follow-ups (count). Then the triage table from step 5. A sub-session's record's `## Feedback`
-   items are not triage rows: they feed the family's Feedback list (§ 6).
+   follow-ups (count). Then the triage table from step 5. A sub-session's record's `## Working
+   together` items are not triage rows: they feed the family's Working together (§ 6).
 
 ## 2. Merge into this branch
 
@@ -169,14 +169,15 @@ rides on the pushing button: its message adds "close <owner/repo#n …>", and th
 issues that stay open. The user's click authorizes exactly what its message says; the
 `git push --delete` and `gh issue close` still go through the normal permission ask.
 
-Unless `kit.json` `closeOut.feedback` is `false`, the Feedback list of `/close-out` § 1 comes
-right before this question, one for the whole family of sessions, not one per child: Claude's
-`FB1` and `FB2` at most, drawn from this work and the sub-sessions' records' `## Feedback` items,
-which § 1's review read, and the line inviting the user's own. The user answers it in words with
-the landing choice (`land and archive; FB2 agree`); a click means none. Every item goes into this
-session's record's `## Feedback`, committed through `/git commit` before § 4, and a repeat gets
-its proposed line for its one home file exactly as `/close-out` § 1 Feedback says, never written
-by this session.
+Unless `kit.json` `closeOut.feedback` is `false`, Working together (`/close-out` § 1) comes right
+before this question, one for the whole family of sessions, not one per child: Claude's `W1` and
+`W2` at most, first person, about where the family's work is heading, what it missed and how the
+conversation went, drawn from this work and the sub-sessions' records' `## Working together`
+items, which § 1's review read, and the line inviting the user's own. The user answers it in words
+with the landing choice (`land and archive; W2 agree`); a click means none. Every item goes into
+this session's record's `## Working together`, committed through `/git commit` before § 4, and a
+repeat gets its proposed line for its one home file exactly as `/close-out` § 1 says, never
+written by this session.
 
 After it is carried out, report as numbered lists (the structure; the voice is the user's output
 style, core chat rules 13 and 14): merged (each sub-session and what its work changed, in plain
@@ -185,6 +186,6 @@ results (§ 3), pushed or not and the CI run's result, the issues closed and the
 (with why, or "closing on the next push"), archived sessions (linked), the ones
 left alone with the reason, the remote branches deleted and kept (with the reason), and the
 sub-sessions' follow-ups by verdict (kept: done here or proposed as a session; deferred: the
-backlog rows added; dropped, with the reason). The Feedback list is not repeated here: it was
+backlog rows added; dropped, with the reason). Working together is not repeated here: it was
 asked before the landing. Only the proposed line for a repeat the user raised in their answer
 closes the report (`/close-out` § 6 item 8).

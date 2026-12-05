@@ -96,29 +96,37 @@ For each:
    ``kit gap, not opened (<reason>): <title>``, so a later session opens it. Such an item from an
    earlier record is retried here the same way and marked done once opened.
 
-**Feedback.** Unless `kit.json` `closeOut.feedback` is `false`, the resume ends with a short
-two-way Feedback list, the last thing before the § 5 question, so the user answers it there:
+**Working together.** Unless `kit.json` `closeOut.feedback` is `false`, the resume ends with
+Working together, a short two-way exchange about the collaboration, the last thing before the
+§ 5 question, so the user answers it there:
 
-1. **Claude's half**: at most two items, `FB1` and `FB2`, each
-   `where: what slowed or risked the work — its concrete cost, and what would help next time`. It
-   may be about the user's process (an answer that waited, an unclear ask) as well as Claude's
-   own, and names a moment of this session. The cost is what the work lost or risked (the base
-   drifted and a conflict appeared, a long conversation was compacted and lost detail, the merge
-   grew, a round was spent), never Claude's comfort: "it was uncomfortable to wait" reads as a
-   mood and tells the user nothing. No praise, no apologies, nothing that would fit any session;
-   with nothing worth saying there are no items. Example:
-   `FB1: APP-123 landing — the landing answer waited through five side-session reports: the base gained four commits, the backlog picked up a conflict, and the conversation was compacted before the merge, so it ran on a summary; next time ask for the landing click before starting side work.`
-2. **The user's half**: one line under it inviting the user's feedback, answered by reference in
-   the same message as the § 5 answer (`FB1 agree; and stop doing X`). It is shown even when
-   Claude has no items, and costs no extra turn.
-3. **Into the record.** Every item from either side goes into the record's `## Feedback`
+1. **Claude's half**: at most two items, `W1` and `W2`, in the first person, said the way a
+   colleague would say it across the desk: an opinion or an assumption, with what, where and why,
+   and what Claude would do instead. It is about the work's direction and the partnership, not
+   its bookkeeping:
+   1. are we going the right way: a design that grew too complicated, a goal that drifted, a
+      shortcut that will cost later;
+   2. what we missed: a question nobody asked, a user or case left out, a check that never ran;
+   3. how we talk: the conversation buried under logs and tables, a joke answered with a report,
+      an ask that was unclear, an answer that waited.
+
+   Either side's habits count. Counts, costs, line totals and commit messages stay out unless one
+   is the reason for the point; nothing that would fit any session; no flattery and no apologies.
+   A habit worth keeping may go in as a suggestion ("keep doing X: it is why Y went fast"). With
+   nothing worth saying there are no items. Examples:
+   `W1: scope map — I think the three-level scope map is overcomplicated for two apps: every brief now explains it before doing anything. One flat list would route the same way; I'd cut it before it spreads.`
+   `W2: our chat — my last three replies were mostly check output, and your joke about the naming got a table back. I'll keep the logs in the files and talk to you here.`
+2. **The user's half**: one line under it inviting the user's own, answered by reference in the
+   same message as the § 5 answer (`W1 agree; and stop doing X`). It is shown even when Claude
+   has no items, and costs no extra turn.
+3. **Into the record.** Every item from either side goes into the record's `## Working together`
    (`/handoff`), one per point, opening with `Claude:` or `User:`: Claude's when the resume is
    written, the user's from the § 5 answer, before § 2 step 1's commit. A child with an open
    parent writes it there like its follow-ups (§ 3), so the parent reads it; a child sharing the
    worktree puts it into its `for the parent:` item. With the ledger off it stays in chat, and
    repeats go unseen.
-4. **Repeats.** The session-start brief lists the newest Feedback items of recent records (the
-   records' `## Feedback` hold the rest). A point from either side that makes the same point as
+4. **Repeats.** The session-start brief lists the newest Working together items of recent records
+   (the records' `## Working together` hold the rest). A point from either side that makes the same point as
    one there is marked `(repeat of <id8>)`, and close-out proposes the exact line for its one
    home: voice in the user's output-style file (`~/.claude/output-styles/<style>.md`), how the
    user and Claude work in the global `~/.claude/CLAUDE.md`, project facts in project memory.
@@ -292,7 +300,8 @@ finished branch never waits on a question the user may archive away. Three propo
 A **child with an open parent** (§ 2 step 6) proposes no cards and runs no triage: each follow-up
 goes to its record's `## Next` with its What and `— why:` (`/handoff`), and its § 5 recap names
 them in a few words each, so the parent's note shows them; the parent triages them (§ 1, Triage).
-Its Feedback goes to the record's `## Feedback` the same way (§ 1, Feedback).
+Its Working together items go to the record's `## Working together` the same way (§ 1, Working
+together).
 A child whose parent is archived triages and proposes them here, as a top-level session does.
 
 ## 4. Other worktrees
@@ -337,10 +346,10 @@ starts with committing them through `/git commit`, so the click accepts and comm
 answer. This branch on origin (§ 4) rides on the button that pushes: when the listing says it will
 be stale, the recap names it and that button's message adds "then delete origin/<branch>". The
 close list (§ 1, Issues) rides on the button that pushes too: its message adds "then close
-<owner/repo#n …>", and the recap names the issues that stay open. The Feedback list (§ 1) needs
+<owner/repo#n …>", and the recap names the issues that stay open. Working together (§ 1) needs
 no button of its own: the user may answer in words instead of a click, the landing choice first
-and their feedback after it (`land, push, archive; FB1 agree, and stop doing X`); a click means no
-feedback from the user. Either way their items reach the record before the commit. The user's click is the
+and their points after it (`land, push, archive; W1 agree, and stop doing X`); a click means none
+from the user. Either way their items reach the record before the commit. The user's click is the
 authorization for exactly what its message says, nothing more; the `git push --delete` and
 `gh issue close` still go through the normal permission ask.
 
@@ -390,7 +399,7 @@ product or the way of working, not of git.
    Decisions and Next hold the same facts for agents, and a second copy would rot (the reason the
    record has no Result section). `/handoff --export` renders the same format for a reader
    outside the repo.
-8. **No feedback here.** The Feedback list came before § 5 (§ 1, Feedback), where it could be
+8. **No Working together here.** It came before § 5 (§ 1, Working together), where it could be
    answered, and lives in the record; this message is the last before the archive, so nothing in
    it can be. The one exception closes the resume: the proposed line for a repeat the user raised
-   in their § 5 answer (§ 1, Feedback, item 4), with its file, counted apart from the 250 words.
+   in their § 5 answer (§ 1, Working together, item 4), with its file, counted apart from the 250 words.

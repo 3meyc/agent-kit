@@ -89,7 +89,7 @@ describe("session-start output size", () => {
       const feedback = Array.from({ length: 6 }, (_, i) => `${i + 1}. ${i % 2 ? "User" : "Claude"}: ${long("feedback")}`).join("\n");
       writeFileSync(
         join(ledger, `${date}-${id8}.md`),
-        `---\nid: ${id8}-1111-2222-3333-444444444444\ndate: ${date}\ntitle: "${long("title")}"\nflags: [process-change]\ncommits: []\n---\n\n# ${date} · ${id8}\n\n## Intent\n\nx\n\n## Decisions\n\n${long("decided")}\n\n## Next\n\n${next}\n\n## Feedback\n\n${feedback}\n\n## Files (${paths.length})\n\n${paths.map((path) => `- ${path}`).join("\n")}\n`,
+        `---\nid: ${id8}-1111-2222-3333-444444444444\ndate: ${date}\ntitle: "${long("title")}"\nflags: [process-change]\ncommits: []\n---\n\n# ${date} · ${id8}\n\n## Intent\n\nx\n\n## Decisions\n\n${long("decided")}\n\n## Next\n\n${next}\n\n## Working together\n\n${feedback}\n\n## Files (${paths.length})\n\n${paths.map((path) => `- ${path}`).join("\n")}\n`,
       );
     }
     const result = spawnSync(process.execPath, [join(repo, "plugins", "session", "scripts", "ledger-brief.mjs")], {

@@ -87,16 +87,16 @@ describe("renderRecord", () => {
     expect(text).toContain("## Next\n\nNone.\n");
   });
 
-  it("writes a Feedback section only when the session wrote one, with no placeholder", () => {
-    expect(renderRecord(record(), new Map())).not.toContain("## Feedback");
+  it("writes a Working together section only when the session wrote one, with no placeholder", () => {
+    expect(renderRecord(record(), new Map())).not.toContain("## Working together");
     const feedback = "1. Claude: landing — the answer waited; ask first.\n2. User: shorter recaps.";
-    const text = renderRecord(record(), new Map([["Next", "None."], ["Feedback", feedback]]));
-    expect(text).toContain(`## Next\n\nNone.\n\n## Feedback\n\n${feedback}\n\n## Files (2)`);
+    const text = renderRecord(record(), new Map([["Next", "None."], ["Working together", feedback]]));
+    expect(text).toContain(`## Next\n\nNone.\n\n## Working together\n\n${feedback}\n\n## Files (2)`);
   });
 
-  it("keeps a written Feedback section through every re-render", () => {
-    const first = renderRecord(record(), new Map([["Feedback", "1. User: number the options."]]));
-    expect(parseAuthoredSections(first).get("Feedback")).toBe("1. User: number the options.");
+  it("keeps a written Working together section through every re-render", () => {
+    const first = renderRecord(record(), new Map([["Working together", "1. User: number the options."]]));
+    expect(parseAuthoredSections(first).get("Working together")).toBe("1. User: number the options.");
     expect(renderRecord(record(), parseAuthoredSections(first), parsePrevious(first))).toBe(first);
   });
 

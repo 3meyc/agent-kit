@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "./session/vitest-compat.mjs";
 import {
   countUnverified,
-  feedbackLines,
+  togetherLines,
   hostedRules,
   openNextItems,
   owedCountLine,
@@ -21,19 +21,19 @@ const BRIEF = fileURLToPath(new URL("../plugins/session/scripts/ledger-brief.mjs
 /** A `kit.json` that turns the ledger on, as every project using it has. */
 const KIT_ON = JSON.stringify({ project: "t", ledger: true });
 
-describe("feedbackLines", () => {
-  it("stays silent when no recent record has feedback", () => {
-    expect(feedbackLines([{ name: "2026-10-20-aaaaaaaa.md", feedback: "" }])).toEqual([]);
+describe("togetherLines", () => {
+  it("stays silent when no recent record has Working together items", () => {
+    expect(togetherLines([{ name: "2026-10-20-aaaaaaaa.md", together: "" }])).toEqual([]);
   });
 
   it("lists the newest items first, each led by its record's id, up to the cap", () => {
     const records = [
-      { name: "2026-10-21-bbbbbbbb.md", feedback: "1. User: number the options.\n2. Claude: landing — ask first." },
-      { name: "2026-10-20-aaaaaaaa.md", feedback: "1. User: number the options.\n2. Claude: older point" },
+      { name: "2026-10-21-bbbbbbbb.md", together: "1. User: number the options.\n2. Claude: landing — ask first." },
+      { name: "2026-10-20-aaaaaaaa.md", together: "1. User: number the options.\n2. Claude: older point" },
     ];
-    expect(feedbackLines(records, 3)).toEqual([
+    expect(togetherLines(records, 3)).toEqual([
       "",
-      "Feedback from recent close-outs (a point raised again is a repeat — /close-out proposes its rule line):",
+      "Working together, from recent close-outs (a point raised again is a repeat — /close-out proposes its rule line):",
       "  - bbbbbbbb User: number the options.",
       "  - bbbbbbbb Claude: landing — ask first.",
       "  - aaaaaaaa User: number the options.",
@@ -249,7 +249,7 @@ describe("ledger-brief.mjs as a process", () => {
     }
   });
 
-  it("shows a recent record's Feedback items, so a repeated point is seen", () => {
+  it("shows a recent record's Working together items, so a repeated point is seen", () => {
     const tmp = mkdtempSync(join(tmpdir(), "ledger-brief-"));
     const repo = join(realpathSync(tmp), "repo");
     try {
@@ -258,12 +258,12 @@ describe("ledger-brief.mjs as a process", () => {
       writeFileSync(join(repo, "kit.json"), KIT_ON);
       const text = record("aaaaaaaa", "2026-10-20", "With feedback", "None.").replace(
         "\n## Files (0)\n",
-        "\n## Feedback\n\n1. User: number every option.\n\n## Files (0)\n",
+        "\n## Working together\n\n1. User: number every option.\n\n## Files (0)\n",
       );
       writeFileSync(join(repo, ".claude", "ledger", "2026-10-20-aaaaaaaa.md"), text);
       const result = spawnSync(process.execPath, [BRIEF], { cwd: repo, encoding: "utf8", input: JSON.stringify({ cwd: repo }) });
       expect(result.status).toBe(0);
-      expect(result.stdout).toContain("Feedback from recent close-outs");
+      expect(result.stdout).toContain("Working together, from recent close-outs");
       expect(result.stdout).toContain("  - aaaaaaaa User: number every option.");
     } finally {
       rmSync(tmp, { recursive: true, force: true });

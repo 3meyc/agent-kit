@@ -17,11 +17,12 @@ export const AUTHORED_SECTIONS = [
 
 /**
  * Sections a session writes only when it has something to say, so they get no placeholder: a
- * placeholder would make every record without one look unfinished to the summarizer. `Feedback`
- * holds the close-out's two-way feedback (`/close-out` § 1, Feedback), one item per point, each
- * opening with who raised it (`Claude:` or `User:`); the brief shows the newest so a repeat is seen.
+ * placeholder would make every record without one look unfinished to the summarizer. `Working
+ * together` holds the close-out's two-way exchange about the collaboration (`/close-out` § 1,
+ * Working together), one item per point, each opening with who raised it (`Claude:` or `User:`);
+ * the brief shows the newest so a repeat is seen.
  */
-export const OPTIONAL_SECTIONS = ["Feedback"];
+export const OPTIONAL_SECTIONS = ["Working together"];
 
 const VIA_SUFFIX = { edit: "", shell: " (shell)", mtime: " (shell, by mtime)" };
 const FIRMNESS = { mtime: 0, shell: 1, edit: 2 };

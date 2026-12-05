@@ -136,7 +136,7 @@ quiet unless `kit.json` sets `"ledger": true`.
 | 15 | `ledgerAutoClose.questionDays` | `7` | Days after a record was last active before its `Open question at Stop` item counts as closed: hidden from the brief, listed apart by `--owed`, marked by `--sweep` |
 | 16 | `parentFiles` | `[]` | Globs of shared summary files only the main session edits; a sub-session's commit of one prints `parent-files:` |
 | 17 | `regenerate` | none | `[{ "match": [globs], "command": "…" }]`: generated files `worktree-flow regenerate` rebuilds after a merge conflict |
-| 18 | `closeOut.feedback` | `true` | `/close-out` and `/close-siblings` show a two-way Feedback list before the landing question (Claude's `FB1`–`FB2`, each naming the concrete cost of what slowed the work, a line inviting yours, answered with the landing choice); every item goes into the record's `## Feedback`, the brief shows the newest, and a repeat gets a proposed line for its one home file; `false` leaves it out |
+| 18 | `closeOut.feedback` | `true` | `/close-out` and `/close-siblings` show Working together before the landing question (Claude's `W1`–`W2`, first-person points on where the work is heading, what was missed and how the conversation went, and a line inviting yours, answered with the landing choice); every point goes into the record's `## Working together`, the brief shows the newest, and a repeat gets a proposed line for its one home file; `false` leaves it out |
 
 `preflight` names a project's optional steps, never a tool the kit knows: each has a
 `description`, an optional `command`, optional `match` globs (left out: any commit outside the
