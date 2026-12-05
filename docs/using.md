@@ -413,13 +413,14 @@ machine, so an edit on one machine reaches the others with a commit and a pull. 
 | ID | Kind | What |
 | --- | --- | --- |
 | 1 | Travels | `~/.claude/settings.json`, `~/.claude/CLAUDE.md` and the `RTK.md` it may import, your own skills, agents, commands and output styles, agent-kit's naming guard list ([dotfiles.json](../plugins/core/dotfiles.json)) |
-| 2 | Stays on the machine | `skills/synced/`, the desktop app's managed copy of Anthropic's skills: left out and written into the folder's `.gitignore` |
+| 2 | Stays on the machine | `skills/synced/`, the desktop app's managed copy of Anthropic's skills: left out and written into the folder's `.gitignore`, and kept in place when `apply` links the skills folder. OS junk (`.DS_Store`, `Thumbs.db`, `desktop.ini`) is never copied and is ignored too |
 | 3 | Never in the folder | Sign-in tokens (`~/.claude/.credentials.json`), `~/.claude.json`, installed plugins, session transcripts and memory (`~/.claude/projects`); `check` fails when one is there |
 
 1. **First machine.** Seed the folder (`--dir <folder>`, else `KIT_DOTFILES`, else
    `~/.claude-dotfiles`). It copies what exists and scans the result: a `FAIL` line names a token
    or a secret value by file and line, never the value; a `warn` line names a machine-local path,
-   such as an env value under your home folder, which another machine will not have.
+   such as an env value under your home folder, which another machine will not have. A folder
+   that holds nothing of yours (only `skills/synced/`) is skipped.
 
 ```bash
 kit dotfiles init --dry-run
@@ -429,16 +430,22 @@ kit dotfiles init --dry-run
 kit dotfiles init
 ```
 
-2. **Push it as a private repo**, once nothing in the scan needs fixing:
+2. **Push it as a private repo**, once nothing in the scan needs fixing. `gh` creates it under
+   its active account: with several accounts, check `gh auth status` and put the owner you want
+   in place of `<you>`.
 
 ```bash
-git -C "$HOME/.claude-dotfiles" init; git -C "$HOME/.claude-dotfiles" add .; git -C "$HOME/.claude-dotfiles" commit -m "chore: seed dotfiles"; gh repo create <you>/claude-dotfiles --private --source "$HOME/.claude-dotfiles" --push
+git -C "$HOME/.claude-dotfiles" init -b main; git -C "$HOME/.claude-dotfiles" add .; git -C "$HOME/.claude-dotfiles" commit -m "chore: seed dotfiles"; gh repo create <you>/claude-dotfiles --private --source "$HOME/.claude-dotfiles" --push
 ```
 
-3. **Each machine, the first one included.** Clone the repo into the folder and apply it. Each real
-   file it replaces is kept as `<name>.backup-<time>`; merge anything machine-specific back from
-   there. On Windows, folders link as junctions; files need Developer Mode (Settings → System →
-   For developers), and without it `apply` copies them, so run it again after each pull.
+3. **Each machine, the first one included.** Clone the repo into the folder (the first machine
+   has it already) and apply it, so each path links to the folder instead of staying a copy. A
+   real file it replaces is kept as `<name>.backup-<time>` when it differs from the folder's;
+   merge anything machine-specific back from there. On Windows, folders link as junctions; files
+   need Developer Mode (Settings → System → For developers), and without it `apply` copies them,
+   so run it again after each pull. Claude Code writes a linked `settings.json` through the link
+   (tested with `claude plugin marketplace add` on Claude Code 2.1.322, macOS), so a setting
+   changed there lands in the folder.
 
 ```bash
 git clone https://github.com/<you>/claude-dotfiles.git "$HOME/.claude-dotfiles"
@@ -452,15 +459,29 @@ kit dotfiles apply --dry-run
 kit dotfiles apply
 ```
 
-4. **Check now and then**: each path is linked, a copy that matches, or differs; the folder holds
-   no secret and nothing that must never sync. Outside a session `agent-kit dotfiles check` runs it
-   from a project that has the dev dependency (§ 2, item 4).
+4. **Check now and then**: each path is linked, a copy that matches, or differs, and for one that
+   differs, which side changed last; the folder holds no secret and nothing that must never sync.
+   Outside a session `agent-kit dotfiles check` runs it from a project that has the dev dependency
+   (§ 2, item 4).
 
 ```bash
 kit dotfiles check
 ```
 
-5. **An overlay kit** can offer the same steps under its own command name, with its own manifest
+5. **Take a change back into the folder.** Where a path is a copy (Windows without Developer
+   Mode, or a machine not applied yet), an edit made on the machine stays there. `collect` copies
+   each path that differs, or exists only on the machine, into the folder; review it with
+   `git diff` in the folder, then commit and push.
+
+```bash
+kit dotfiles collect --dry-run
+```
+
+```bash
+kit dotfiles collect
+```
+
+6. **An overlay kit** can offer the same steps under its own command name, with its own manifest
    (the base list plus its paths) and its own default folder, from the `agent-kit` package
    ([core README](../plugins/core/README.md)).
 

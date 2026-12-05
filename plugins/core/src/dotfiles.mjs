@@ -3,11 +3,13 @@
 // and link it back onto each machine. ../dotfiles.json names what travels and what never may.
 //
 // `init` seeds the folder from this machine, `apply` links each path from the folder onto this
-// machine (a real file it replaces is kept as `<name>.backup-<time>`; where a link cannot be made,
-// as for files on Windows without Developer Mode, it copies), and `check` reports each path and
-// scans the folder for secrets and machine-local paths. The folder is `--dir`, else KIT_DOTFILES,
-// else ~/.claude-dotfiles. Creating and pushing the private repo is the user's step: nothing here
-// runs git or talks to GitHub.
+// machine (a real file it replaces is kept as `<name>.backup-<time>` unless it has the folder's
+// bytes; a folder's excluded entries, such as the desktop app's `skills/synced/`, move with it
+// rather than into the backup; where a link cannot be made, as for files on Windows without
+// Developer Mode, it copies), `collect` takes a change made on this machine back into the folder,
+// and `check` reports each path and scans the folder for secrets and machine-local paths. The
+// folder is `--dir`, else KIT_DOTFILES, else ~/.claude-dotfiles. Creating and pushing the private
+// repo is the user's step: nothing here runs git or talks to GitHub.
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -15,14 +17,15 @@ import { fileURLToPath } from "node:url";
 
 export const DOTFILES_FILE = fileURLToPath(new URL("../dotfiles.json", import.meta.url));
 
-export const DOTFILES_USAGE = `Usage: kit dotfiles <init | apply | check> [--dir <folder>] [--dry-run] [--copy]
+export const DOTFILES_USAGE = `Usage: kit dotfiles <init | apply | collect | check> [--dir <folder>] [--dry-run] [--copy]
 
 Keep ~/.claude settings, CLAUDE.md, your skills, agents, commands and output styles in a private
 folder you push as your own git repo, and link it onto each machine.
-  init    seed the folder from this machine, write its .gitignore, scan it for secrets
-  apply   link (--copy: copy) each path from the folder onto this machine; real files are kept
-          as <name>.backup-<time>
-  check   each path's state, and secrets, machine paths or never-sync files inside the folder
+  init     seed the folder from this machine, write its .gitignore, scan it for secrets
+  apply    link (--copy: copy) each path from the folder onto this machine; real files that
+           differ are kept as <name>.backup-<time>; run it on the first machine too
+  collect  take each path that differs on this machine (a copy edited here) into the folder
+  check    each path's state, and secrets, machine paths or never-sync files inside the folder
 The folder is --dir, else KIT_DOTFILES, else ~/.claude-dotfiles. --dry-run prints the plan only.`;
 
 /**
@@ -60,12 +63,26 @@ export function mergeManifests(base, extra) {
 export function folderProblems(manifest, dir) {
   return {
     neverSync: manifest.neverSync.filter((item) => existsSync(join(dir, basename(item.path)))),
-    findings: scanDir(dir),
+    findings: scanDir(dir, excludedPaths(manifest)),
   };
 }
 
 /** How messages name the commands, for a caller that wraps these under its own. */
-export const KIT_NAMES = { init: "kit dotfiles init", apply: "kit dotfiles apply", check: "kit dotfiles check", repo: "claude-dotfiles" };
+export const KIT_NAMES = { init: "kit dotfiles init", apply: "kit dotfiles apply", collect: "kit dotfiles collect", check: "kit dotfiles check", repo: "claude-dotfiles" };
+
+/** Files an OS drops into folders; never copied, compared or committed. */
+export const OS_JUNK = [".DS_Store", "Thumbs.db", "desktop.ini"];
+
+/** Each portable folder's excluded entries as folder-relative paths (`skills/synced`). @param {DotfilesManifest} manifest */
+function excludedPaths(manifest) {
+  return manifest.portable.flatMap((item) => (item.exclude ?? []).map((name) => `${basename(item.path)}/${name}`));
+}
+
+/** Portable paths that share a base name, which the folder would store in one place. @param {DotfilesManifest} manifest */
+export function clashingNames(manifest) {
+  const names = manifest.portable.map((item) => basename(item.path));
+  return [...new Set(names.filter((name, index) => names.indexOf(name) !== index))];
+}
 
 /** `~` or `~/…` under `home`. @param {string} path @param {string} home */
 export function underHome(path, home) {
@@ -83,9 +100,9 @@ export function parseDotfilesArgs(args) {
   const [action, ...rest] = args;
   /** @type {DotfilesOptions} */
   const options = { action, dir: null, dryRun: false, copy: false };
-  if (action === undefined) return { ...options, error: "name an action: init, apply or check" };
+  if (action === undefined) return { ...options, error: "name an action: init, apply, collect or check" };
   if (action === "--help" || action === "-h") return { ...options, help: true };
-  if (!["init", "apply", "check"].includes(action)) return { ...options, error: `unknown action ${action}` };
+  if (!["init", "apply", "collect", "check"].includes(action)) return { ...options, error: `unknown action ${action}` };
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     if (arg === "--help" || arg === "-h") return { ...options, help: true };
@@ -100,9 +117,9 @@ export function parseDotfilesArgs(args) {
   return options;
 }
 
-/** The folder's `.gitignore` lines: each portable folder's excluded entries. @param {DotfilesManifest} manifest */
+/** The folder's `.gitignore` lines: each portable folder's excluded entries, then OS junk. @param {DotfilesManifest} manifest */
 export function ignoreLines(manifest) {
-  return manifest.portable.flatMap((item) => (item.exclude ?? []).map((name) => `${basename(item.path)}/${name}/`));
+  return [...excludedPaths(manifest).map((path) => `${path}/`), ...OS_JUNK];
 }
 
 const TOKEN = /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/;
@@ -125,8 +142,12 @@ export function scanText(text) {
   return found;
 }
 
-/** Every text file under `dir` (no .git, nothing over 1 MB, no binary) with its findings. @param {string} dir */
-export function scanDir(dir) {
+/**
+ * Every text file under `dir` (no .git, nothing over 1 MB, no binary) with its findings, leaving
+ * out the folder-relative paths in `skip` (excluded entries, which git ignores).
+ * @param {string} dir @param {string[]} [skip]
+ */
+export function scanDir(dir, skip = []) {
   /** @type {Finding[]} */
   const findings = [];
   /** @param {string} folder */
@@ -134,6 +155,7 @@ export function scanDir(dir) {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
       if (entry.name === ".git") continue;
       const path = join(folder, entry.name);
+      if (skip.includes(relative(dir, path).split("\\").join("/"))) continue;
       if (entry.isDirectory()) walk(path);
       else if (entry.isFile() && statSync(path).size <= 1_000_000) {
         const text = readFileSync(path, "utf8");
@@ -164,14 +186,14 @@ function sameFile(a, b) {
   }
 }
 
-/** Every file under `root` by its relative path, leaving out excluded top-level names. @param {string} root @param {string[]} exclude */
+/** Every file under `root` by its relative path, leaving out excluded top-level names and OS junk. @param {string} root @param {string[]} exclude */
 function filesUnder(root, exclude) {
   /** @type {string[]} */
   const files = [];
   /** @param {string} folder @param {string} prefix */
   const walk = (folder, prefix) => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      if (prefix === "" && exclude.includes(entry.name)) continue;
+      if ((prefix === "" && exclude.includes(entry.name)) || OS_JUNK.includes(entry.name)) continue;
       const path = join(folder, entry.name);
       const name = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (statSync(path).isDirectory()) walk(path, name);
@@ -205,12 +227,35 @@ export function pathState(item, dir, home) {
   const inFolder = existsSync(kept);
   if (linksTo(here, kept)) return "linked";
   if (!existsSync(here)) return inFolder ? "only-in-folder" : "absent";
-  if (!inFolder) return "only-here";
+  // A folder holding only what stays on the machine (the app's synced skills) is nothing to carry.
+  if (!inFolder) return holdsNothingOwn(here, item.exclude ?? []) ? "absent" : "only-here";
   if (sameFile(here, kept) || sameTree(here, kept, item.exclude ?? [])) return "copy";
   return "differs";
 }
 
-/** @param {string} source @param {string} destination @param {string[]} exclude top-level names left out */
+/** The newest modification time of a file, or of any file in a folder (excluded names and OS junk aside). @param {string} path @param {string[]} exclude */
+function newest(path, exclude) {
+  if (!statSync(path).isDirectory()) return statSync(path).mtimeMs;
+  return Math.max(0, ...filesUnder(path, exclude).map((name) => statSync(join(path, name)).mtimeMs));
+}
+
+/** Which side of a `differs` path changed last. @param {PortablePath} item @param {string} dir @param {string} home @returns {"here" | "folder"} */
+export function newerSide(item, dir, home) {
+  const exclude = item.exclude ?? [];
+  return newest(underHome(item.path, home), exclude) > newest(join(dir, basename(item.path)), exclude) ? "here" : "folder";
+}
+
+/** A folder's entries that are the user's own: not excluded, not OS junk. @param {string} path @param {string[]} exclude */
+function ownEntries(path, exclude) {
+  return readdirSync(path).filter((name) => !exclude.includes(name) && !OS_JUNK.includes(name));
+}
+
+/** Whether `path` is a folder holding nothing of the user's own (only excluded entries or OS junk). @param {string} path @param {string[]} exclude */
+function holdsNothingOwn(path, exclude) {
+  return statSync(path).isDirectory() && ownEntries(path, exclude).length === 0;
+}
+
+/** @param {string} source @param {string} destination @param {string[]} exclude top-level names left out (OS junk always is) */
 function copyInto(source, destination, exclude) {
   if (!statSync(source).isDirectory()) {
     copyFileSync(source, destination);
@@ -220,8 +265,18 @@ function copyInto(source, destination, exclude) {
   cpSync(source, destination, {
     recursive: true,
     dereference: true,
-    filter: (path) => !skipped.some((skip) => path === skip || path.startsWith(`${skip}/`) || path.startsWith(`${skip}\\`)),
+    filter: (path) => !OS_JUNK.includes(basename(path)) && !skipped.some((skip) => path === skip || path.startsWith(`${skip}/`) || path.startsWith(`${skip}\\`)),
   });
+}
+
+/** Move a file or folder, copying across devices when a rename cannot. @param {string} source @param {string} destination */
+function moveEntry(source, destination) {
+  try {
+    renameSync(source, destination);
+  } catch {
+    cpSync(source, destination, { recursive: true, verbatimSymlinks: true });
+    rmSync(source, { recursive: true, force: true });
+  }
 }
 
 /** Link `destination` to `source`, or copy where a link cannot be made. @returns {"link" | "copy"} */
@@ -252,7 +307,10 @@ function init({ manifest, dir, home, options, print, names }) {
     const here = underHome(item.path, home);
     const kept = join(dir, basename(item.path));
     if (!existsSync(here)) print(`  skip  ${item.path}: not on this machine`);
-    else if (existsSync(kept)) print(`  skip  ${item.path}: already in the folder`);
+    else if (existsSync(kept)) {
+      const hint = pathState(item, dir, home) === "differs" && newerSide(item, dir, home) === "here" ? ` (this machine's is newer: ${names.collect} takes it)` : "";
+      print(`  skip  ${item.path}: already in the folder${hint}`);
+    } else if (holdsNothingOwn(here, item.exclude ?? [])) print(`  skip  ${item.path}: holds nothing of yours, only what stays on the machine`);
     else {
       if (!options.dryRun) copyInto(here, kept, item.exclude ?? []);
       print(`  copy  ${item.path}`);
@@ -266,12 +324,13 @@ function init({ manifest, dir, home, options, print, names }) {
     if (!options.dryRun) writeFileSync(ignore, `${[...present, ...missing].join("\n")}\n`);
     print(`  ignore ${missing.join(", ")}`);
   }
-  const findings = options.dryRun ? [] : scanDir(dir);
+  const findings = options.dryRun ? [] : scanDir(dir, excludedPaths(manifest));
   reportFindings(findings, print);
   print("");
   print("Next, once nothing above needs fixing: make the folder a private repo of your own and push it.");
-  print(`  git -C "${dir}" init; git -C "${dir}" add .; git -C "${dir}" commit -m "chore: seed dotfiles"; gh repo create <you>/${names.repo} --private --source "${dir}" --push`);
-  print(`Then, on this machine and each other one: ${names.apply} (after cloning the repo to the same folder).`);
+  print("gh creates the repo under its active account: check `gh auth status` and put the owner you want in place of <you>.");
+  print(`  git -C "${dir}" init -b main; git -C "${dir}" add .; git -C "${dir}" commit -m "chore: seed dotfiles"; gh repo create <you>/${names.repo} --private --source "${dir}" --push`);
+  print(`Then ${names.apply} on this machine too, so its paths link to the folder instead of staying copies, and on each other machine after cloning the repo to the same folder.`);
   return findings.some((finding) => finding.kind !== "machine path") ? 1 : 0;
 }
 
@@ -305,14 +364,18 @@ function apply({ manifest, dir, home, options, print, names }) {
       print(`  ok    ${item.path}: already linked`);
       continue;
     }
-    if (existsSync(here) || isLink(here)) {
-      if (isLink(here)) {
-        if (!options.dryRun) rmSync(here, { force: true });
-      } else {
-        const backup = `${here}.backup-${stamp}`;
-        if (!options.dryRun) renameSync(here, backup);
-        print(`  keep  ${item.path} as ${basename(backup)}`);
-      }
+    const exclude = item.exclude ?? [];
+    /** @type {string | null} */
+    let backup = null;
+    if (isLink(here)) {
+      if (!options.dryRun) rmSync(here, { force: true });
+    } else if (existsSync(here)) {
+      backup = `${here}.backup-${stamp}`;
+      // The excluded entries (the app's synced skills) go back into place after the link is made.
+      const moving = statSync(here).isDirectory() ? exclude.filter((name) => existsSync(join(here, name))) : [];
+      if (!options.dryRun) renameSync(here, backup);
+      if (state !== "copy") print(`  keep  ${item.path} as ${basename(backup)}`);
+      for (const name of moving) print(`  ${options.dryRun ? "plan" : "move"}  ${item.path}/${name} stays in place: ${item.excludeWhy ?? "excluded"}`);
     }
     if (options.dryRun) {
       print(`  plan  ${item.path} <- ${kept}`);
@@ -321,8 +384,55 @@ function apply({ manifest, dir, home, options, print, names }) {
     mkdirSync(dirname(here), { recursive: true });
     const how = linkOrCopy(kept, here, options.copy);
     print(`  ${how}  ${item.path} <- ${kept}${how === "copy" && !options.copy ? " (no link allowed here: run apply again after each pull)" : ""}`);
+    if (backup === null) continue;
+    // Through a link, `here` is the folder's copy, where git ignores the excluded entries.
+    let left = false;
+    for (const name of exclude) {
+      const from = join(backup, name);
+      if (!existsSync(from)) continue;
+      const to = join(how === "link" ? kept : here, name);
+      if (existsSync(to)) left = true;
+      else moveEntry(from, to);
+    }
+    // A backup with the folder's bytes keeps nothing the folder lacks: no need to leave it.
+    if (state === "copy" && !left) rmSync(backup, { recursive: true, force: true });
+    else if (state === "copy") print(`  keep  ${item.path} as ${basename(backup)}`);
   }
   return 0;
+}
+
+/** @param {Run} run */
+function collect({ manifest, dir, home, options, print, names }) {
+  if (!existsSync(dir)) {
+    print(`${names.collect}: ${dir} does not exist. Clone your dotfiles repo there, or run \`${names.init}\` first.`);
+    return 1;
+  }
+  print(`${names.collect} · ${dir}${options.dryRun ? " · dry run" : ""}`);
+  for (const item of manifest.portable) {
+    const here = underHome(item.path, home);
+    const kept = join(dir, basename(item.path));
+    const exclude = item.exclude ?? [];
+    const state = pathState(item, dir, home);
+    if (state === "linked") print(`  ok    ${item.path}: linked, so changes already land in the folder`);
+    else if (state === "copy") print(`  ok    ${item.path}: the same as the folder's`);
+    else if (!existsSync(here)) print(`  skip  ${item.path}: not on this machine`);
+    // Never mirror a folder holding only the app's entries over the folder's copy: it would empty it.
+    else if (holdsNothingOwn(here, exclude)) print(`  skip  ${item.path}: holds nothing of yours, only what stays on the machine`);
+    else {
+      const older = state === "differs" && newerSide(item, dir, home) === "folder" ? " (the folder's copy is newer: check its change is not lost)" : "";
+      print(`  ${options.dryRun ? "plan" : "take"}  ${item.path} -> ${kept}${older}`);
+      if (options.dryRun) continue;
+      if (existsSync(kept) && statSync(kept).isDirectory()) {
+        // Mirror this machine's folder, keeping the excluded entries git ignores there.
+        for (const name of ownEntries(kept, exclude)) rmSync(join(kept, name), { recursive: true, force: true });
+      }
+      copyInto(here, kept, exclude);
+    }
+  }
+  const findings = options.dryRun ? [] : scanDir(dir, excludedPaths(manifest));
+  reportFindings(findings, print);
+  if (!options.dryRun) print(`Review the change with git -C "${dir}" diff, then commit and push it.`);
+  return findings.some((finding) => finding.kind !== "machine path") ? 1 : 0;
 }
 
 /** @param {string} path */
@@ -337,8 +447,8 @@ function isLink(path) {
 const STATE_LINES = {
   linked: ["ok", "linked to the folder"],
   copy: ["ok", "a copy, the same as the folder's (run apply again after each pull)"],
-  differs: ["warn", "differs from the folder's copy: run apply, or copy your change into the folder"],
-  "only-here": ["warn", "only on this machine: init adds it to the folder"],
+  differs: ["warn", "differs from the folder's copy"],
+  "only-here": ["warn", "only on this machine: init or collect adds it to the folder"],
   "only-in-folder": ["warn", "in the folder, not on this machine: run apply"],
   absent: ["ok", "on neither"],
 };
@@ -352,8 +462,14 @@ function check({ manifest, dir, home, print, names }) {
   print(`${names.check} · ${dir}`);
   let failed = false;
   for (const item of manifest.portable) {
-    const [level, text] = STATE_LINES[pathState(item, dir, home)];
-    print(`  ${level.padEnd(4)}  ${item.path}: ${text}`);
+    const state = pathState(item, dir, home);
+    const [level, text] = STATE_LINES[state];
+    const which = state !== "differs"
+      ? ""
+      : newerSide(item, dir, home) === "here"
+        ? `; this machine's is newer: ${names.collect} takes it into the folder`
+        : `; the folder's is newer: ${names.apply} puts it here`;
+    print(`  ${level.padEnd(4)}  ${item.path}: ${text}${which}`);
   }
   const { neverSync, findings } = folderProblems(manifest, dir);
   for (const item of neverSync) {
@@ -389,11 +505,17 @@ export function runDotfiles(args, deps = {}) {
   }
   const home = deps.home ?? homedir();
   const manifest = deps.manifest ?? readDotfilesManifest();
+  const clashes = clashingNames(manifest);
+  if (clashes.length > 0) {
+    console.error(`kit dotfiles: two portable paths share the base name ${clashes.join(", ")}; the folder keeps each path under its base name, so one would overwrite the other`);
+    return 1;
+  }
   const fallback = deps.dir ?? dotfilesDir(deps.env ?? process.env, home);
   const dir = options.dir ? resolve(underHome(options.dir, home)) : fallback;
   /** @type {Run} */
   const run = { manifest, dir, home, options, print, names: { ...KIT_NAMES, ...deps.names } };
   if (options.action === "init") return init(run);
   if (options.action === "apply") return apply(run);
+  if (options.action === "collect") return collect(run);
   return check(run);
 }

@@ -42,9 +42,10 @@ const USAGE = `Usage: kit <command>
   tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index]
                        Install rtk, CodeGraph and Fallow at the kit's pins (asks before each, Y by default;
                        --yes for all), clear old copies, offer codegraph init for this repo; --check only reports
-  dotfiles <init | apply | check> [--dir <folder>] [--dry-run] [--copy]
+  dotfiles <init | apply | collect | check> [--dir <folder>] [--dry-run] [--copy]
                        Keep ~/.claude settings, CLAUDE.md and your skills in a private folder you push as your
-                       own repo: init seeds it, apply links it onto this machine, check reports and scans it
+                       own repo: init seeds it, apply links it onto this machine, collect takes a change made
+                       here back into it, check reports and scans it
   release [--yes] [--summary <text>] [--summary-<lang> <text>]
                        Cut a release of a kit repo: notes, check, commit, push, move the stable tag
                        (dry run unless --yes; kit.json release says where the notes live)`;
