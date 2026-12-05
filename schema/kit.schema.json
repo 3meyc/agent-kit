@@ -220,7 +220,7 @@
         "feedback": {
           "type": "boolean",
           "default": true,
-          "description": "End the session resume with Working together: three to five first-person lines on the collaboration in this session (what in the user's way of asking helped, a habit that cost a round, one honest observation), each naming the moment it comes from. Chat only. `false` leaves it out."
+          "description": "Show the two-way Feedback list before the landing question, so the user answers it with the landing choice: at most two items from Claude (FB1, FB2: where, what slowed or risked the work, why, and what would help next time; no praise) and a line inviting the user's own. Every item goes into the session's ledger record under `## Feedback`, whose newest items the session-start brief shows, so a repeated point is seen. `false` leaves it out."
         }
       }
     },

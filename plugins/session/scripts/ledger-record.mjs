@@ -15,6 +15,14 @@ export const AUTHORED_SECTIONS = [
   ["Next", "Imperative call to action for whoever picks this up. `None.` when nothing is owed."],
 ];
 
+/**
+ * Sections a session writes only when it has something to say, so they get no placeholder: a
+ * placeholder would make every record without one look unfinished to the summarizer. `Feedback`
+ * holds the close-out's two-way feedback (`/close-out` § 1, Feedback), one item per point, each
+ * opening with who raised it (`Claude:` or `User:`); the brief shows the newest so a repeat is seen.
+ */
+export const OPTIONAL_SECTIONS = ["Feedback"];
+
 const VIA_SUFFIX = { edit: "", shell: " (shell)", mtime: " (shell, by mtime)" };
 const FIRMNESS = { mtime: 0, shell: 1, edit: 2 };
 
@@ -144,6 +152,10 @@ export function renderRecord(r, authored, previous = { files: [], commits: [] })
     }
     lines.push("", `## ${heading}`, "", written ?? `_${hint}_`);
   }
+  for (const heading of OPTIONAL_SECTIONS) {
+    const written = authored.get(heading);
+    if (written) lines.push("", `## ${heading}`, "", written);
+  }
 
   if (files.length) {
     lines.push("", `## Files (${files.length})`, "");
@@ -167,7 +179,8 @@ export function parseAuthoredSections(text) {
   // Headings this format has used before. `Outcome` and `Result` were dropped once it was clear
   // they restate the commit message; `Open threads` became the imperative `Next`.
   const ALIASES = { "Open threads": "Next", Outcome: "Intent", Result: "Intent" };
-  for (const [heading] of [...AUTHORED_SECTIONS, ...Object.keys(ALIASES).map((h) => [h])]) {
+  const headings = [...AUTHORED_SECTIONS.map(([h]) => h), ...OPTIONAL_SECTIONS, ...Object.keys(ALIASES)];
+  for (const heading of headings) {
     const at = text.search(new RegExp(`^## ${heading}\\s*$`, "m"));
     if (at === -1) continue;
     const body = text.slice(at).split("\n").slice(1).join("\n").split(/^## /m)[0].trim();

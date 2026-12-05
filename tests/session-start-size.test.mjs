@@ -86,9 +86,10 @@ describe("session-start output size", () => {
       const date = `2026-10-${String(day).padStart(2, "0")}`;
       const id8 = String(day).padStart(8, "a");
       const next = Array.from({ length: 12 }, (_, i) => `${i + 1}. ${i % 2 ? "(unverified) " : ""}${long("owed")}`).join("\n");
+      const feedback = Array.from({ length: 6 }, (_, i) => `${i + 1}. ${i % 2 ? "User" : "Claude"}: ${long("feedback")}`).join("\n");
       writeFileSync(
         join(ledger, `${date}-${id8}.md`),
-        `---\nid: ${id8}-1111-2222-3333-444444444444\ndate: ${date}\ntitle: "${long("title")}"\nflags: [process-change]\ncommits: []\n---\n\n# ${date} · ${id8}\n\n## Intent\n\nx\n\n## Decisions\n\n${long("decided")}\n\n## Next\n\n${next}\n\n## Files (${paths.length})\n\n${paths.map((path) => `- ${path}`).join("\n")}\n`,
+        `---\nid: ${id8}-1111-2222-3333-444444444444\ndate: ${date}\ntitle: "${long("title")}"\nflags: [process-change]\ncommits: []\n---\n\n# ${date} · ${id8}\n\n## Intent\n\nx\n\n## Decisions\n\n${long("decided")}\n\n## Next\n\n${next}\n\n## Feedback\n\n${feedback}\n\n## Files (${paths.length})\n\n${paths.map((path) => `- ${path}`).join("\n")}\n`,
       );
     }
     const result = spawnSync(process.execPath, [join(repo, "plugins", "session", "scripts", "ledger-brief.mjs")], {

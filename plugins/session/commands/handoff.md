@@ -24,7 +24,8 @@ the fallback summarizer, which only sees the transcript. The format, followed ex
 written here or before a commit:
 
 **Facts come from the hook, meaning from you.** Front matter (`flags`, `commits`, `pending`) and
-the `## Files` footer are computed — do not hand-edit them. You write `title:` and three sections:
+the `## Files` footer are computed — do not hand-edit them. You write `title:` and three sections,
+plus an optional fourth at close-out:
 
 - `## Intent` — what the session was for and what it found.
 - `## Decisions` — choices with the reason inline, **including approaches rejected and
@@ -38,6 +39,12 @@ the `## Files` footer are computed — do not hand-edit them. You write `title:`
   Why to keep, defer or drop the item; an item without one is proposed for Drop.
 - In a session that starts sub-sessions, `## Intent` opens with its **charter**:
   `Charter: T1 …, T2 …`, the items it set out to do, in the user's ids (`/close-out` § 1, Charter).
+- `## Feedback` — optional, after `## Next`, written only at close-out (`/close-out` § 1,
+  Feedback), never by `/handoff` mid-task: the two-way feedback, numbered, one point per item,
+  each opening with who raised it, e.g.
+  ``1. Claude: APP-123 landing — the landing answer waited through five side-session reports; next time ask for the landing click before side work.``
+  or ``2. User: number every option I may answer.`` No section at all when there is none: it has
+  no placeholder. The session-start brief shows the newest items, so a repeated point is seen.
 
 A Decisions or Next item you did not check — not run, not read, only believed — **starts with
 `(unverified)`**. The brief tells every later session to trust these records, so an unchecked claim
@@ -104,8 +111,9 @@ The steps:
    Without that word, or when `kit-repo` names no repo, `gh` is missing or signed out, or
    `gh repo view <owner/repo>` fails, it stays in `## Next` as
    ``kit gap, not opened (<reason>): <title>``.
-6. Never quote the conversation, never paste diffs or logs, never commit. Do not add a fourth
-   section: `Resume:` lives inside `## Next`.
+6. Never quote the conversation, never paste diffs or logs, never commit. Do not add another
+   section: `Resume:` lives inside `## Next`, and `## Feedback` is close-out's. Keep one an
+   earlier close-out wrote.
 7. Without `--export`, reply with the record path and the Resume line, plus any drafted kit gap
    waiting for the user's word, nothing more.
 

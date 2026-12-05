@@ -55,6 +55,8 @@ const MAX_LINE = 118;
 const MAX_SHARED = 6;
 // Sessions in other worktrees, not merged here yet: always counted for shared files, a few shown.
 const MAX_OTHER_WORKTREES = 3;
+// Close-out feedback, newest first: enough to see a point come up again, not a log to read.
+const MAX_FEEDBACK_LINES = 4;
 
 /** @param {string} path */
 function readRecord(path) {
@@ -85,6 +87,7 @@ function readRecord(path) {
       .filter(Boolean),
     next: section("Next") || section("Open threads"),
     decisions: section("Decisions"),
+    feedback: section("Feedback"),
     commits: /^commits: \[.+\]$/m.test(text),
     paths: filePaths(files),
     editedAt: new Map(parseFileLines(files).flatMap(({ path, at }) => (at ? [[path, at]] : []))),
@@ -348,6 +351,26 @@ function unverifiedLines(shown) {
   return unverified > 0 ? ["", `${unverified} item(s) marked (unverified) — confirm before relying on them.`] : [];
 }
 
+/**
+ * The newest close-out feedback items (`## Feedback`) across the recent records, newest record
+ * first, so a point raised again is seen as a repeat: `/close-out` then proposes the line for its
+ * one home file. Silent when no recent record has any.
+ * @param {{ name: string, feedback: string }[]} records Newest first.
+ * @param {number} [max]
+ */
+export function feedbackLines(records, max = MAX_FEEDBACK_LINES) {
+  const items = [];
+  for (const r of records) {
+    for (const item of parseNextItems(r.feedback)) items.push(`  - ${r.name.slice(11, 19)} ${clip(item.text, MAX_LINE)}`);
+  }
+  if (!items.length) return [];
+  return [
+    "",
+    "Feedback from recent close-outs (a point raised again is a repeat — /close-out proposes its rule line):",
+    ...items.slice(0, max),
+  ];
+}
+
 function sharedLines(records, withOthers) {
   /** @type {Map<string, number>} */
   const counts = new Map();
@@ -437,6 +460,7 @@ async function main(payload) {
     ...owedLines(shown),
     ...olderOwedLines(shown, live),
     ...unverifiedLines(shown),
+    ...feedbackLines(candidates),
     ...sharedLines([...candidates.slice(0, SHARED_FROM), ...others], others.length > 0),
     "",
     `Open the record under ${KIT.paths.ledger}/ before reopening any topic above.`,

@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "./session/vitest-compat.mjs";
 import {
   countUnverified,
+  feedbackLines,
   hostedRules,
   openNextItems,
   owedCountLine,
@@ -19,6 +20,26 @@ import {
 const BRIEF = fileURLToPath(new URL("../plugins/session/scripts/ledger-brief.mjs", import.meta.url));
 /** A `kit.json` that turns the ledger on, as every project using it has. */
 const KIT_ON = JSON.stringify({ project: "t", ledger: true });
+
+describe("feedbackLines", () => {
+  it("stays silent when no recent record has feedback", () => {
+    expect(feedbackLines([{ name: "2026-10-20-aaaaaaaa.md", feedback: "" }])).toEqual([]);
+  });
+
+  it("lists the newest items first, each led by its record's id, up to the cap", () => {
+    const records = [
+      { name: "2026-10-21-bbbbbbbb.md", feedback: "1. User: number the options.\n2. Claude: landing — ask first." },
+      { name: "2026-10-20-aaaaaaaa.md", feedback: "1. User: number the options.\n2. Claude: older point" },
+    ];
+    expect(feedbackLines(records, 3)).toEqual([
+      "",
+      "Feedback from recent close-outs (a point raised again is a repeat — /close-out proposes its rule line):",
+      "  - bbbbbbbb User: number the options.",
+      "  - bbbbbbbb Claude: landing — ask first.",
+      "  - aaaaaaaa User: number the options.",
+    ]);
+  });
+});
 
 describe("owedCountLine", () => {
   it("stays silent at zero", () => {
@@ -223,6 +244,27 @@ describe("ledger-brief.mjs as a process", () => {
       expect(hosted.stdout).toBe(`${hostedRules(PARENT).join("\n")}\n`);
       expect(hosted.stdout).toContain("for the parent:");
       expect(brief({}).stdout).toBe(`${RECORD_RULES.join("\n")}\n`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("shows a recent record's Feedback items, so a repeated point is seen", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "ledger-brief-"));
+    const repo = join(realpathSync(tmp), "repo");
+    try {
+      mkdirSync(join(repo, ".claude", "ledger"), { recursive: true });
+      spawnSync("git", ["init", "-q"], { cwd: repo });
+      writeFileSync(join(repo, "kit.json"), KIT_ON);
+      const text = record("aaaaaaaa", "2026-10-20", "With feedback", "None.").replace(
+        "\n## Files (0)\n",
+        "\n## Feedback\n\n1. User: number every option.\n\n## Files (0)\n",
+      );
+      writeFileSync(join(repo, ".claude", "ledger", "2026-10-20-aaaaaaaa.md"), text);
+      const result = spawnSync(process.execPath, [BRIEF], { cwd: repo, encoding: "utf8", input: JSON.stringify({ cwd: repo }) });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("Feedback from recent close-outs");
+      expect(result.stdout).toContain("  - aaaaaaaa User: number every option.");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
