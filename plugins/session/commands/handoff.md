@@ -42,7 +42,7 @@ plus an optional fourth at close-out:
 - `## Feedback` — optional, after `## Next`, written only at close-out (`/close-out` § 1,
   Feedback), never by `/handoff` mid-task: the two-way feedback, numbered, one point per item,
   each opening with who raised it, e.g.
-  ``1. Claude: APP-123 landing — the landing answer waited through five side-session reports; next time ask for the landing click before side work.``
+  ``1. Claude: APP-123 landing — the landing answer waited through five side-session reports: the base gained four commits and a backlog conflict; next time ask for the landing click before side work.``
   or ``2. User: number every option I may answer.`` No section at all when there is none: it has
   no placeholder. The session-start brief shows the newest items, so a repeated point is seen.
 

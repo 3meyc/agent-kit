@@ -100,11 +100,14 @@ For each:
 two-way Feedback list, the last thing before the § 5 question, so the user answers it there:
 
 1. **Claude's half**: at most two items, `FB1` and `FB2`, each
-   `where: what slowed or risked the work — why, and what would help next time`. It may be about
-   the user's process (an answer that waited, an unclear ask) as well as Claude's own, and names
-   a moment of this session. No praise, no apologies, nothing that would fit any session; with
-   nothing worth saying there are no items. Example:
-   `FB1: APP-123 landing — the landing answer waited through five side-session reports while the base moved on and a backlog conflict appeared; next time ask for the landing click before starting side work.`
+   `where: what slowed or risked the work — its concrete cost, and what would help next time`. It
+   may be about the user's process (an answer that waited, an unclear ask) as well as Claude's
+   own, and names a moment of this session. The cost is what the work lost or risked (the base
+   drifted and a conflict appeared, a long conversation was compacted and lost detail, the merge
+   grew, a round was spent), never Claude's comfort: "it was uncomfortable to wait" reads as a
+   mood and tells the user nothing. No praise, no apologies, nothing that would fit any session;
+   with nothing worth saying there are no items. Example:
+   `FB1: APP-123 landing — the landing answer waited through five side-session reports: the base gained four commits, the backlog picked up a conflict, and the conversation was compacted before the merge, so it ran on a summary; next time ask for the landing click before starting side work.`
 2. **The user's half**: one line under it inviting the user's feedback, answered by reference in
    the same message as the § 5 answer (`FB1 agree; and stop doing X`). It is shown even when
    Claude has no items, and costs no extra turn.
