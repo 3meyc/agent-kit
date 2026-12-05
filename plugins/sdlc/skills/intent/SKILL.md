@@ -77,9 +77,9 @@ which boundaries. Include observable outcomes and significant success/failure ca
 remaining question, state its impact, recommended next action, and whether it blocks the plan.
 Do not imply that all possible problems have been discovered.
 
-Present the short draft, the decisions needing attention and the drafted commit subject, and ask
-once (workflow section 2, One question per decision; in the app, `wrap_up` with `Accept` and
-`Change something`). Accepting is committing: on the user's acceptance, or a "commit it", set
+Present the short draft and the decisions needing attention, and ask once (no drafted commit
+message: the commit flow writes it after acceptance, core chat rule 14; workflow section 2, One
+question per decision; in the app, `wrap_up` with `Accept` and `Change something`). Accepting is committing: on the user's acceptance, or a "commit it", set
 `status: accepted`, create or use the item's branch and record it, and commit the item by the
 commit flow (Project bindings) in the same step, without asking again. A requested change is
 applied and the draft presented again with the same one question. If this explicitly replaces

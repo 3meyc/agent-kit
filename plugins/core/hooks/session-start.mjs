@@ -13,6 +13,11 @@
  * 3. `tools-check` — one short note when rtk, CodeGraph or Fallow is missing or off the kit's pin
  *    (tools.json), offering `/core:kit-tools`; probed at most once a day.
  *
+ * hooks.json runs it twice, `session-start.mjs rules` (duty 1) and `session-start.mjs checks`
+ * (duties 2 and 3): Claude Code caps each hook's output on its own (docs/spikes.md S10), so the
+ * rules keep the whole budget and a long update notice cannot push them past the cap. With no
+ * argument it does all three.
+ *
  * Never blocks the session: every failure goes to stderr and the hook exits 0.
  */
 import { readFileSync } from "node:fs";
@@ -66,16 +71,22 @@ export function updateText(lagging) {
  */
 export const UPDATE_BUDGET_MS = 8000;
 
-export async function main(input, { budgetMs = UPDATE_BUDGET_MS } = {}) {
+/**
+ * @param {{ source?: string } | null} input
+ * @param {{ budgetMs?: number; part?: "rules" | "checks" | "all" }} [options]
+ */
+export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } = {}) {
   const root = projectRoot();
   const config = readKit(root);
+  const rules = part !== "checks";
+  const checks = part !== "rules";
   let printed = false;
   const print = (text) => {
     if (!text) return;
     process.stdout.write(`${printed ? "\n" : ""}${text}\n`);
     printed = true;
   };
-  if (!hookOff("rules", config)) {
+  if (rules && !hookOff("rules", config)) {
     try {
       // Written before the update check starts, so the rules reach the session even if the
       // network makes that check slow.
@@ -84,7 +95,7 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS } = {}) {
       console.error(`core rules: ${error instanceof Error ? error.message : error}`);
     }
   }
-  if (!hookOff("update-check", config) && input?.source !== "compact") {
+  if (checks && !hookOff("update-check", config) && input?.source !== "compact") {
     try {
       // The copy this session runs and the user copy the kit installs; other worktrees' copies are
       // `kit doctor`'s and `kit installs`'s to report.
@@ -94,7 +105,7 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS } = {}) {
       console.error(`core update-check: ${error instanceof Error ? error.message : error}`);
     }
   }
-  if (!hookOff("tools-check", config) && input?.source !== "compact") {
+  if (checks && !hookOff("tools-check", config) && input?.source !== "compact") {
     try {
       print(cachedToolsNote({ cacheFile: toolsCacheFile(defaultCacheFile()) }));
     } catch (error) {
@@ -103,4 +114,8 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS } = {}) {
   }
 }
 
-if (isDirectRun(import.meta.url)) await main(await readHookInput());
+if (isDirectRun(import.meta.url)) {
+  const arg = process.argv[2];
+  const part = arg === "rules" || arg === "checks" ? arg : "all";
+  await main(await readHookInput(), { part });
+}

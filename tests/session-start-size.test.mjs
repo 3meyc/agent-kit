@@ -39,7 +39,11 @@ describe("session-start output size", () => {
     assert.ok(KIT_HOOK_BUDGET < HOOK_OUTPUT_CAP);
   });
 
-  it("core: the rules plus a worst-case update notice fit the budget", () => {
+  it("core: the rules hook fits the budget on its own", () => {
+    assert.ok(report("core session-start rules", `${rulesText()}\n`) <= KIT_HOOK_BUDGET);
+  });
+
+  it("core: the checks hook (12 lagging plugins, every tool off its pin) fits the budget on its own", () => {
     const lagging = Array.from({ length: 12 }, (_, i) => ({
       plugin: `plugin-with-a-long-name-${i}`,
       marketplace: `marketplace-with-a-long-name-${i % 3}`,
@@ -49,14 +53,14 @@ describe("session-start output size", () => {
       ref: "stable",
     }));
     const tools = ["rtk", "codegraph", "fallow"].map((name) => ({ name, action: "install", now: "10.20.300", pin: "10.20.301", detail: "" }));
-    const text = `${rulesText()}\n\n${updateText(lagging)}\n\n${toolsNote(tools)}\n`;
-    assert.ok(report("core session-start (rules + 12 lagging plugins + every tool off its pin)", text) <= KIT_HOOK_BUDGET);
+    const text = `${updateText(lagging)}\n\n${toolsNote(tools)}\n`;
+    assert.ok(report("core session-start checks (12 lagging plugins + every tool off its pin)", text) <= KIT_HOOK_BUDGET);
   });
 
   it("core: the hook as a process prints the rules within the budget", () => {
     const project = join(scratch, "core-project");
     mkdirSync(project, { recursive: true });
-    const result = spawnSync(process.execPath, [join(repo, "plugins", "core", "hooks", "session-start.mjs")], {
+    const result = spawnSync(process.execPath, [join(repo, "plugins", "core", "hooks", "session-start.mjs"), "rules"], {
       encoding: "utf8",
       input: JSON.stringify({ source: "startup", cwd: project }),
       env: { ...process.env, CLAUDE_PROJECT_DIR: project, CLAUDE_CONFIG_DIR: join(scratch, "no-config"), CLAUDE_PLUGIN_DATA: join(scratch, "data") },

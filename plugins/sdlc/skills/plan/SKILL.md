@@ -96,8 +96,8 @@ Proof can distinguish success from a skip or unavailable environment. Avoid over
 a newly discovered split changes scope, resolve it through intent before approving the plan.
 
 Present a short summary, the recipe decision, decisions needing attention, the draft or its
-link and the drafted commit subject, and ask once (workflow section 2, One question per
-decision; in the app, `wrap_up` with `Accept` and `Change something`). Accepting is committing:
+link, and ask once (no drafted commit message: the commit flow writes it after approval, core
+chat rule 14; workflow section 2, One question per decision; in the app, `wrap_up` with `Accept` and `Change something`). Accepting is committing:
 on the user's acceptance, or a "commit it", and when editing is permitted, save
 `<sdlc>/<slug>/plan.md` with `status: approved`, unticked steps, and empty Deviations, and
 commit it by the commit flow (Project bindings) in the same step, without asking again. A

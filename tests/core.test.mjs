@@ -41,8 +41,8 @@ function tempProject(name, files = {}) {
   return dir;
 }
 
-function runHook(script, payload, env = {}) {
-  return spawnSync(process.execPath, [join(core, "hooks", script)], {
+function runHook(script, payload, env = {}, args = []) {
+  return spawnSync(process.execPath, [join(core, "hooks", script), ...args], {
     encoding: "utf8",
     input: JSON.stringify(payload),
     env: { ...process.env, CLAUDE_PLUGIN_DATA: join(scratch, "data"), ...env },
@@ -483,6 +483,17 @@ describe("session-start", () => {
     const quiet = runHook("session-start.mjs", { source: "startup" }, { CLAUDE_PROJECT_DIR: off });
     assert.equal(quiet.status, 0);
     assert.equal(quiet.stdout, "");
+  });
+
+  it("runs as two hooks, rules and checks, each printing only its own duties", () => {
+    const hooks = JSON.parse(readFileSync(join(core, "hooks", "hooks.json"), "utf8")).hooks.SessionStart[0].hooks.map((hook) => hook.command);
+    assert.deepEqual(hooks.map((command) => command.split(" ").at(-1)), ["rules", "checks"]);
+    const project = tempProject("ss-split", { "kit.json": { project: "my-app", hooks: { off: ["update-check", "tools-check"] } } });
+    const rules = runHook("session-start.mjs", { source: "startup" }, { CLAUDE_PROJECT_DIR: project }, ["rules"]);
+    assert.match(rules.stdout, /^# agent-kit core rules/);
+    const checks = runHook("session-start.mjs", { source: "startup" }, { CLAUDE_PROJECT_DIR: project }, ["checks"]);
+    assert.equal(checks.status, 0);
+    assert.equal(checks.stdout, "");
   });
 
   it("keeps project-specific rows out of the rules", () => {
