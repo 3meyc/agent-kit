@@ -17,7 +17,7 @@ into the session as context (no copy in the project). It holds:
    setting the structure while the user's output style sets the voice, and work told as what
    changed and why rather than as the git log.
 2. **Shell per OS**: detect the shell first, PowerShell pitfalls, the kit's portable `count-lines`
-   and `git-branch-context`.
+   and `git-branch-context`, stopping only a process you started, by its PID, never by pattern.
 3. **Tooling limits**: what to do when a tool refuses, plus the generic limits (desktop-app base
    sync, interactive commands, auto-mode classifier, kit hooks, machine tools, CI). A project keeps its own limits in a
    rule of its own.

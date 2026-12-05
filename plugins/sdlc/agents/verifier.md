@@ -14,3 +14,7 @@ Never run a command that rewrites files: a lint with `--fix`, a formatter with `
 `kit.json` command whose script does either. Use the project's read-only form (`--check`,
 a `lint:check` script) when one exists; otherwise report that check as pending. Follow the host
 shell rules in force.
+
+Stop only a process you started, by the PID captured when you started it; never `pkill`,
+`killall` or `taskkill /IM` by name or pattern, which also stops another worktree's server. With
+no PID captured, leave the process running and report it.
