@@ -117,7 +117,9 @@ const USAGE = `Commit one session's paths in a working tree other sessions share
   git-commit-session --close-ledger [--push] [--message-file <file>]
 
 Flags:
-  --session <id-prefix>   this session's id (repeatable); defaults to CLAUDE_CODE_SESSION_ID
+  --session <id-prefix>   this session's id; defaults to CLAUDE_CODE_SESSION_ID. A resumed
+                          session keeps its id; a fork (--fork-session, a side chat) has its
+                          own. Repeat it only to take another session's files as well
   --allow-shared <path>   commit a path another session also claims (the user agreed)
   --no-claims             skip the claims check (a --session still gets its trailer)
   --worktree              in a linked worktree: commit everything changed there, or conclude a merge
@@ -204,7 +206,8 @@ function parseArgs(argv) {
   return {
     problem: argumentProblem(options),
     paths: separator === -1 ? [] : argv.slice(separator + 1),
-    // A resumed session has an old and a new id; both are its own, so pass both.
+    // `--resume` keeps the session id, so one id covers a resumed session. A fork (`--fork-session`,
+    // a desktop side chat) has its own id and record; the ledger's fork rules attribute its edits.
     sessions: sessions.length ? sessions : [process.env.CLAUDE_CODE_SESSION_ID].filter(Boolean),
     allowShared: valuesOf("--allow-shared"),
     noClaims: options.includes("--no-claims"),

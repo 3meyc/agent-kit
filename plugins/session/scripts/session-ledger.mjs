@@ -681,7 +681,8 @@ function renderIndex() {
  * Files a session edited that are still dirty in git and that no commit took since (or one did, but no
  * other session edited them later: `pathStillOpen`), one per line — the
  * list to commit through `git-commit-session.mjs` when other sessions share the working tree. Prefixes are the session ids
- * (a resumed session has a new id, so pass both). The session's own ledger record is included so
+ * (a resumed session keeps its id; a fork has its own id and record, and the fork rules above
+ * attribute its edits). The session's own ledger record is included so
  * it lands in the same commit, and so is any other ledger file it wrote with Edit or Write (a
  * stale record it rewrote for its author), though records never list ledger files as edited work.
  * Edits made through shell commands count (see the header note);
