@@ -50,7 +50,7 @@ matches `Bash` only, so PowerShell calls skip it; hook 6 matches both. Without t
 prints `No hook installed — run rtk init -g` on every command; `kit tools` silences it with
 `[hooks] suppress_hook_warning = true` in rtk's config.toml (the file `rtk config` names), or add
 that line yourself. Do not run `rtk init -g`: it writes the entry back, and then you delete it again. Whether CodeGraph answers a given prompt is
-CodeGraph's choice: 1.6.2 sends its full block for any prompt with a structural word ("how",
+CodeGraph's choice: 1.6.2 to 1.6.7 send their full block for any prompt with a structural word ("how",
 "where", "call", in many languages), so chat prompts got source dumps until hook 7 began to shape
 them (#58).
 

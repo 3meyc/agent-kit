@@ -24,7 +24,7 @@
       ]
     },
     "codegraph": {
-      "pin": "1.6.2",
+      "pin": "1.6.7",
       "command": ["codegraph", "--version"],
       "why": "Code knowledge graph for symbol and impact questions; core's codegraph hooks and skill use it where a repo has an index.",
       "install": "npm install -g @colbymchenry/codegraph@{pin}",
