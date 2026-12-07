@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-07 — twenty-third `stable`
+
+`stable` points at the commit that adds this entry.
+
 - core: `kit tools` pins rtk 1.3.0 (was 1.1.0). The release keeps its asset names and `checksums.txt`, the macOS arm64 asset matches its checksum, and `rtk hook claude` rewrites a command exactly as 1.1.0 did. The tools tests now read rtk's pin from `tools.json`, so a bump no longer breaks them.
 - core: `kit tools` pins Fallow 3.54.0 (was 3.36.0). None of the releases in between lists a breaking change, and the kit reads only its version.
 - core: `kit tools` pins CodeGraph 1.6.7 (was 1.6.2). Its prompt hook answers a code prompt and a chat prompt the same way through the kit's shaping (#58) as 1.6.2 did.
