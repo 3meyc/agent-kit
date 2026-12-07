@@ -29,6 +29,8 @@ export const KIT_DEFAULTS = Object.freeze({
     ledger: ".claude/ledger",
     evolution: "docs/evolution",
     uiScopes: "docs/ui-scopes.md",
+    dist: "dist",
+    smokeDist: "smoke-dist",
   }),
   commands: Object.freeze({}),
   lintOnEdit: Object.freeze([]),

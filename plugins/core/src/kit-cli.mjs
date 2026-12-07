@@ -12,6 +12,7 @@ import { runInventory } from "./inventory.mjs";
 import { ownershipRootDirs } from "./kit-owned.mjs";
 import { readKit, rootFor } from "../lib/kit-config.mjs";
 import { runRelease } from "./release.mjs";
+import { runSmokeDist } from "./smoke-dist.mjs";
 import { runTools } from "./tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile } from "./update-check.mjs";
 
@@ -48,7 +49,11 @@ const USAGE = `Usage: kit <command>
                        here back into it, check reports and scans it
   release [--yes] [--summary <text>] [--summary-<lang> <text>]
                        Cut a release of a kit repo: notes, check, commit, push, move the stable tag
-                       (dry run unless --yes; kit.json release says where the notes live)`;
+                       (dry run unless --yes; kit.json release says where the notes live)
+  smoke-dist [--no-build] [<folder>]
+                       Build this browser extension and copy it into the one folder Chrome loads unpacked,
+                       shared by every worktree (paths.smokeDist in the main checkout), its card stamped
+                       with the checkout and the build time`;
 
 function readJson(file) {
   try {
@@ -231,6 +236,8 @@ export function main(argv) {
       return runTools(args, { root });
     case "dotfiles":
       return runDotfiles(args);
+    case "smoke-dist":
+      return runSmokeDist(args);
     case undefined:
     case "help":
     case "--help":
