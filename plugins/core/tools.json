@@ -2,7 +2,7 @@
   "$comment": "Machine tools `kit tools` installs at these pins, each optional: the kit's hooks skip quietly without them. `release` is the checksum-verified GitHub release download used on every OS that has an asset; `install` is the package command otherwise. {pin} is replaced by the pin, and {asset} in `checksums` by the asset's name (a release with one checksum file per asset). `minimum`, when set, makes the pin only what gets installed: any copy at or above `minimum` counts as fine and is never cleaned up, for a general tool a package manager keeps current.",
   "tools": {
     "rtk": {
-      "pin": "1.1.0",
+      "pin": "1.3.0",
       "command": ["rtk", "--version"],
       "why": "Compresses shell output before it reaches the agent; core's rtk-rewrite hook calls it.",
       "release": {

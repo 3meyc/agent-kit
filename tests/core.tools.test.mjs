@@ -81,8 +81,8 @@ describe("kit tools helpers", () => {
 
   it("builds the release URL and binary name per OS, and none without an asset", () => {
     const win = releaseAsset(rtk, "win32", "x64");
-    assert.equal(win?.url, "https://github.com/rtk-ai/rtk/releases/download/v1.1.0/rtk-x86_64-pc-windows-msvc.zip");
-    assert.equal(win?.checksumsUrl, "https://github.com/rtk-ai/rtk/releases/download/v1.1.0/checksums.txt");
+    assert.equal(win?.url, `https://github.com/rtk-ai/rtk/releases/download/v${rtk.pin}/rtk-x86_64-pc-windows-msvc.zip`);
+    assert.equal(win?.checksumsUrl, `https://github.com/rtk-ai/rtk/releases/download/v${rtk.pin}/checksums.txt`);
     assert.equal(win?.binary, "rtk.exe");
     assert.equal(releaseAsset(rtk, "darwin", "arm64")?.binary, "rtk");
     assert.equal(releaseAsset(rtk, "win32", "arm64"), null);
@@ -153,7 +153,7 @@ describe("kit tools helpers", () => {
     const set = { rtk, fallow, other: { pin: "1.0.0", command: ["other"], why: "", manual: "get other {pin}" } };
     const probe = (command) => (command[0] === "fallow" ? { found: true, version: "3.36.0" } : { found: false, version: null });
     const steps = planTools(set, probe, "darwin", "arm64");
-    assert.deepEqual(steps.map((s) => [s.name, s.action, s.now, s.pin]), [["rtk", "release", "missing", "1.1.0"], ["fallow", "keep", "3.36.0", "3.36.0"], ["other", "manual", "missing", "1.0.0"]]);
+    assert.deepEqual(steps.map((s) => [s.name, s.action, s.now, s.pin]), [["rtk", "release", "missing", rtk.pin], ["fallow", "keep", "3.36.0", "3.36.0"], ["other", "manual", "missing", "1.0.0"]]);
     assert.match(steps[2].detail, /get other 1\.0\.0/);
   });
 

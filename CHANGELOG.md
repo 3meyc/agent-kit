@@ -4,6 +4,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- core: `kit tools` pins rtk 1.3.0 (was 1.1.0). The release keeps its asset names and `checksums.txt`, the macOS arm64 asset matches its checksum, and `rtk hook claude` rewrites a command exactly as 1.1.0 did. The tools tests now read rtk's pin from `tools.json`, so a bump no longer breaks them.
 - core: `kit tools` pins Fallow 3.54.0 (was 3.36.0). None of the releases in between lists a breaking change, and the kit reads only its version.
 - core: `kit tools` pins CodeGraph 1.6.7 (was 1.6.2). Its prompt hook answers a code prompt and a chat prompt the same way through the kit's shaping (#58) as 1.6.2 did.
 - session: `worktree-flow merge <from> into <branch>`, and `/git merge <from> into <branch>` through it, merges into a local branch no worktree has checked out, which `/git` could not reach and a parent session once built by hand with `git commit-tree`. It predicts conflicts with `merge-tree` and refuses on any, fast-forwards a branch with nothing of its own, builds the merge commit without a checkout, and moves the branch by compare-and-swap from the tip it read, so a concurrent move is refused rather than lost. The commit is worded as `git merge` words it and carries the session's `Session-Id` trailer, which lists it in the session's record. A branch checked out somewhere is refused: merge there. `--dry-run` shows the plan; nothing is pushed (#69).
