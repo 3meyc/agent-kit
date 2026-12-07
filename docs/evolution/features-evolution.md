@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.2.0
-last_verified: 2026-11-30
+version: 1.3.0
+last_verified: 2026-12-07
 ---
 
 # How the features grew
@@ -98,27 +98,43 @@ flowchart TD
     backlogRows["[session] Removed backlog rows stay removed<br/>a backlog conflict merges by its rows"]
     landingsGit --> knownFacts --> backlogRows
   end
+  subgraph r23["23rd stable, 12-07"]
+    winTests["[infrastructure] The tests pass on Windows<br/>the Windows CI leg blocks a merge"]
+    flowMerge["[session] worktree-flow deps, merge and a careful adopt<br/>merge into a branch no worktree has checked out"]
+    ledgerHolds["[session] Ledger records hold up<br/>other repositories, side sessions, Windows paths, waiting turns"]
+    discussionStyle["[styles] Discussion output style<br/>a thinking partner, opt-in"]
+    leanChat["[core] Leaner chat<br/>one meaning per marker, CodeGraph source only on an exact name"]
+    workingTogether["[session] Working together closes the session<br/>first-person lines on the collaboration"]
+    verifierPid["[sdlc] The verifier stops only its own process<br/>no commit subject drafted before acceptance"]
+    machineSetup["[core] kit tools adds ripgrep, kit dotfiles your own paths<br/>rtk, CodeGraph and Fallow at current pins"]
+    rideAlongs["[core] kit release names ride-alongs<br/>open backlog rows in the dry run"]
+    smokeDist["[core] kit smoke-dist<br/>one unpacked extension folder for every worktree"]
+    winTests --> flowMerge --> ledgerHolds --> discussionStyle --> leanChat
+    leanChat --> workingTogether --> verifierPid --> machineSetup --> rideAlongs --> smokeDist
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22
+  r21 --> r22 --> r23
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
   classDef session fill:#ffec99,stroke:#f08c00,color:#5c3d00
   classDef frameworks fill:#d8f5a2,stroke:#66a80f,color:#3a5f0b
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
+  classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts core
-  class sdlcLessons,gapIssuesF sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows session
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist core
+  class sdlcLessons,gapIssuesF,verifierPid sdlc
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether session
   class shortNames frameworks
-  class firstPlugins,gitDep,docsCatch infrastructure
+  class firstPlugins,gitDep,docsCatch,winTests infrastructure
+  class discussionStyle styles
 ```
 
 ## Legend
 
 1. **Releases** run top to bottom; boxes inside a release are in commit order. When each landed is in the **When** column of the Sources table.
-2. **Tags and colors**: the `[tag]` that opens a box names the plugin it changed: **core** blue, **sdlc** violet, **session** yellow, **frameworks** green (`svelte`, `python`), **infrastructure** gray (the marketplace, packaging, docs). A dashed box is planned and turns solid once its work is on the base branch.
+2. **Tags and colors**: the `[tag]` that opens a box names the plugin it changed: **core** blue, **sdlc** violet, **session** yellow, **frameworks** green (`svelte`, `python`), **styles** pink (output styles), **infrastructure** gray (the marketplace, packaging, docs). A dashed box is planned and turns solid once its work is on the base branch.
 3. Box text is what a user gets, not how it was built.
 
 ## Sources
@@ -156,6 +172,16 @@ flowchart TD
 | Triage in verdict order, Open | 2026-11-19 | CHANGELOG 2026-11-20, nineteenth `stable` |
 | Docs catch up with the 19th stable | 2026-11-20 | CHANGELOG 2026-11-20, twentieth `stable` |
 | Docs parity can leave paths out | 2026-11-23 | CHANGELOG 2026-11-23, twenty-first `stable` |
-| Landings read from git | 11-25 → 11-26 | CHANGELOG 2026-11-30, twenty-second `stable` |
+| Landings read from git | 11-25 → 12-01 | CHANGELOG 2026-11-30, twenty-second `stable`; `fix(session): a close comment names only the commits that close the issue` |
 | Known facts asked at once | 2026-11-26 | CHANGELOG 2026-11-30, twenty-second `stable` |
 | Removed backlog rows stay removed | 2026-11-27 | CHANGELOG 2026-11-30, twenty-second `stable` |
+| The tests pass on Windows | 2026-11-25 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| worktree-flow deps, merge and a careful adopt | 12-01 → 12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| Ledger records hold up | 12-01 → 12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| Discussion output style | 2026-12-01 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| Leaner chat | 12-01 → 12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| Working together closes the session | 12-01 → 12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| The verifier stops only its own process | 2026-12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| kit release names ride-alongs | 2026-12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| kit smoke-dist | 2026-12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |

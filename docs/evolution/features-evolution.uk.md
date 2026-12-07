@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.2.0
-last_verified: 2026-11-30
+version: 1.3.0
+last_verified: 2026-12-07
 ---
 
 # Як зростали функції
@@ -98,27 +98,43 @@ flowchart TD
     backlogRows["[session] Видалені рядки backlog лишаються видаленими<br/>конфлікт backlog зливається за рядками"]
     landingsGit --> knownFacts --> backlogRows
   end
+  subgraph r23["23-й stable, 12-07"]
+    winTests["[infrastructure] Тести проходять на Windows<br/>гілка CI на Windows блокує злиття"]
+    flowMerge["[session] worktree-flow deps, merge і обережний adopt<br/>злиття в гілку, яку не відкрито в жодному worktree"]
+    ledgerHolds["[session] Записи журналу тримаються<br/>інші репозиторії, бічні сесії, шляхи Windows, хід, що чекає"]
+    discussionStyle["[styles] Стиль виводу для обговорення<br/>партнер для роздумів, за бажанням"]
+    leanChat["[core] Лаконічніший чат<br/>одне значення на позначку, код CodeGraph лише на точну назву"]
+    workingTogether["[session] Сесію завершує «Як нам працювалося»<br/>рядки від першої особи про співпрацю"]
+    verifierPid["[sdlc] Верифікатор зупиняє лише свій процес<br/>жодної теми коміту до прийняття"]
+    machineSetup["[core] kit tools додає ripgrep, kit dotfiles — ваші шляхи<br/>rtk, CodeGraph і Fallow на свіжих версіях"]
+    rideAlongs["[core] kit release називає попутні зміни<br/>відкриті рядки backlog у пробному запуску"]
+    smokeDist["[core] kit smoke-dist<br/>одна розпакована тека розширення для всіх worktree"]
+    winTests --> flowMerge --> ledgerHolds --> discussionStyle --> leanChat
+    leanChat --> workingTogether --> verifierPid --> machineSetup --> rideAlongs --> smokeDist
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22
+  r21 --> r22 --> r23
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
   classDef session fill:#ffec99,stroke:#f08c00,color:#5c3d00
   classDef frameworks fill:#d8f5a2,stroke:#66a80f,color:#3a5f0b
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
+  classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts core
-  class sdlcLessons,gapIssuesF sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows session
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist core
+  class sdlcLessons,gapIssuesF,verifierPid sdlc
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether session
   class shortNames frameworks
-  class firstPlugins,gitDep,docsCatch infrastructure
+  class firstPlugins,gitDep,docsCatch,winTests infrastructure
+  class discussionStyle styles
 ```
 
 ## Легенда
 
 1. **Релізи** йдуть згори донизу; блоки всередині релізу — у порядку комітів. Коли з'явився кожен, видно в колонці **When** таблиці «Джерела».
-2. **Теги і кольори**: `[тег]` на початку блока називає плагін, який він змінив: **core** синій, **sdlc** фіолетовий, **session** жовтий, **frameworks** зелений (`svelte`, `python`), **infrastructure** сірий (маркетплейс, пакування, документація). Пунктирний блок — запланований; він стає суцільним, щойно його робота потрапила в базову гілку.
+2. **Теги і кольори**: `[тег]` на початку блока називає плагін, який він змінив: **core** синій, **sdlc** фіолетовий, **session** жовтий, **frameworks** зелений (`svelte`, `python`), **styles** рожевий (стилі виводу), **infrastructure** сірий (маркетплейс, пакування, документація). Пунктирний блок — запланований; він стає суцільним, щойно його робота потрапила в базову гілку.
 3. Текст блока — це те, що отримує користувач, а не як це зроблено.
 
 ## Джерела
@@ -156,6 +172,16 @@ flowchart TD
 | Triage in verdict order, Open | 2026-11-19 | CHANGELOG 2026-11-20, дев'ятнадцятий `stable` |
 | Docs catch up with the 19th stable | 2026-11-20 | CHANGELOG 2026-11-20, двадцятий `stable` |
 | Docs parity can leave paths out | 2026-11-23 | CHANGELOG 2026-11-23, двадцять перший `stable` |
-| Landings read from git | 11-25 → 11-26 | CHANGELOG 2026-11-30, двадцять другий `stable` |
+| Landings read from git | 11-25 → 12-01 | CHANGELOG 2026-11-30, двадцять другий `stable`; `fix(session): a close comment names only the commits that close the issue` |
 | Known facts asked at once | 2026-11-26 | CHANGELOG 2026-11-30, двадцять другий `stable` |
 | Removed backlog rows stay removed | 2026-11-27 | CHANGELOG 2026-11-30, двадцять другий `stable` |
+| The tests pass on Windows | 2026-11-25 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| worktree-flow deps, merge and a careful adopt | 12-01 → 12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| Ledger records hold up | 12-01 → 12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| Discussion output style | 2026-12-01 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| Leaner chat | 12-01 → 12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| Working together closes the session | 12-01 → 12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| The verifier stops only its own process | 2026-12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| kit release names ride-alongs | 2026-12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| kit smoke-dist | 2026-12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |

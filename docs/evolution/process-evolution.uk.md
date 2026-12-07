@@ -1,7 +1,7 @@
 ---
 id: process-evolution
-version: 1.0.1
-last_verified: 2026-11-30
+version: 1.1.0
+last_verified: 2026-12-07
 ---
 
 # Як зростав спосіб роботи
@@ -30,7 +30,8 @@ flowchart TD
     lfCi["[tooling] LF у копіях, CI на трьох ОС<br/>Linux, macOS, Windows без блокування"]
     prePush["[git] Перевірка назв перед кожним push<br/>хук pre-push, вимикач для учасників"]
     hooksInstall["[tooling] hooks:install, а не prepare<br/>pnpm ставить набір як git-залежність"]
-    lfCi --> prePush --> hooksInstall
+    winBlocking["[tooling] Гілка CI на Windows блокує злиття<br/>тести проходять на кожній ОС"]
+    lfCi --> prePush --> hooksInstall --> winBlocking
   end
   subgraph s4["Етап 4: документація в ногу"]
     docsCatchUp["[docs] Документація наздоганяє кожен реліз<br/>діаграми в кольорових групах із легендою"]
@@ -48,7 +49,7 @@ flowchart TD
   classDef git fill:#96f2d7,stroke:#0ca678,color:#054d3b
   classDef docs fill:#d8f5a2,stroke:#66a80f,color:#3a5f0b
   classDef planned stroke-dasharray:5 5
-  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall tooling
+  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall,winBlocking tooling
   class docsParity,gapIssues,docsCatchUp,evoPages docs
   class pilot sdlc
   class kitRelease,devMain,prePush git
@@ -75,5 +76,6 @@ flowchart TD
 | LF checkouts, CI on three OSes | 2026-11-15 | `chore: check every file out with LF line endings`; `ci: run the checks on Linux, macOS and Windows` |
 | Naming guard before every push | 2026-11-15 | `fix(naming-guard): run before every push, with an opt-out for contributors` |
 | hooks:install, not prepare | 2026-11-16 | `fix: install the git hooks with hooks:install, not prepare` |
+| Windows CI leg blocks a merge | 2026-11-25 | `fix: pass the tests on Windows and make the Windows CI leg blocking` |
 | Docs catch up with each release | 2026-11-20 | `docs: catch the human docs up with the nineteenth stable`; `docs: colour every diagram, start the evolution pages, retire the design banner` |
 | Evolution pages | 2026-11-20 | `docs: colour every diagram, start the evolution pages, retire the design banner` |
