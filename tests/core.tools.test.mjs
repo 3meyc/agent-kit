@@ -136,6 +136,16 @@ describe("kit tools helpers", () => {
     assert.equal(uninstallHint("/x/pnpm/fallow", "fallow", fallow), "pnpm remove -g fallow (run it from your home folder)");
   });
 
+  it("reads a copy's owner from what its link points at, not from the folder it sits in", () => {
+    const inBrewBin = "/opt/homebrew/bin/fallow";
+    assert.equal(uninstallCommand(inBrewBin, "fallow", fallow, "/opt/homebrew/lib/node_modules/fallow/bin/fallow")?.command, "npm uninstall -g fallow");
+    assert.equal(uninstallCommand(inBrewBin, "fallow", fallow, "/opt/homebrew/Cellar/fallow/3.36.0/bin/fallow")?.command, "brew uninstall fallow");
+    assert.equal(uninstallCommand("/usr/local/bin/rtk", "rtk", rtk, "/usr/local/Cellar/rtk/1.0.0/bin/rtk")?.command, "brew uninstall rtk");
+    assert.equal(uninstallHint("/home/me/bin/rtk", "rtk", rtk, "/home/me/tools/rtk"), "delete /home/me/bin/rtk");
+    const npmFirst = { path: inBrewBin, version: "3.36.0", target: "/opt/homebrew/lib/node_modules/fallow/bin/fallow" };
+    assert.equal(shadowedVerdict("fallow", { ...fallow, pin: "3.54.0" }, [npmFirst, { path: "/x/fallow", version: "3.54.0" }])?.fix, "npm uninstall -g fallow");
+  });
+
   it("finds stale copies only once a pinned copy is on PATH, and a shadowing one", () => {
     const old = { path: "/pnpm/fallow", version: "3.10.0" };
     const good = { path: "/npm/fallow", version: "3.36.0" };

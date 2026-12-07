@@ -120,12 +120,14 @@ export function findOnPath(name, options = {}) {
 
 /**
  * The package-manager command that removes the copy of a tool at `binaryPath`, or null for a
- * plain file no package manager owns. Pure.
- * @param {string} binaryPath @param {string} name @param {ToolSpec} spec
+ * plain file no package manager owns. The owner is read from `target`, what the path finally
+ * points at: with Homebrew's node, npm's links sit in /opt/homebrew/bin beside Homebrew's, and
+ * only the target (`lib/node_modules/…` or `Cellar/…`) tells them apart. Pure.
+ * @param {string} binaryPath @param {string} name @param {ToolSpec} spec @param {string} [target]
  * @returns {{ command: string; fromHome: boolean } | null}
  */
-export function uninstallCommand(binaryPath, name, spec) {
-  const at = binaryPath.replaceAll("\\", "/").toLowerCase();
+export function uninstallCommand(binaryPath, name, spec, target = binaryPath) {
+  const at = target.replaceAll("\\", "/").toLowerCase();
   const pkg = spec.package ?? name;
   // pnpm's global folder: run from the home folder, so a repo's packageManager pin cannot switch
   // pnpm to a major that keeps its globals elsewhere.
@@ -181,9 +183,12 @@ function npmGlobalPrefix() {
   return result.status === 0 ? result.stdout.trim() || null : null;
 }
 
-/** How to remove a copy: its package command, or "delete <path>". Pure. @param {string} binaryPath @param {string} name @param {ToolSpec} spec */
-export function uninstallHint(binaryPath, name, spec) {
-  const command = uninstallCommand(binaryPath, name, spec);
+/**
+ * How to remove a copy: its package command, or "delete <path>" (the path on PATH, not the file a
+ * link points at). Pure. @param {string} binaryPath @param {string} name @param {ToolSpec} spec @param {string} [target]
+ */
+export function uninstallHint(binaryPath, name, spec, target = binaryPath) {
+  const command = uninstallCommand(binaryPath, name, spec, target);
   if (!command) return `delete ${binaryPath}`;
   return command.fromHome ? `${command.command} (run it from your home folder)` : command.command;
 }
@@ -214,8 +219,8 @@ export function leftoverFiles(names, binary) {
 
 /**
  * When the copy the shell runs is off the pin and a later PATH copy is at it: the install landed
- * behind an older copy. Pure.
- * @param {string} name @param {ToolSpec} spec @param {{ path: string; version: string | null }[]} copies
+ * behind an older copy. A copy's `target` (what its path points at) names its owner. Pure.
+ * @param {string} name @param {ToolSpec} spec @param {{ path: string; version: string | null; target?: string }[]} copies
  */
 export function shadowedVerdict(name, spec, copies) {
   const [first, ...rest] = copies;
@@ -224,7 +229,7 @@ export function shadowedVerdict(name, spec, copies) {
   if (!good) return null;
   return {
     message: `${first.path} (${first.version ?? "unknown version"}) comes first on PATH and hides ${good.path} (${good.version})`,
-    fix: uninstallHint(first.path, name, spec),
+    fix: uninstallHint(first.path, name, spec, first.target),
   };
 }
 
@@ -245,6 +250,11 @@ export function probeVersion(command) {
 /** Probe one copy by path. @param {string} path @param {string[]} command */
 function probeCopy(path, command) {
   return probeVersion([process.platform === "win32" ? `"${path}"` : path, ...command.slice(1)]);
+}
+
+/** Each copy of a tool on PATH with its version and what its path points at. @param {string[]} command */
+function copiesOnPath(command) {
+  return findOnPath(command[0]).map((path) => ({ path, version: probeCopy(path, command).version, target: resolveCopy(path) ?? path }));
 }
 
 /**
@@ -594,16 +604,16 @@ function cleanupTool(name, spec, dryRun, print) {
       }
     }
   }
-  const copies = onPath.map((path) => ({ path, version: probeCopy(path, spec.command).version }));
+  const copies = copiesOnPath(spec.command);
   const stale = staleCopies(spec, copies);
   if (stale.length === 0) return;
   const pinned = copies.find((copy) => !stale.includes(copy));
-  const pinnedCommand = pinned ? uninstallCommand(pinned.path, name, spec)?.command : undefined;
+  const pinnedCommand = pinned ? uninstallCommand(pinned.path, name, spec, pinned.target)?.command : undefined;
   for (const copy of stale) {
-    const command = uninstallCommand(copy.path, name, spec);
+    const command = uninstallCommand(copy.path, name, spec, copy.target);
     const label = `${copy.path} (${copy.version ?? "unknown version"})`;
     if (!command || command.command === pinnedCommand) {
-      print(`  stale   ${name} — ${label}; remove it: ${uninstallHint(copy.path, name, spec)}`);
+      print(`  stale   ${name} — ${label}; remove it: ${uninstallHint(copy.path, name, spec, copy.target)}`);
     } else if (dryRun) {
       print(`  plan    ${name} — remove ${label}: ${command.command}`);
     } else {
@@ -623,7 +633,7 @@ function verifyTool(name, spec, print, warn = console.error) {
     print(`  ok      ${name} — ${version}`);
     return true;
   }
-  const copies = findOnPath(spec.command[0]).map((path) => ({ path, version: probeCopy(path, spec.command).version }));
+  const copies = copiesOnPath(spec.command);
   const shadow = shadowedVerdict(name, spec, copies);
   warn(`  FAIL    ${name} — the shell still runs ${version ?? "no version"}, not ${spec.pin}`);
   if (shadow) warn(`          ${shadow.message}\n          fix: ${shadow.fix}`);
@@ -656,7 +666,7 @@ async function installRelease(name, spec, print) {
       return false;
     }
     const first = findOnPath(spec.command[0])[0];
-    const dir = first && !uninstallCommand(first, name, spec) ? dirname(first) : expandHome("~/.local/bin");
+    const dir = first && !uninstallCommand(first, name, spec, resolveCopy(first) ?? first) ? dirname(first) : expandHome("~/.local/bin");
     const target = join(dir, release.binary);
     placeBinary(binary, target);
     print(`          ${target}`);
