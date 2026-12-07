@@ -34,7 +34,7 @@
       ]
     },
     "fallow": {
-      "pin": "3.36.0",
+      "pin": "3.54.0",
       "command": ["fallow", "--version"],
       "why": "Dead-code, duplication and doc-freshness audits for a JavaScript or TypeScript repo.",
       "install": "npm install -g fallow@{pin}",
