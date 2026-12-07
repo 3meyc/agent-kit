@@ -23,7 +23,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from
 import { basename, join } from "node:path";
 import { isDirectRun, transcriptDirs } from "../lib/hook-utils.mjs";
 import { ledgerDir as kitLedgerDir, readKit, rootFor } from "../lib/kit-config.mjs";
-import { RECAP_MARKER, filePaths, listRecords } from "./ledger-record.mjs";
+import { RECAP_MARKER, filePaths, listRecords, parseAuthoredSections } from "./ledger-record.mjs";
 import { conversationText, findSecrets, redactSecrets, sentenceTitle } from "./ledger-text.mjs";
 
 /** A transcript whose first prompt carries this is the summarizer's own; never record it. */
@@ -38,16 +38,57 @@ export const SUMMARIZER_MARKER = "<!-- ledger-summarize -->";
 const PLACEHOLDER_LINE = `(?!${RECAP_MARKER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ \\t]*$)_[^\\n]*_`;
 
 /**
- * Whether a record still needs the summarizer: a placeholder section remains and no section was
- * derived from a recap. A record with a recap is written — the recap already says what the session
- * did and left — so its remaining placeholder (`Decisions`, when the session never wrote it) is
- * not worth an inference.
+ * Whether a record still needs the summarizer: a placeholder section remains, no section was
+ * derived from a recap, and the session wrote none of its sections. A record with a recap is
+ * written — the recap already says what the session did and left — so its remaining placeholder
+ * (`Decisions`, when the session never wrote it) is not worth an inference. The same holds for a
+ * record the session wrote part of, even while the model ran: the summarizer is for a record
+ * nobody wrote, and its "(unverified)" guesses beside the session's own sections read as the
+ * session's record (#72).
  * @param {string} recordText
  */
 export function needsSummary(recordText) {
   const text = recordText.replace(/\r\n/g, "\n");
   if (text.includes(`\n${RECAP_MARKER}\n`)) return false;
+  if ([...parseAuthoredSections(text).keys()].some((key) => key !== "title")) return false;
   return new RegExp(`^## .+\\n\\n${PLACEHOLDER_LINE}\\s*$`, "m").test(text);
+}
+
+/**
+ * Background work the session's last turn started and no notification has closed yet: a
+ * `run_in_background` command (`toolUseResult.backgroundTaskId`) or a background agent
+ * (`toolUseResult.agentId` with `isAsync`). Each one's completion reaches the transcript as a
+ * `<task-id>…</task-id>` notification. A turn that ends while one runs is waiting, not finished:
+ * summarized then, it reads as a session that did nothing (#72). Only launches after the last
+ * prompt the user typed count, so a task stopped without a notification cannot hold the summary
+ * off for good. Pure.
+ * @param {string} transcriptText the transcript's JSONL
+ * @returns {string[]} the ids still running
+ */
+export function pendingBackgroundTasks(transcriptText) {
+  /** @type {Map<string, number>} */
+  const launched = new Map();
+  let lastPrompt = -1;
+  const lines = transcriptText.split("\n");
+  lines.forEach((line, index) => {
+    if (!line.includes('"user"')) return;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (entry.type !== "user" || entry.isMeta || entry.isSidechain) return;
+    const result = entry.toolUseResult;
+    const id = result?.backgroundTaskId ?? (result?.isAsync ? result.agentId : undefined);
+    if (typeof id === "string" && id) launched.set(id, index);
+    const content = entry.message?.content;
+    const text = typeof content === "string" ? content : Array.isArray(content) ? content.find((block) => block.type === "text")?.text : undefined;
+    if (text && !text.trimStart().startsWith("<task-notification>")) lastPrompt = index;
+  });
+  return [...launched]
+    .filter(([id, at]) => at > lastPrompt && !lines.slice(at + 1).some((line) => line.includes(`<task-id>${id}</task-id>`)))
+    .map(([id]) => id);
 }
 
 const MODEL = process.env.LEDGER_SUMMARY_MODEL ?? "haiku";
@@ -343,10 +384,9 @@ export function summarizeRecord(recordPath, transcriptPath, model = runModel) {
  * A session that creates its record by hand (`session-ledger --transcript`) writes its
  * sections within seconds, while the summarizer that run spawned is still waiting on the model:
  * applying to the text read at the start put the placeholders' replacements over the session's
- * own prose. Re-reading narrows that window to one read and one rename, and
- * `applySummary` still fills only what is a placeholder in that fresh text. A record that no
- * longer needs a summary — written by the session, or given a recap by a Stop — is left alone,
- * title included.
+ * own prose. Re-reading narrows that window to one read and one rename. A record that no longer
+ * needs a summary — any section written by the session, or a recap given by a Stop — is left
+ * alone, title included: the summary is dropped whole rather than mixed into the session's text.
  * @param {string} recordPath @param {{ title?: string, sections: Map<string, string> }} summary
  * @returns {boolean} whether the record was written
  */

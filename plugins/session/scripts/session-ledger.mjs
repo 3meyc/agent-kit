@@ -38,7 +38,7 @@ import {
 } from "./ledger-record.mjs";
 import { branchSessions, gitCloseFacts, lastActive, splitItems } from "./ledger-autoclose.mjs";
 import { clip, conversationText, findSecrets, redactSecrets } from "./ledger-text.mjs";
-import { SUMMARIZER_MARKER } from "./ledger-summarize.mjs";
+import { SUMMARIZER_MARKER, pendingBackgroundTasks } from "./ledger-summarize.mjs";
 import {
   appendHookLog,
   gitDirtyFiles,
@@ -589,6 +589,9 @@ function writeRecord(record) {
 function spawnSummarizer(recordPath, transcriptPath) {
   if (process.env.LEDGER_SUMMARIZING || process.env.LEDGER_NO_SUMMARY || hookOff(SUMMARIZER_ID, KIT)) return;
   try {
+    // A turn that ended to wait for its background checks or agents is not a finished session:
+    // the record keeps its placeholders until a Stop after they report (#72).
+    if (pendingBackgroundTasks(readFileSync(transcriptPath, "utf8")).length > 0) return;
     const child = spawn(process.execPath, [join(SCRIPT_DIR, "ledger-summarize.mjs"), recordPath, transcriptPath], {
       cwd: ROOT,
       detached: true,

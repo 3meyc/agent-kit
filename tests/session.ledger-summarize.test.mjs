@@ -9,6 +9,7 @@ import {
   parseSummary,
   looksLikeContinuation,
   needsSummary,
+  pendingBackgroundTasks,
   redactRecord,
   SUMMARIZER_MARKER,
   summarizeRecord,
@@ -130,19 +131,42 @@ describe("applySummary", () => {
 });
 
 describe("needsSummary", () => {
-  it("is true for a record with a placeholder and no recap, false once a recap filled it or everything is written", () => {
-    expect(needsSummary(RECORD)).toBe(true);
+  const UNWRITTEN = RECORD.replace("- Keep the adapter → **it is cheaper than a rewrite**", "_Choices worth not re-litigating._");
+
+  it("is true only for a record nobody wrote: false once a recap filled it or the session wrote any section", () => {
+    expect(needsSummary(UNWRITTEN)).toBe(true);
     expect(needsSummary(RECAP_RECORD)).toBe(false);
-    expect(
-      needsSummary(
-        applySummary(RECORD, {
-          sections: new Map([
-            ["Intent", "x"],
-            ["Next", "y"],
-          ]),
-        }),
-      ),
-    ).toBe(false);
+    // The session wrote Decisions: the rest is its call, not the model's (#72).
+    expect(needsSummary(RECORD)).toBe(false);
+    expect(needsSummary(UNWRITTEN.replace("date: 2026-09-19\n", 'date: 2026-09-19\ntitle: "Only a title"\n'))).toBe(true);
+  });
+});
+
+describe("pendingBackgroundTasks", () => {
+  const line = (entry) => JSON.stringify(entry);
+  const prompt = (text) => line({ type: "user", message: { content: text } });
+  const launchCommand = (id) => line({ type: "user", message: { content: [{ type: "tool_result", content: `Command running in background with ID: ${id}` }] }, toolUseResult: { backgroundTaskId: id } });
+  const launchAgent = (id) => line({ type: "user", message: { content: [{ type: "tool_result", content: "launched" }] }, toolUseResult: { isAsync: true, status: "async_launched", agentId: id } });
+  const notified = (id) => line({ type: "queue-operation", operation: "enqueue", content: `<task-notification>\n<task-id>${id}</task-id>\n</task-notification>` });
+
+  it("names a command or agent the last turn started that has not reported", () => {
+    const text = [prompt("run the checks"), launchCommand("b1"), launchAgent("a1"), line({ type: "assistant", message: { content: [{ type: "text", text: "Waiting." }] } })].join("\n");
+    expect(pendingBackgroundTasks(text)).toEqual(["b1", "a1"]);
+  });
+
+  it("drops each one once its notification arrived", () => {
+    const text = [prompt("run the checks"), launchCommand("b1"), launchAgent("a1"), notified("b1"), notified("a1")].join("\n");
+    expect(pendingBackgroundTasks(text)).toEqual([]);
+  });
+
+  it("ignores a launch from before the user's last prompt, so a task stopped silently cannot block the summary", () => {
+    const text = [prompt("run the checks"), launchCommand("b1"), prompt("never mind, stop")].join("\n");
+    expect(pendingBackgroundTasks(text)).toEqual([]);
+  });
+
+  it("does not count a notification delivered as a user turn as a new prompt", () => {
+    const text = [prompt("run the checks"), launchCommand("b1"), launchCommand("b2"), prompt(`<task-notification>\n<task-id>b1</task-id>\n</task-notification>`)].join("\n");
+    expect(pendingBackgroundTasks(text)).toEqual(["b2"]);
   });
 });
 
@@ -186,14 +210,22 @@ describe("summarizeRecord", () => {
     expect(text).not.toContain("MODEL");
   });
 
-  it("fills only the sections still a placeholder on disk at write time", () => {
-    const { attempt, text } = summarizeWhile((before) =>
-      before.replace("_What this session was for, and what it found._", "Hand intent."),
-    );
+  it("drops the whole summary once the session wrote any section while the model ran (#72)", () => {
+    let handWritten = "";
+    const { attempt, text } = summarizeWhile((before) => {
+      handWritten = before.replace("_What this session was for, and what it found._", "Hand intent.");
+      return handWritten;
+    });
+    expect(attempt).toBe(0);
+    expect(text).toBe(handWritten);
+    expect(text).not.toContain("MODEL");
+  });
+
+  it("fills every section of a record still nobody's at write time", () => {
+    const { attempt, text } = summarizeWhile((before) => before);
     expect(attempt).toBe(1);
-    expect(text).toContain("## Intent\n\nHand intent.\n\n## Decisions\n\n- MODEL DECISION");
+    expect(text).toContain("## Intent\n\nMODEL INTENT");
     expect(text).toContain("## Next\n\n- MODEL NEXT");
-    expect(text).not.toContain("MODEL INTENT");
   });
 });
 

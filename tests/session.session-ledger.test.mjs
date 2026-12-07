@@ -637,14 +637,17 @@ describe("session-ledger fills placeholders from the session's last wrap_up reca
 
   beforeEach(() => {
     transcript = join(transcriptDir(), `${ID}.jsonl`);
-    // A stand-in summarizer that proves it was spawned; the writer still imports the marker from it.
+    // A stand-in summarizer that proves it was spawned; the writer still imports the marker and the
+    // background-task check from it, the latter the real one.
     const stub = join(plugin, "scripts", "ledger-summarize.mjs");
+    const real = new URL("../plugins/session/scripts/ledger-summarize.mjs", import.meta.url).href;
     summarizerRan = `${stub}.ran`;
     writeFileSync(
       stub,
       [
         'import { writeFileSync } from "node:fs";',
         'export const SUMMARIZER_MARKER = "<!-- ledger-summarize -->";',
+        `export { pendingBackgroundTasks } from ${JSON.stringify(real)};`,
         'if (process.argv[1]?.endsWith("ledger-summarize.mjs")) writeFileSync(process.argv[1] + ".ran", "1");',
       ].join("\n"),
     );
@@ -694,6 +697,21 @@ describe("session-ledger fills placeholders from the session's last wrap_up reca
     expect(text).not.toContain(MARKER);
     for (let i = 0; i < 30 && !existsSync(summarizerRan); i += 1) await sleep(100);
     expect(existsSync(summarizerRan)).toBe(true);
+  });
+
+  it("spawns no summarizer for a turn that ended while its background checks still ran (#72)", async () => {
+    const launched = {
+      type: "user",
+      timestamp: later(3),
+      sessionId: ID,
+      message: { content: [{ type: "tool_result", tool_use_id: "bg-1", content: "Command running in background with ID: b1" }] },
+      toolUseResult: { backgroundTaskId: "b1" },
+    };
+    writeJsonl(transcript, [prompt(later(1)), edit("mine.md", later(2)), launched]);
+    const text = recordText();
+    expect(text).toContain("_What this session was for");
+    await sleep(800);
+    expect(existsSync(summarizerRan)).toBe(false);
   });
 });
 
