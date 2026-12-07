@@ -654,10 +654,11 @@ function bindPowerShell(args) {
  * @param {string} cwd
  * @param {boolean} powershell
  */
-function createWriteState(cwd, powershell) {
+function createWriteState(cwd, powershell, platform) {
   return {
     cwd,
     powershell,
+    platform,
     files: new Set(),
     globs: new Set(),
     removed: new Set(),
@@ -689,8 +690,21 @@ function splitWords(state, simple) {
   });
 }
 
+/**
+ * Git Bash (MSYS) writes a Windows drive as `/c/…`; Node on win32 would resolve that against the
+ * current drive (`D:\c\…`), so a write into the checkout went uncredited (#68). On win32 and in a
+ * POSIX shell only, `/<letter>` or `/<letter>/…` becomes `<LETTER>:/…`; anything else is returned
+ * as it is. Pure.
+ * @param {string} path @param {{ platform?: string, powershell?: boolean }} [shell]
+ */
+export function fromMsysPath(path, { platform = process.platform, powershell = false } = {}) {
+  if (platform !== "win32" || powershell) return path;
+  const drive = path.match(/^\/([a-zA-Z])(?=\/|$)/);
+  return drive ? `${drive[1].toUpperCase()}:/${path.slice(3)}` : path;
+}
+
 function toAbsolute(state, token) {
-  const expanded = token.startsWith("~") ? homedir() + token.slice(1) : token;
+  const expanded = fromMsysPath(token.startsWith("~") ? homedir() + token.slice(1) : token, state);
   // PowerShell accepts both separators; on a POSIX host (CI) resolve() would keep "\\" as a file-name character.
   const path = state.powershell ? expanded.replaceAll("\\", "/") : expanded;
   if (state.dir === null && !isAbsolute(path)) return null;
@@ -709,7 +723,7 @@ function resolveOperand(state, token) {
   const expanded = expandVars(state, token);
   if (/^\$null$/i.test(expanded)) return null;
   const unresolved = expanded.search(/[$`]|%\w+%/);
-  if (unresolved !== -1 && !literalPrefixIsOutside(expanded.slice(0, unresolved), state.cwd)) state.opaque = true;
+  if (unresolved !== -1 && !literalPrefixIsOutside(fromMsysPath(expanded.slice(0, unresolved), state), state.cwd)) state.opaque = true;
   if (!isUsablePath(expanded)) return null;
   return expanded;
 }
@@ -1008,12 +1022,12 @@ function scanNamedWrites(state, command) {
 /**
  * Write targets of a Bash or PowerShell command.
  * @param {string} command
- * @param {{ cwd?: string, powershell?: boolean }} [options]
+ * @param {{ cwd?: string, powershell?: boolean, platform?: string }} [options] `platform` only for tests
  * @returns {{ files: string[], globs: string[], removed: string[], opaque: boolean, integrates: boolean }}
  *   `integrates`: a `git merge`, `pull`, `rebase` or `cherry-pick` ran; it does not make the call opaque.
  */
-export function shellWriteTargets(command, { cwd = process.cwd(), powershell = false } = {}) {
-  const state = createWriteState(cwd, powershell);
+export function shellWriteTargets(command, { cwd = process.cwd(), powershell = false, platform = process.platform } = {}) {
+  const state = createWriteState(cwd, powershell, platform);
   for (const simple of simpleCommands(tokenizeShell(stripHeredocs(command), { powershell }))) {
     applySimpleCommand(state, simple);
   }

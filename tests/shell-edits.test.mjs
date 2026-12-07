@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { globToRegExp, shellWriteTargets, stripHeredocs, tokenizeShell } from "../shared/shell-edits.mjs";
+import { fromMsysPath, globToRegExp, shellWriteTargets, stripHeredocs, tokenizeShell } from "../shared/shell-edits.mjs";
 
 function expect(actual) {
   return {
@@ -33,6 +33,24 @@ describe("globToRegExp", () => {
     expect(() => globToRegExp("docs/a{b")).not.toThrow();
     expect(globToRegExp("docs/a{b").test("docs/a{b")).toBe(true);
     expect(globToRegExp("src/{a,b}.ts").test("src/b.ts")).toBe(true);
+  });
+});
+
+describe("fromMsysPath (#68)", () => {
+  it("turns a Git Bash drive path into the Windows form, on win32 in a POSIX shell only", () => {
+    const win = { platform: "win32" };
+    assert.equal(fromMsysPath("/c/Users/me/my-app/file.txt", win), "C:/Users/me/my-app/file.txt");
+    assert.equal(fromMsysPath("/d", win), "D:/");
+    assert.equal(fromMsysPath("/tmp/x", win), "/tmp/x");
+    assert.equal(fromMsysPath("src/c/a.ts", win), "src/c/a.ts");
+    assert.equal(fromMsysPath("/c/Users/me", { platform: "win32", powershell: true }), "/c/Users/me");
+    assert.equal(fromMsysPath("/c/Users/me", { platform: "linux" }), "/c/Users/me");
+  });
+
+  it("credits a Git Bash write into the checkout to it on Windows", { skip: process.platform !== "win32" && "resolve() only acts like Windows on win32" }, () => {
+    const cwd = "C:\\Users\\me\\my-app";
+    const { files } = shellWriteTargets("echo x > /c/Users/me/my-app/notes.md", { cwd });
+    assert.deepEqual(files, ["C:\\Users\\me\\my-app\\notes.md"]);
   });
 });
 
