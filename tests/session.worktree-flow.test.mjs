@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "./session/vitest-comp
 import {
   adoptInstallPlan,
   adoptPlan,
+  adoptVerdict,
   closeCommand,
   commandArgv,
   githubRepo,
@@ -302,6 +303,33 @@ describe("adoptPlan", () => {
   });
 });
 
+describe("adoptVerdict", () => {
+  const base = { branch: "claude/x", target: "dev", holders: ["feat/big"], reset: false, ref: "dev" };
+
+  it("adopts a worktree with nothing the target lacks", () => {
+    expect(adoptVerdict({ ...base, ahead: 0, own: 0 })).toEqual({ ok: true });
+  });
+
+  it("refuses inherited commits without the flag, names their branch and never suggests a merge (#71)", () => {
+    const verdict = adoptVerdict({ ...base, ahead: 29, own: 0 });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.message).toContain("was cut from feat/big");
+    expect(verdict.message).toContain("worktree-flow adopt dev --reset-inherited");
+    expect(verdict.message).toContain("do not merge dev in");
+  });
+
+  it("moves off inherited commits with the flag, and says where they stay", () => {
+    expect(adoptVerdict({ ...base, ahead: 29, own: 0, reset: true })).toEqual({ ok: true, note: "left 29 inherited commit(s) to feat/big" });
+  });
+
+  it("keeps the session's own commits: merge the target in, or cherry-pick when some are inherited", () => {
+    expect(adoptVerdict({ ...base, ahead: 2, own: 2, reset: true }).message).toBe("claude/x has 2 commit(s) not in dev; merge dev in instead of adopting");
+    const mixed = adoptVerdict({ ...base, ahead: 3, own: 1, reset: true });
+    expect(mixed.ok).toBe(false);
+    expect(mixed.message).toContain("cherry-pick its own onto dev");
+  });
+});
+
 describe("splitCommandArgs", () => {
   it("splits a command's arguments from the flags it takes", () => {
     const split = splitCommandArgs("remove", ["../w1", "--drop-ledger"]);
@@ -315,8 +343,9 @@ describe("splitCommandArgs", () => {
       'land does not take "--dryrun" (it takes --dry-run, --report); --help prints the usage',
     );
     expect(splitCommandArgs("adopt", ["dev", "--json"]).error).toBe(
-      'adopt does not take "--json"; --help prints the usage',
+      'adopt does not take "--json" (it takes --reset-inherited); --help prints the usage',
     );
+    expect(splitCommandArgs("resolve", ["dev", "--reset-inherited"]).error).toContain('"--reset-inherited"');
     expect(splitCommandArgs("resolve", ["-x"]).error).toContain('"-x"');
   });
 
@@ -593,8 +622,28 @@ describe("worktree-flow in a real repository", () => {
     expect(report.stdout).toContain("✓ claude/w1 × feat/MYAPP-APP-9 (base)");
   });
 
-  it("refuses to adopt once the worktree has commits of its own", () => {
-    expect(flow(join(root, "w1"), "adopt", "main").stderr).toContain("commit(s) not in main");
+  it("refuses to adopt once the worktree has commits of its own, even beside inherited ones", () => {
+    // w1 holds the ticket branch's commit (inherited) and one of its own.
+    const result = flow(join(root, "w1"), "adopt", "main", "--reset-inherited");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/1 commit\(s\) of its own and 1 not in main that it inherited from [^;]*feat\/MYAPP-APP-9/);
+  });
+
+  it("moves a worktree cut from another branch onto the base only with --reset-inherited (#71)", () => {
+    const main = join(root, "main");
+    const w3 = join(root, "w3");
+    git(main, "worktree", "add", "-q", "-b", "claude/w3", w3, "feat/MYAPP-APP-9");
+    const refused = flow(w3, "adopt", "main");
+    expect(refused.status).toBe(1);
+    // Every branch that holds the inherited commit is named; here other sessions' branches do too.
+    expect(refused.stderr).toMatch(/claude\/w3 was cut from [^:]*feat\/MYAPP-APP-9[^:]*:/);
+    expect(refused.stderr).not.toMatch(/cut from [^:]*claude\/w3/);
+    expect(refused.stderr).not.toContain("merge main in instead");
+    const moved = flow(w3, "adopt", "main", "--reset-inherited");
+    expect(moved.status).toBe(0);
+    expect(moved.stdout).toMatch(/left 1 inherited commit\(s\) to [^\n]*feat\/MYAPP-APP-9/);
+    expect(git(w3, "rev-parse", "HEAD").stdout).toBe(git(main, "rev-parse", "main").stdout);
+    expect(git(main, "rev-list", "--count", "main..feat/MYAPP-APP-9").stdout.trim()).toBe("1");
   });
 
   it("refuses a mistyped land flag instead of landing, while w1 has a commit to land", () => {

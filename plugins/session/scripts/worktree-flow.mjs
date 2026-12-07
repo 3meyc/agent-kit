@@ -16,7 +16,8 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *   worktree-flow base [<ref>]       show, or record, this branch's integration branch
  *   worktree-flow role [child|main]  show, or record, whether this is a sub-session (`session-role.mjs`)
  *   worktree-flow adopt <ref>        move a fresh worktree (no commits of its own) onto <ref>, then
- *                                    reinstall dependencies when a lockfile or manifest changed
+ *                                    reinstall dependencies when a lockfile or manifest changed;
+ *                                    `--reset-inherited` when its commits are another branch's
  *   worktree-flow deps [<from>]      the same reinstall after a merge of the base (from ORIG_HEAD)
  *   worktree-flow conflicts [--json] predicted merge conflicts with the base and every active worktree
  *   worktree-flow land [--dry-run]   fast-forward the base to this branch; never merges, never pushes
@@ -522,13 +523,76 @@ function cmdBase({ args, cwd }) {
   return console.log(`${me.branch} → base ${base}`);
 }
 
-function cmdAdopt({ args, cwd }) {
-  usage(args, "adopt <APP-123 | branch>");
+/**
+ * The commits of `<target>..HEAD` that no other branch holds, local or on a remote (this branch's
+ * own remote copy aside): the ones only this session has. The rest it inherited from the branch the
+ * desktop app cut it from, and moving the branch off them loses nothing.
+ * @param {string} target @param {string} branch @param {string} cwd
+ */
+function ownCommits(target, branch, cwd) {
+  const out = gitOut(["rev-list", "HEAD", "--not", target, `--exclude=${branch}`, "--branches", `--exclude=*/${branch}`, "--remotes"], cwd);
+  return out === null ? null : out.split("\n").filter(Boolean);
+}
+
+/**
+ * The other branches that hold the newest commit of `<target>..HEAD` that is not the session's
+ * own, for naming where the inherited commits live. @param {string} target @param {string} branch
+ * @param {string[]} own @param {string} cwd
+ */
+function holdersOfInherited(target, branch, own, cwd) {
+  const mine = new Set(own);
+  const inherited = (gitOut(["rev-list", `${target}..HEAD`], cwd) ?? "").split("\n").find((sha) => sha && !mine.has(sha));
+  if (!inherited) return [];
+  const refs = (gitOut(["for-each-ref", "--contains", inherited, "--format=%(refname)", "refs/heads", "refs/remotes"], cwd) ?? "").split("\n");
+  return refs
+    .filter((ref) => ref && ref !== `refs/heads/${branch}` && !/^refs\/remotes\/[^/]+\/HEAD$/.test(ref) && !(ref.startsWith("refs/remotes/") && ref.endsWith(`/${branch}`)))
+    .map((ref) => ref.replace(/^refs\/(heads|remotes)\//, ""));
+}
+
+/**
+ * What `adopt` may do with the commits a worktree has that `<target>` lacks. Pure.
+ * @param {{ branch: string, target: string, ahead: number, own: number, holders: string[], reset: boolean, ref: string }} f
+ *   `ahead` commits in `<target>..HEAD`; `own` those no other branch holds; `ref` the name the
+ *   caller passed, for the command to repeat
+ * @returns {{ ok: true, note?: string } | { ok: false, message: string }}
+ */
+export function adoptVerdict({ branch, target, ahead, own, holders, reset, ref }) {
+  if (ahead === 0) return { ok: true };
+  const where = holders.length ? holders.join(", ") : "other branches";
+  if (own === ahead) return { ok: false, message: `${branch} has ${own} commit(s) not in ${target}; merge ${target} in instead of adopting` };
+  if (own > 0) {
+    return {
+      ok: false,
+      message: `${branch} has ${own} commit(s) of its own and ${ahead - own} not in ${target} that it inherited from ${where}; adopting would drop its own, and merging ${target} in would land the inherited ones: cherry-pick its own onto ${target} instead`,
+    };
+  }
+  if (!reset) {
+    return {
+      ok: false,
+      message: `${branch} was cut from ${where}: its ${ahead} commit(s) not in ${target} are held there too, none is this session's own, and they stay there. \`worktree-flow adopt ${ref} --reset-inherited\` moves ${branch} onto ${target}; do not merge ${target} in, or landing would carry them`,
+    };
+  }
+  return { ok: true, note: `left ${ahead} inherited commit(s) to ${where}` };
+}
+
+function cmdAdopt({ args, flags, cwd }) {
+  usage(args, "adopt <APP-123 | branch> [--reset-inherited]");
   const me = thisWorktree(cwd);
   if (me.main) fail("adopt only re-points a linked worktree, never the main checkout");
   const target = resolveRef(args[0], cwd, { track: true });
-  const own = countRange(`${target}..HEAD`, cwd);
-  if (own > 0) fail(`${me.branch} has ${own} commit(s) not in ${target}; merge ${target} in instead of adopting`);
+  const ahead = countRange(`${target}..HEAD`, cwd) ?? 0;
+  // A failed git call counts every commit as the session's own: the old, safe refusal.
+  const own = ahead > 0 ? ownCommits(target, me.branch, cwd) : [];
+  const verdict = adoptVerdict({
+    branch: me.branch,
+    target,
+    ahead,
+    own: own === null ? ahead : own.length,
+    holders: ahead > 0 && own !== null ? holdersOfInherited(target, me.branch, own, cwd) : [],
+    reset: flags.has("--reset-inherited"),
+    ref: args[0],
+  });
+  if (!verdict.ok) fail(verdict.message);
   // Porcelain paths are relative to the worktree root, and `git()` trims the leading space of " M".
   const top = me.path;
   const status = spawnSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], {
@@ -553,7 +617,9 @@ function cmdAdopt({ args, cwd }) {
     fail(moved.err);
   }
   git(["config", BASE_KEY(me.branch), target], cwd);
-  console.log(`${me.branch} now starts at ${target} (${gitOut(["rev-parse", "--short", "HEAD"], cwd)}); base recorded`);
+  console.log(
+    `${me.branch} now starts at ${target} (${gitOut(["rev-parse", "--short", "HEAD"], cwd)}); base recorded${verdict.note ? `; ${verdict.note}` : ""}`,
+  );
   // The SessionStart setup installed dependencies for the old commit; the new one may need others.
   const changed = (gitOut(["diff", "--name-only", before, "HEAD"], top) ?? "").split("\n").filter(Boolean);
   const nodeModulesMissing = existsSync(join(top, "package.json")) && !existsSync(join(top, "node_modules"));
@@ -1010,6 +1076,7 @@ const COMMANDS = {
 /** The flags each command reads; any other is refused, so a typo such as `land --dryrun` never lands. */
 const COMMAND_FLAGS = {
   status: ["--json"],
+  adopt: ["--reset-inherited"],
   conflicts: ["--json"],
   land: ["--dry-run", "--report"],
   regenerate: ["--dry-run"],
@@ -1031,9 +1098,13 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
   worktree-flow base [<ref>]              show, or record, this branch's integration branch
   worktree-flow role [child | main]       show, or record, whether this session is a sub-session
                                           (child) whose parent lands its branch, or the main session
-  worktree-flow adopt <ref>               move a fresh worktree (no commits of its own) onto <ref>;
+  worktree-flow adopt <ref> [--reset-inherited]
+                                          move a fresh worktree (no commits of its own) onto <ref>;
                                           when a lockfile or manifest changed, or node_modules is
-                                          missing, run kit.json commands.install (else print a hint)
+                                          missing, run kit.json commands.install (else print a hint).
+                                          A worktree cut from another branch carries that branch's
+                                          commits: --reset-inherited moves it anyway when another
+                                          branch holds every one of them, so nothing is lost
   worktree-flow deps [<from>]             the same install rule after merging the base in: compare
                                           <from> (default ORIG_HEAD, set by the merge) with HEAD
   worktree-flow conflicts [--json]        predicted merge conflicts with the base and every active worktree
