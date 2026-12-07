@@ -17,6 +17,8 @@ import {
   issueRefs,
   matchBranch,
   mergedCleanWorktrees,
+  mergeIntoVerdict,
+  mergeMessage,
   parseMergeTree,
   parseStatusZ,
   regeneratePlan,
@@ -1083,5 +1085,114 @@ describe("worktree-flow role and regenerate", () => {
     expect(run.stdout).not.toMatch(/regenerated|no kit\.json regenerate rule/);
     expect(git(dir, "diff", "--name-only", "--diff-filter=U").stdout.trim()).toBe("docs/sdlc/backlog.md");
     git(dir, "merge", "--abort");
+  });
+});
+
+describe("mergeIntoVerdict and mergeMessage", () => {
+  const facts = { branch: "feat/x", from: "dev", holder: null, upToDate: false, fastForward: false, conflicts: [] };
+
+  it("refuses a checked-out branch and any conflict, and merges only a clean one", () => {
+    expect(mergeIntoVerdict({ ...facts, holder: "/w/x" })).toEqual({
+      action: "refuse",
+      message: "feat/x is checked out at /w/x: merge there (git merge dev), where a conflict can be resolved",
+    });
+    expect(mergeIntoVerdict({ ...facts, conflicts: ["a.md", "b.ts"] }).message).toMatch(
+      /^merging dev into feat\/x conflicts in a\.md, b\.ts; resolve it in a worktree/,
+    );
+    expect(mergeIntoVerdict({ ...facts, upToDate: true }).action).toBe("none");
+    expect(mergeIntoVerdict({ ...facts, fastForward: true }).action).toBe("fast-forward");
+    expect(mergeIntoVerdict(facts)).toEqual({ action: "merge", message: "" });
+  });
+
+  it("words the commit as git merge does, trailers after a blank line", () => {
+    expect(mergeMessage("dev", "refs/heads/dev", "feat/x", [])).toBe("Merge branch 'dev' into feat/x\n");
+    expect(mergeMessage("origin/dev", "refs/remotes/origin/dev", "feat/x", ["Session-Id: s1"])).toBe(
+      "Merge remote-tracking branch 'origin/dev' into feat/x\n\nSession-Id: s1\n",
+    );
+    expect(mergeMessage("v1", "refs/tags/v1", "f", [])).toBe("Merge tag 'v1' into f\n");
+    expect(mergeMessage("abc1234", null, "f", [])).toBe("Merge commit 'abc1234' into f\n");
+  });
+});
+
+describe("worktree-flow merge <from> into <branch>", () => {
+  let dir;
+  const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+  const rev = (ref) => git("rev-parse", ref).stdout.trim();
+  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "session-merge-1" };
+  const flow = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: "utf8", env });
+  const commitOn = (branch, file, text) => {
+    git("checkout", "-q", branch);
+    writeFileSync(join(dir, file), text);
+    git("add", file);
+    git("commit", "-q", "-m", `edit ${file} on ${branch}`);
+  };
+
+  beforeAll(() => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-merge-")));
+    git("init", "-q", "-b", "dev");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "t");
+    git("config", "commit.gpgsign", "false");
+    commitOn("dev", "shared.txt", "base\n");
+    git("branch", "feat/clean");
+    git("branch", "feat/clash");
+    git("branch", "feat/behind");
+    commitOn("feat/clean", "feature.txt", "feature\n");
+    commitOn("feat/clash", "shared.txt", "feature side\n");
+    commitOn("dev", "shared.txt", "dev side\n");
+    commitOn("dev", "more.txt", "more\n");
+  });
+
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("needs the literal into, so the two refs cannot be swapped", () => {
+    const run = flow("merge", "dev", "feat/clean");
+    expect(run.status).toBe(1);
+    expect(run.stderr).toMatch(/usage: merge <from> into <branch>/);
+  });
+
+  it("refuses the branch checked out here, and leaves it alone", () => {
+    const run = flow("merge", "feat/clean", "into", "dev");
+    expect(run.status).toBe(1);
+    expect(run.stderr).toMatch(/dev is checked out at .*: merge there \(git merge feat\/clean\)/);
+  });
+
+  it("predicts a conflict and refuses it without moving the branch", () => {
+    const before = rev("feat/clash");
+    const run = flow("merge", "dev", "into", "feat/clash");
+    expect(run.status).toBe(1);
+    expect(run.stderr).toMatch(/conflicts in shared\.txt/);
+    expect(rev("feat/clash")).toBe(before);
+  });
+
+  it("dry-runs, then builds the merge commit without a checkout, carrying the session and the trailer", () => {
+    const before = rev("feat/clean");
+    const status = git("status", "--porcelain").stdout;
+    expect(flow("merge", "dev", "into", "feat/clean", "--dry-run").stdout).toMatch(/would merge dev \(2 commit\(s\)\) into feat\/clean: no conflicts/);
+    expect(rev("feat/clean")).toBe(before);
+    const run = flow("merge", "dev", "into", "feat/clean", "--trailer", "Co-Authored-By: Bot <bot@example.com>");
+    expect(run.status).toBe(0);
+    expect(run.stdout).toMatch(/merged dev \(2 commit\(s\)\) into feat\/clean as [0-9a-f]{7}; its Session-Id trailer lists it/);
+    expect(git("rev-parse", "feat/clean^1").stdout.trim()).toBe(before);
+    expect(git("rev-parse", "feat/clean^2").stdout.trim()).toBe(rev("dev"));
+    expect(git("log", "-1", "--format=%B", "feat/clean").stdout.trim()).toBe(
+      "Merge branch 'dev' into feat/clean\n\nSession-Id: session-merge-1\nCo-Authored-By: Bot <bot@example.com>",
+    );
+    expect(git("show", "feat/clean:feature.txt").stdout).toBe("feature\n");
+    expect(git("show", "feat/clean:more.txt").stdout).toBe("more\n");
+    expect(git("status", "--porcelain").stdout).toBe(status);
+    expect(flow("merge", "dev", "into", "feat/clean").stdout).toMatch(/already contains dev; nothing to merge/);
+  });
+
+  it("fast-forwards a branch with nothing of its own, making no commit", () => {
+    const run = flow("merge", "dev", "into", "feat/behind");
+    expect(run.status).toBe(0);
+    expect(run.stdout).toMatch(/fast-forwarded feat\/behind by 2 commit\(s\) to dev; no merge commit/);
+    expect(rev("feat/behind")).toBe(rev("dev"));
+  });
+
+  it("names a missing branch or commit", () => {
+    expect(flow("merge", "dev", "into", "feat/none").stderr).toMatch(/no local branch feat\/none/);
+    expect(flow("merge", "nope", "into", "feat/clean").stderr).toMatch(/nope names no commit/);
   });
 });

@@ -22,6 +22,7 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *   worktree-flow conflicts [--json] predicted merge conflicts with the base and every active worktree
  *   worktree-flow land [--dry-run]   fast-forward the base to this branch; never merges, never pushes
  *   worktree-flow land --dry-run --report   the same dry run, exiting 0 on a refusal too (close-out's preload)
+ *   worktree-flow merge <from> into <branch> [--dry-run]   merge into a branch no worktree has checked out (`cmdMerge`)
  *   worktree-flow regenerate [--dry-run]    merge a conflicted backlog by its rows; rebuild conflicted generated files by `kit.json` `regenerate`
  *   worktree-flow remove <path>      remove a clean worktree whose commits are all in its base
  *   worktree-flow stale-remote [--base <b>] [--landing] [<branch>...]
@@ -708,6 +709,116 @@ function cmdLand({ flags, cwd }) {
 }
 
 /**
+ * What `merge <from> into <branch>` does, from its facts. Pure, so the safety rules are tested.
+ * A branch checked out somewhere is merged there, where its index and files follow and a conflict
+ * can be resolved; one checked out nowhere is merged without a checkout, which can only take a
+ * merge that needs no resolving.
+ * @param {{ branch: string, from: string, holder: string | null, upToDate: boolean, fastForward: boolean, conflicts: string[] | null }} f
+ *   `holder`: the worktree path that has `branch` checked out; `conflicts`: null before prediction
+ * @returns {{ action: "refuse" | "none" | "fast-forward" | "merge", message: string }}
+ */
+export function mergeIntoVerdict({ branch, from, holder, upToDate, fastForward, conflicts }) {
+  if (holder) {
+    return {
+      action: "refuse",
+      message: `${branch} is checked out at ${holder}: merge there (git merge ${from}), where a conflict can be resolved`,
+    };
+  }
+  if (upToDate) return { action: "none", message: `${branch} already contains ${from}; nothing to merge` };
+  if (fastForward) return { action: "fast-forward", message: `${branch} has no commits ${from} lacks` };
+  if (conflicts && conflicts.length > 0) {
+    return {
+      action: "refuse",
+      message: `merging ${from} into ${branch} conflicts in ${conflicts.join(", ")}; resolve it in a worktree on ${branch} (worktree-flow adopt ${branch} in a fresh one), never here`,
+    };
+  }
+  return { action: "merge", message: "" };
+}
+
+/**
+ * The merge commit's message, worded as `git merge` words it, plus trailers.
+ * @param {string} from as the caller named it @param {string | null} full its full ref name, if any
+ * @param {string} branch @param {string[]} trailers
+ */
+export function mergeMessage(from, full, branch, trailers) {
+  const kind = full?.startsWith("refs/heads/")
+    ? "branch"
+    : full?.startsWith("refs/remotes/")
+      ? "remote-tracking branch"
+      : full?.startsWith("refs/tags/")
+        ? "tag"
+        : "commit";
+  const subject = `Merge ${kind} '${from}' into ${branch}`;
+  return trailers.length ? `${subject}\n\n${trailers.join("\n")}\n` : `${subject}\n`;
+}
+
+/**
+ * `merge <from> into <branch>`: merge into a branch no worktree has checked out (#69), which `/git`
+ * cannot reach since it commits in the current tree. The literal `into` keeps the two refs from
+ * being swapped. Conflicts are predicted with `merge-tree` and refuse the merge; otherwise
+ * `commit-tree` builds the commit from the merged tree and `update-ref` moves the branch only from
+ * the tip it was read at, so a concurrent move fails instead of being lost. The commit carries the
+ * calling session's `Session-Id` trailer, which is how its ledger record lists it.
+ */
+function cmdMerge({ args, flags, values, cwd }) {
+  if (args.length !== 3 || args[1] !== "into") fail("usage: merge <from> into <branch> [--dry-run] [--trailer <text>]");
+  const [from, , branch] = args;
+  const old = gitOut(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], cwd);
+  if (!old) fail(`no local branch ${branch}`);
+  const theirs = gitOut(["rev-parse", "--verify", "--quiet", `${from}^{commit}`], cwd);
+  if (!theirs) fail(`${from} names no commit`);
+  const trees = parseWorktrees(gitOut(["worktree", "list", "--porcelain"], cwd) ?? "");
+  const holder = trees.find((tree) => tree.branch === branch)?.path ?? null;
+  const ancestor = (a, b) => git(["merge-base", "--is-ancestor", a, b], cwd).status === 0;
+  const facts = {
+    branch,
+    from,
+    holder,
+    upToDate: ancestor(theirs, old),
+    fastForward: ancestor(old, theirs),
+    conflicts: null,
+  };
+  let tree = null;
+  if (!facts.holder && !facts.upToDate && !facts.fastForward) {
+    const result = git(["merge-tree", "--write-tree", "--name-only", old, theirs], cwd);
+    if (result.status !== 0 && result.status !== 1) fail(`merge-tree failed: ${result.err.split("\n")[0]}`);
+    facts.conflicts = result.status === 1 ? parseMergeTree(result.out) : [];
+    tree = result.out.split(/\r?\n/)[0];
+  }
+  const verdict = mergeIntoVerdict(facts);
+  if (verdict.action === "refuse") fail(verdict.message);
+  if (verdict.action === "none") return console.log(verdict.message);
+  const count = countRange(`${old}..${theirs}`, cwd);
+  const dryRun = flags.has("--dry-run");
+  let target = theirs;
+  if (verdict.action === "fast-forward") {
+    if (dryRun) return console.log(`would fast-forward ${branch} by ${count} commit(s) to ${from}; no merge commit`);
+  } else {
+    if (dryRun) return console.log(`would merge ${from} (${count} commit(s)) into ${branch}: no conflicts`);
+    const trailers = [
+      process.env.CLAUDE_CODE_SESSION_ID && `Session-Id: ${process.env.CLAUDE_CODE_SESSION_ID}`,
+      values["--trailer"],
+    ].filter(Boolean);
+    const full = gitOut(["rev-parse", "--symbolic-full-name", from], cwd) || null;
+    const message = mergeMessage(from, full, branch, trailers);
+    const made = spawnSync("git", ["commit-tree", tree, "-p", old, "-p", theirs, "-F", "-"], {
+      cwd,
+      encoding: "utf8",
+      input: message,
+    });
+    if (made.status !== 0) fail(`commit-tree failed: ${(made.stderr ?? "").trim().split("\n")[0]}`);
+    target = made.stdout.trim();
+  }
+  const moved = git(["update-ref", `refs/heads/${branch}`, target, old], cwd);
+  if (!moved.ok) fail(`${branch} moved while merging, so it was left as it is: ${moved.err.split("\n")[0]}`);
+  if (verdict.action === "fast-forward") {
+    return console.log(`fast-forwarded ${branch} by ${count} commit(s) to ${from}; no merge commit, so nothing for the ledger`);
+  }
+  const recorded = process.env.CLAUDE_CODE_SESSION_ID ? "; its Session-Id trailer lists it in this session's record" : "";
+  return console.log(`merged ${from} (${count} commit(s)) into ${branch} as ${target.slice(0, 7)}${recorded}; nothing pushed`);
+}
+
+/**
  * One folder however it is spelled: git prints real, long paths, while a caller may name a worktree
  * through a symlink, a Windows 8.3 short name (`C:\Users\RUNNER~1`) or another letter case.
  * @param {string} path
@@ -1067,6 +1178,7 @@ const COMMANDS = {
   deps: cmdDeps,
   conflicts: cmdConflicts,
   land: cmdLand,
+  merge: cmdMerge,
   regenerate: cmdRegenerate,
   remove: cmdRemove,
   "stale-remote": cmdStaleRemote,
@@ -1079,6 +1191,7 @@ const COMMAND_FLAGS = {
   adopt: ["--reset-inherited"],
   conflicts: ["--json"],
   land: ["--dry-run", "--report"],
+  merge: ["--dry-run"],
   regenerate: ["--dry-run"],
   remove: ["--drop-ledger"],
   "stale-remote": ["--json", "--landing"],
@@ -1087,6 +1200,7 @@ const COMMAND_FLAGS = {
 
 /** The flags that take a value, the next argument. */
 const COMMAND_VALUES = {
+  merge: ["--trailer"],
   "stale-remote": ["--base"],
   issues: ["--base"],
 };
@@ -1110,6 +1224,11 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
   worktree-flow conflicts [--json]        predicted merge conflicts with the base and every active worktree
   worktree-flow land [--dry-run]          fast-forward the base to this branch; never merges, never pushes
   worktree-flow land --dry-run --report   the same dry run, but a refusal is printed and exits 0
+  worktree-flow merge <from> into <branch> [--dry-run] [--trailer <text>]
+                                          merge into a local branch no worktree has checked out,
+                                          without a checkout: refused on any predicted conflict;
+                                          a fast-forward when <branch> has nothing of its own; the
+                                          ref moves only from the tip it was read at; never pushes
   worktree-flow regenerate [--dry-run]    during a merge, merge a conflicted <paths.sdlc>/backlog.md
                                           by its rows (a removed row stays removed), and rebuild
                                           each conflicted file a kit.json regenerate rule matches
@@ -1137,6 +1256,10 @@ stale-remote fetches origin (with --prune) first. It keeps main, master, dev, de
 development, the base, kit.json baseBranch and origin's default branch, a branch checked out in
 another worktree, and one with commits the base lacks. --landing also counts what HEAD holds, as
 landing and pushing will bring it to origin/<base>.
+
+merge words its commit as git merge does and adds a Session-Id trailer from CLAUDE_CODE_SESSION_ID,
+so the session's ledger record lists it, plus --trailer (a Co-Authored-By line). A branch checked
+out in a worktree is refused: merge there, where a conflict can be resolved.
 
 issues reads closing keywords (close, fix, resolve in any tense) before #n, owner/repo#n or an
 issue URL; any other #n is a mention. GitHub closes an issue from a commit only when the commit

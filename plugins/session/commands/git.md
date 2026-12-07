@@ -1,9 +1,9 @@
 ---
-description: Git chore in a Sonnet sub-agent — status, commit [--review], amend, commit and push, push, pull, branch <ITEM-ID>, close the ledger — committed by this session's own file list
+description: Git chore in a Sonnet sub-agent — status, commit [--review], amend, commit and push, push, pull, branch <ITEM-ID>, merge <from> into <branch>, close the ledger — committed by this session's own file list
 context: fork
 agent: session:git-ops
-argument-hint: status | commit [--review] | amend [reword] | commit and push | push | pull | branch APP-123 [type] [title] | close the ledger
-allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git push:*), Bash(git pull --ff-only:*), Bash(git fetch:*), Bash(git rev-parse:*), Bash(git rev-list:*), Bash(git branch:*), Bash(git-commit-session:*), Bash(session-ledger:*), Bash(git-branch-context:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-context.mjs:*)
+argument-hint: status | commit [--review] | amend [reword] | commit and push | push | pull | branch APP-123 [type] [title] | merge dev into feat/x | close the ledger
+allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git push:*), Bash(git pull --ff-only:*), Bash(git fetch:*), Bash(git rev-parse:*), Bash(git rev-list:*), Bash(git branch:*), Bash(git-commit-session:*), Bash(session-ledger:*), Bash(git-branch-context:*), Bash(preflight:*), Bash(worktree-flow merge:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-context.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs merge:*)
 ---
 
 Operation: $ARGUMENTS
@@ -64,6 +64,12 @@ In a sub-session, a commit that holds a `kit.json` `parentFiles` path or a top-l
 `<paths.sdlc>/*.md` file prints a `parent-files:` line; relay it. Those files (a changelog,
 roadmaps, backlog ticks) are the parent's to write: the session undoes the edit and lists it in its
 record's `## Next` (`/close-out` § 1, Main-session steps).
+
+`merge <from> into <branch>` merges into a local branch no worktree has checked out, through
+`worktree-flow merge <from> into <branch> --trailer "<Co-Authored-By line>"`: it predicts conflicts
+and refuses on any, builds the merge commit without a checkout, and moves the branch only from the
+tip it read. Its `Session-Id` trailer is what lists the merge in this session's record. A branch
+checked out somewhere is merged there instead, by that worktree's session.
 
 `commit --review` (also `commit and push --review`) adds a review pass before the commit: the agent
 reads the whole diff of the paths, reports findings, and commits only when none of them blocks. Route an amend only after the user asked for it, and say so in the operation
