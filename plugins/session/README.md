@@ -6,6 +6,10 @@ The session side of the kit: a ledger record per Claude Code session, hand-off a
 commands, commits that take only one session's files in a shared working tree, and the worktree
 flow from set-up to landing. Depends on `core`.
 
+```bash
+claude plugin install session@agent-kit
+```
+
 ## What it does
 
 | ID | Part | What it does |

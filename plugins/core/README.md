@@ -6,6 +6,10 @@ The base plugin every other agent-kit plugin depends on: always-on chat and shel
 and sweep agents, edit and shell hooks, and the commands that put a project on the kit and keep it
 there. Everything is read from the project's `kit.json`; nothing project-specific lives here.
 
+```bash
+claude plugin install core@agent-kit
+```
+
 ## Always-on rules
 
 A `SessionStart` hook prints [rules/always-on.md](rules/always-on.md), which Claude Code renders

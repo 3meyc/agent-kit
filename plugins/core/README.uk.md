@@ -7,6 +7,10 @@
 проєкт на набір і тримають його в порядку. Усе береться з `kit.json` проєкту; нічого специфічного
 для проєкту тут немає.
 
+```bash
+claude plugin install core@agent-kit
+```
+
 ## Постійні правила
 
 Хук `SessionStart` друкує [rules/always-on.md](rules/always-on.md), а Claude Code додає цей текст у
