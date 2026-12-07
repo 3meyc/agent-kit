@@ -226,6 +226,53 @@ export function evolutionLine(root, folder, since, tag) {
   return `Evolution pages: ${stale.join(", ")} unchanged since ${tag}; ${todo}, or release without them`;
 }
 
+/**
+ * The open rows of a backlog table (`<sdlc>/backlog.md`, the session plugin's `/backlog`): Source,
+ * What and Until by their header names, each marked expired when its Until is before `today`.
+ * Pure. @param {string} content @param {string} today `YYYY-MM-DD`
+ * @returns {{ source: string, what: string, until: string, expired: boolean }[]}
+ */
+export function backlogRows(content, today) {
+  const { lines } = splitLines(content);
+  const sep = lines.findIndex((line) => /^\|\s*:?-{3,}/.test(line));
+  if (sep < 1) return [];
+  const header = cells(lines[sep - 1]).map((cell) => cell.toLowerCase());
+  const at = (name) => header.indexOf(name);
+  if (at("what") < 0) return [];
+  const rows = [];
+  for (const line of lines.slice(sep + 1)) {
+    if (!line.trim().startsWith("|")) break;
+    const row = cells(line);
+    const until = at("until") >= 0 ? (row[at("until")] ?? "") : "";
+    rows.push({ source: at("source") >= 0 ? (row[at("source")] ?? "") : "", what: row[at("what")] ?? "", until, expired: /^\d{4}-\d{2}-\d{2}$/.test(until) && until < today });
+  }
+  return rows.filter((row) => row.what);
+}
+
+/**
+ * The backlog rows that could ride along with the release, as one step line and one line per row,
+ * or null when the project keeps no backlog or it is empty. Reported, never refused: the user
+ * decides before `--yes` whether to land any of them first.
+ * @param {string} root @param {string} sdlc `kit.json` `paths.sdlc` @param {string} today
+ * @returns {string[] | null}
+ */
+export function rideAlongLines(root, sdlc, today) {
+  const path = `${sdlc.replace(/^\.\//, "").replace(/\/+$/, "")}/backlog.md`;
+  let content;
+  try {
+    content = readFileSync(join(root, ...path.split("/")), "utf8");
+  } catch {
+    return null;
+  }
+  const rows = backlogRows(content, today);
+  if (rows.length === 0) return null;
+  const expired = rows.filter((row) => row.expired).length;
+  return [
+    `Could ride along: ${rows.length} open row(s) in ${path}${expired ? `, ${expired} past their Until` : ""}; land any first, or release without them`,
+    ...rows.map((row) => `   - ${row.source ? `${row.source} · ` : ""}${row.what}${row.until ? ` · until ${row.until}${row.expired ? " (expired)" : ""}` : ""}`),
+  ];
+}
+
 const SUMMARY_FLAG = /^--summary(?:-([a-z]{2,8}))?$/;
 
 /**
@@ -377,6 +424,15 @@ export function runRelease(root, args, options = {}) {
   // The evolution pages (session plugin), when the project keeps them: reported, never refused.
   const evolution = tagged.error ? null : evolutionLine(root, kit.paths.evolution, tagged.commit, tag);
   if (evolution) say(evolution);
+
+  // The deferred follow-ups that could ship with it (`<sdlc>/backlog.md`): reported, never refused.
+  if (!parsed.yes) {
+    const ride = rideAlongLines(root, kit.paths.sdlc, today);
+    if (ride) {
+      say(ride[0]);
+      for (const line of ride.slice(1)) print(line);
+    }
+  }
 
   // 4. An overlay's base kit: its tag already holds the release this one needs.
   if (config.base) {

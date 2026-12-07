@@ -127,6 +127,7 @@ release …` runs the same command.
 | 2 | Tag on the remote | `stable` already points at `HEAD`, or at a commit outside the branch's history |
 | 3 | Notes | `## Unreleased` is missing or empty; a release table has no summary for its new row; the notes files disagree on the release number |
 | 4 | Evolution pages (when kept) | Never: it names a page in `paths.evolution` not changed since `stable`, to bring up to date first (`evolution status --since-release`, the `evolution` skill) |
+| 4b | Could ride along (dry run, when kept) | Never: it lists the open rows of `<paths.sdlc>/backlog.md` (Source, What, Until, expired ones marked), so you can land any of them before `--yes` |
 | 5 | Base kit (overlay only) | The base kit's `stable` does not contain `release.base.needs` |
 | 6 | Check | No check is set, or it fails. The dry run checks the tree as it is; `--yes` checks the written notes and puts them back on a failure |
 | 7 | Commit and push | Commits only the notes as `chore(release): <nth> stable release`, pushes `dev`, then fast-forwards `main` to that commit; neither push is forced |
