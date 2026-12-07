@@ -8,16 +8,17 @@
 // for this OS (rtk, ripgrep), the asset is
 // downloaded, its sha256 checked against the release's checksums file, unpacked with `tar` (bsdtar
 // reads zip on Windows 10+ and macOS) and put on PATH; otherwise its package command runs
-// (`npm install -g`). After installing it clears `.old`/`.bak` files beside each tool, uninstalls
+// (`npm install -g`); a copy another manager (Homebrew) put where npm writes the bin is cleared
+// first, since npm stops with EEXIST rather than replace it. After installing it clears `.old`/`.bak` files beside each tool, uninstalls
 // copies off the pin that a package manager owns once a pinned copy is on PATH, and checks that
 // the shell now runs the pinned copy, and turns off rtk's "No hook installed" warning while core's
 // rtk-rewrite hook runs RTK's hook. Last it offers `codegraph init` for the current repo
 // (indexing is the user's call: asked even under --yes, unless --index).
 import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, resolve as resolvePath, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { HOOK_ID as RTK_HOOK_ID } from "../hooks/rtk-rewrite.mjs";
@@ -134,6 +135,50 @@ export function uninstallCommand(binaryPath, name, spec) {
   if (/^\/opt\/homebrew\//.test(at) || /\/cellar\//.test(at) || /^\/home\/linuxbrew\//.test(at)) return { command: `brew uninstall ${name}`, fromHome: false };
   if (/\/scoop\/shims\//.test(at)) return { command: `scoop uninstall ${name}`, fromHome: false };
   return null;
+}
+
+/**
+ * What already sits where an `npm install -g` of the tool will write its bin, when npm does not
+ * own it, or null (nothing there, npm's own link, or not an npm install). npm's bin folder is
+ * `<prefix>/bin`; with Homebrew's node that prefix is /opt/homebrew, whose bin also holds
+ * Homebrew's links into `Cellar/<formula>/<version>/`, and npm stops with EEXIST rather than
+ * replace one. A Homebrew copy carries the command that frees the path (`clear`); any other file
+ * only a hint. Windows is skipped: Homebrew does not live there. Pure apart from `resolve`.
+ * @param {ToolSpec} spec
+ * @param {{ npmPrefix: string | null; resolve: (path: string) => string | null; platform?: string }} env
+ *   `resolve` gives what a path finally points at (itself for a plain file), or null when absent
+ * @returns {{ path: string; target: string; owner: string; clear: { command: string; fromHome: boolean } | null; hint: string } | null}
+ */
+export function npmBinOccupant(spec, { npmPrefix, resolve, platform = process.platform }) {
+  if (platform === "win32" || !npmPrefix || !/^npm\s+(install|i)\s+(-g|--global)\b/.test(spec.install ?? "")) return null;
+  const path = `${npmPrefix.replace(/\/+$/, "")}/bin/${spec.command[0]}`;
+  const target = resolve(path);
+  if (!target || /\/node_modules\//.test(target)) return null;
+  const keg = target.match(/\/Cellar\/([^/]+)\/([^/]+)\//i);
+  if (keg) {
+    const clear = uninstallCommand(target, keg[1], spec);
+    return { path, target, owner: `Homebrew's ${keg[1]} ${keg[2]}`, clear, hint: clear?.command ?? `brew uninstall ${keg[1]}` };
+  }
+  return { path, target, owner: target === path ? "a file no package manager owns" : `a link to ${target}`, clear: null, hint: `delete ${path}` };
+}
+
+/** What a path finally points at: itself for a plain file, the end of a link chain, or null when absent. */
+function resolveCopy(/** @type {string} */ path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    try {
+      return lstatSync(path).isSymbolicLink() ? resolvePath(dirname(path), readlinkSync(path)) : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+/** npm's global prefix (`npm prefix -g`), or null when npm cannot say. */
+function npmGlobalPrefix() {
+  const result = spawnSync("npm", ["prefix", "-g"], { encoding: "utf8", shell: process.platform === "win32" });
+  return result.status === 0 ? result.stdout.trim() || null : null;
 }
 
 /** How to remove a copy: its package command, or "delete <path>". Pure. @param {string} binaryPath @param {string} name @param {ToolSpec} spec */
@@ -318,12 +363,17 @@ async function askYes(question) {
 /**
  * `kit tools [--yes] [--check] [--dry-run] [--only a,b] [--index | --no-index]`.
  * @param {string[]} args
- * @param {{ root?: string | null; tools?: Record<string, ToolSpec>; interactive?: boolean; ask?: (q: string) => Promise<boolean>; print?: (line: string) => void }} [deps]
+ * Tests stand in for the machine with `npmPrefix`, `resolve` (what a path points at), `platform`
+ * and `run` (a package command line; true on success).
+ * @param {string[]} args
+ * @param {{ root?: string | null; tools?: Record<string, ToolSpec>; interactive?: boolean; ask?: (q: string) => Promise<boolean>; print?: (line: string) => void; warn?: (line: string) => void; npmPrefix?: string | null; resolve?: (path: string) => string | null; platform?: string; run?: (command: string, fromHome: boolean) => boolean }} [deps]
  * @returns {Promise<number>}
  */
 export async function runTools(args, deps = {}) {
   const options = parseToolsArgs(args);
   const print = deps.print ?? console.log;
+  const warn = deps.warn ?? console.error;
+  const run = deps.run ?? runCommand;
   if (options.error) {
     console.error(`kit tools: ${options.error}\n\n${TOOLS_USAGE}`);
     return 1;
@@ -353,6 +403,19 @@ export async function runTools(args, deps = {}) {
   print(`kit tools · ${process.platform}-${process.arch}${options.dryRun ? " · dry run" : ""}`);
   for (const step of steps) print(`  ${step.action.padEnd(7)} ${step.name} — ${step.detail}`);
   const wanted = steps.filter((step) => step.action === "release" || step.action === "install");
+  // Another manager's copy where npm writes the bin stops `npm install -g` with EEXIST, and the
+  // clean-up below runs only after an install: clear such a copy first instead.
+  /** @type {string | null | undefined} */
+  let npmPrefix = deps.npmPrefix;
+  const occupantOf = (/** @type {ToolSpec} */ spec) => {
+    if (!/^npm\s/.test(spec.install ?? "")) return null;
+    if (npmPrefix === undefined) npmPrefix = npmGlobalPrefix();
+    return npmBinOccupant(spec, { npmPrefix, resolve: deps.resolve ?? resolveCopy, platform: deps.platform });
+  };
+  const blockers = new Map(wanted.filter((step) => step.action === "install").map((step) => [step.name, occupantOf(tools[step.name])]));
+  for (const [name, blocker] of blockers) {
+    if (blocker?.clear) print(`  plan    ${name} — ${blocker.path} is ${blocker.owner}, where npm installs: ${blocker.clear.command} first`);
+  }
   if (!options.dryRun && !options.yes && !interactive && wanted.length > 0) {
     print(`No terminal to ask on: run \`${TOOLS_COMMAND} --yes\` (or \`--only ${wanted.map((s) => s.name).join(",")} --yes\`) to install.`);
     return 0;
@@ -368,17 +431,34 @@ export async function runTools(args, deps = {}) {
         print(`  skip    ${step.name}`);
         continue;
       }
-      const ok = step.action === "release" ? await installRelease(step.name, spec, print) : runCommand(spec.install?.replaceAll("{pin}", spec.pin) ?? "", false);
+      const blocker = blockers.get(step.name);
+      if (blocker?.clear) {
+        const label = `${blocker.path} (${blocker.owner})`;
+        if (!options.yes && !(await ask(`npm installs ${step.name} where ${label} sits: remove it first (${blocker.clear.command})?`))) {
+          print(`  skip    ${step.name} — npm cannot install over ${label}; free it: ${blocker.hint}`);
+          continue;
+        }
+        print(`  clean   ${step.name} — removing ${label} first, where npm installs: ${blocker.clear.command}`);
+        if (!run(blocker.clear.command, blocker.clear.fromHome)) {
+          warn(`  FAIL    ${step.name} — not installed: ${blocker.clear.command} failed, and npm cannot write ${blocker.path} while ${blocker.owner} holds it`);
+          warn(`          fix: ${blocker.hint}, then run \`${TOOLS_COMMAND}\` again`);
+          failed++;
+          continue;
+        }
+      }
+      const ok = step.action === "release" ? await installRelease(step.name, spec, print) : run(spec.install?.replaceAll("{pin}", spec.pin) ?? "", false);
       if (ok) touched.push(step.name);
       else {
-        console.error(`  failed  ${step.name}`);
-        for (const issue of spec.knownIssues ?? []) console.error(`          ${issue}`);
+        const left = step.action === "install" ? occupantOf(spec) : null;
+        warn(`  FAIL    ${step.name} — not installed${left ? `: npm cannot write ${left.path} while ${left.owner} holds it` : ""}`);
+        if (left) warn(`          fix: ${left.hint}, then run \`${TOOLS_COMMAND}\` again`);
+        for (const issue of spec.knownIssues ?? []) warn(`          ${issue}`);
         failed++;
       }
     }
   }
   for (const [name, spec] of Object.entries(tools)) cleanupTool(name, spec, options.dryRun, print);
-  if (!options.dryRun) for (const name of touched) if (!verifyTool(name, tools[name], print)) failed++;
+  if (!options.dryRun) for (const name of touched) if (!verifyTool(name, tools[name], print, warn)) failed++;
   if (Object.hasOwn(tools, "rtk")) silenceRtkHookWarning(deps.root ?? null, options.dryRun, print);
   if (!options.only) runInstalls(options.dryRun ? [] : ["--clean"], { print: (line) => print(`  plugins ${line}`) });
   if (!options.dryRun) {
@@ -533,8 +613,11 @@ function cleanupTool(name, spec, dryRun, print) {
   }
 }
 
-/** After an install the shell must run the pinned copy; else name the copy in front. @param {string} name @param {ToolSpec} spec @param {(line: string) => void} print */
-function verifyTool(name, spec, print) {
+/**
+ * After an install the shell must run the pinned copy; else name the copy in front.
+ * @param {string} name @param {ToolSpec} spec @param {(line: string) => void} print @param {(line: string) => void} [warn]
+ */
+function verifyTool(name, spec, print, warn = console.error) {
   const { version } = probeVersion(spec.command);
   if (meetsPin(spec, version)) {
     print(`  ok      ${name} — ${version}`);
@@ -542,9 +625,9 @@ function verifyTool(name, spec, print) {
   }
   const copies = findOnPath(spec.command[0]).map((path) => ({ path, version: probeCopy(path, spec.command).version }));
   const shadow = shadowedVerdict(name, spec, copies);
-  console.error(`  FAIL    ${name} — the shell still runs ${version ?? "no version"}, not ${spec.pin}`);
-  if (shadow) console.error(`          ${shadow.message}\n          fix: ${shadow.fix}`);
-  else console.error(`          copies on PATH: ${copies.map((c) => `${c.path} (${c.version ?? "?"})`).join(", ") || "none"}; open a new shell if it was just added`);
+  warn(`  FAIL    ${name} — the shell still runs ${version ?? "no version"}, not ${spec.pin}`);
+  if (shadow) warn(`          ${shadow.message}\n          fix: ${shadow.fix}`);
+  else warn(`          copies on PATH: ${copies.map((c) => `${c.path} (${c.version ?? "?"})`).join(", ") || "none"}; open a new shell if it was just added`);
   return false;
 }
 

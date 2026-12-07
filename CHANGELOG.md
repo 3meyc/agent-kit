@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- core: `kit tools` clears a Homebrew copy that sits where `npm install -g` writes a tool's bin before it installs. With Homebrew's node, npm's prefix is `/opt/homebrew`, so a Homebrew `fallow` link into `Cellar/` stopped the Fallow 3.54.0 install with `EEXIST`, and the clean-up that would have run `brew uninstall` only runs after an install. It asks first (`--yes` answers), the dry run names it, and a copy in any other folder keeps the install-then-clear order. A failed install now prints `FAIL` with the path npm could not write and the command that frees it, never a bare `failed`.
+
 ## 2026-12-07 — twenty-third `stable`
 
 `stable` points at the commit that adds this entry.

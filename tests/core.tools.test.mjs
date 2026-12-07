@@ -11,6 +11,7 @@ import {
   findOnPath,
   leftoverFiles,
   meetsPin,
+  npmBinOccupant,
   parseChecksums,
   parseToolsArgs,
   planTools,
@@ -233,6 +234,99 @@ describe("kit tools command", () => {
     assert.equal(await runTools(["--only", "ghost", "--no-index"], { tools: absent, print, interactive: true, ask, root: null }), 0);
     assert.deepEqual(asked, ["Install ghost 9.9.9? (test)"]);
     assert.ok(lines.includes("  skip    ghost"));
+  });
+});
+
+describe("kit tools and another manager's copy where npm installs", () => {
+  const fallow = { pin: "3.54.0", command: ["fallow", "--version"], why: "test", install: "npm install -g fallow@{pin}", package: "fallow" };
+  const cellar = "/opt/homebrew/Cellar/fallow/3.36.0/bin/fallow";
+  const brewInNpmBin = (path) => (path === "/opt/homebrew/bin/fallow" ? cellar : null);
+
+  it("finds Homebrew's link in npm's bin folder, and the command that frees it", () => {
+    const hit = npmBinOccupant(fallow, { npmPrefix: "/opt/homebrew", resolve: brewInNpmBin, platform: "darwin" });
+    assert.deepEqual(hit, {
+      path: "/opt/homebrew/bin/fallow",
+      target: cellar,
+      owner: "Homebrew's fallow 3.36.0",
+      clear: { command: "brew uninstall fallow", fromHome: false },
+      hint: "brew uninstall fallow",
+    });
+  });
+
+  it("leaves npm's own link, an empty bin, a Homebrew copy in another folder, and non-npm installs alone", () => {
+    const npmOwn = () => "/opt/homebrew/lib/node_modules/fallow/bin/fallow";
+    assert.equal(npmBinOccupant(fallow, { npmPrefix: "/opt/homebrew", resolve: npmOwn, platform: "darwin" }), null);
+    assert.equal(npmBinOccupant(fallow, { npmPrefix: "/opt/homebrew", resolve: () => null, platform: "darwin" }), null);
+    assert.equal(npmBinOccupant(fallow, { npmPrefix: "/Users/me/.npm-global", resolve: brewInNpmBin, platform: "darwin" }), null);
+    assert.equal(npmBinOccupant(fallow, { npmPrefix: null, resolve: brewInNpmBin, platform: "darwin" }), null);
+    assert.equal(npmBinOccupant({ ...fallow, install: undefined }, { npmPrefix: "/opt/homebrew", resolve: brewInNpmBin, platform: "darwin" }), null);
+    assert.equal(npmBinOccupant(fallow, { npmPrefix: "C:\\npm", resolve: () => "C:\\x", platform: "win32" }), null);
+  });
+
+  it("names a plain file in npm's bin folder, with no command to clear it", () => {
+    const hit = npmBinOccupant(fallow, { npmPrefix: "/usr/local", resolve: (path) => path, platform: "linux" });
+    assert.equal(hit?.clear, null);
+    assert.equal(hit?.hint, "delete /usr/local/bin/fallow");
+    assert.equal(hit?.owner, "a file no package manager owns");
+  });
+
+  // A fake binary name keeps the PATH probes, the clean-up and the shell out of these runs.
+  const ghost = { pin: "9.9.9", command: ["agent-kit-no-such-tool-xyz", "--version"], why: "test", install: "npm install -g ghost@{pin}", package: "ghost" };
+  const bin = "/fake/bin/agent-kit-no-such-tool-xyz";
+  const brewGhost = (path) => (path === bin ? "/fake/Cellar/ghost/1.0.0/bin/agent-kit-no-such-tool-xyz" : null);
+  const runGhost = async (options, deps) => {
+    const out = [];
+    const errors = [];
+    const ran = [];
+    const code = await runTools(["--only", "ghost", "--no-index", ...options], {
+      tools: { ghost },
+      root: null,
+      interactive: true,
+      ask: async () => true,
+      print: (line) => out.push(line),
+      warn: (line) => errors.push(line),
+      npmPrefix: "/fake",
+      platform: "darwin",
+      run: (command) => (ran.push(command), true),
+      ...deps,
+    });
+    return { code, out, errors, ran };
+  };
+
+  it("clears a Homebrew copy in npm's bin folder before the install", async () => {
+    const { ran, out } = await runGhost(["--yes"], { resolve: brewGhost });
+    assert.deepEqual(ran, ["brew uninstall ghost", "npm install -g ghost@9.9.9"]);
+    assert.ok(out.some((line) => /plan {4}ghost — \/fake\/bin\/agent-kit-no-such-tool-xyz is Homebrew's ghost 1\.0\.0, where npm installs: brew uninstall ghost first/.test(line)));
+  });
+
+  it("keeps today's install-then-clear order for a copy in another folder", async () => {
+    const { ran } = await runGhost(["--yes"], { resolve: () => null });
+    assert.deepEqual(ran, ["npm install -g ghost@9.9.9"]);
+  });
+
+  it("asks before clearing without --yes, and a no skips the install with the command that frees it", async () => {
+    const asked = [];
+    const ask = async (question) => (asked.push(question), !question.startsWith("npm installs"));
+    const { ran, out, code } = await runGhost([], { resolve: brewGhost, ask });
+    assert.equal(asked.length, 2);
+    assert.match(asked[1], /remove it first \(brew uninstall ghost\)\?$/);
+    assert.deepEqual(ran, []);
+    assert.equal(code, 0);
+    assert.ok(out.includes(`  skip    ghost — npm cannot install over ${bin} (Homebrew's ghost 1.0.0); free it: brew uninstall ghost`));
+  });
+
+  it("reports a failed clear or install as FAIL, naming the path and the command that frees it", async () => {
+    const clearFails = await runGhost(["--yes"], { resolve: brewGhost, run: () => false });
+    assert.equal(clearFails.code, 1);
+    assert.match(clearFails.errors[0], /FAIL {4}ghost — not installed: brew uninstall ghost failed, and npm cannot write \/fake\/bin\/agent-kit-no-such-tool-xyz/);
+    assert.match(clearFails.errors[1], /fix: brew uninstall ghost, then run `kit tools` again/);
+    assert.ok(!clearFails.out.some((line) => /\bok\b/.test(line)));
+
+    const plain = (path) => (path === bin ? path : null);
+    const installFails = await runGhost(["--yes"], { resolve: plain, run: () => false });
+    assert.equal(installFails.code, 1);
+    assert.match(installFails.errors[0], /FAIL {4}ghost — not installed: npm cannot write \/fake\/bin\/agent-kit-no-such-tool-xyz while a file no package manager owns holds it/);
+    assert.match(installFails.errors[1], /fix: delete \/fake\/bin\/agent-kit-no-such-tool-xyz/);
   });
 });
 

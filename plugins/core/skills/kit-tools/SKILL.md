@@ -32,7 +32,8 @@ description: Install and set up the machine tools the kit's hooks use — rtk, C
    ```
 
    It downloads rtk's and ripgrep's release assets and checks their sha256, runs `npm install -g`
-   for CodeGraph and Fallow, keeps a ripgrep a package manager already keeps current, removes old `.old`/`.bak` copies and stale package-manager copies, clears stale
+   for CodeGraph and Fallow (first clearing a Homebrew copy that sits where npm writes the bin,
+   which would stop npm with `EEXIST`), keeps a ripgrep a package manager already keeps current, removes old `.old`/`.bak` copies and stale package-manager copies, clears stale
    project-scope plugin copies, and checks that the shell runs each pinned copy. With rtk on PATH
    and the `rtk-rewrite` hook on, it sets `[hooks] suppress_hook_warning = true` in rtk's
    config.toml (the file `rtk config` names), so rtk stops warning that no hook is installed once
