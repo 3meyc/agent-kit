@@ -10,6 +10,7 @@ import {
   compareVersions,
   findOnPath,
   leftoverFiles,
+  meetsPin,
   parseChecksums,
   parseToolsArgs,
   planTools,
@@ -86,6 +87,31 @@ describe("kit tools helpers", () => {
     assert.equal(releaseAsset(rtk, "darwin", "arm64")?.binary, "rtk");
     assert.equal(releaseAsset(rtk, "win32", "arm64"), null);
     assert.equal(releaseAsset(fallow, "linux", "x64"), null);
+  });
+
+  it("fills {pin} in asset names and {asset} in a per-asset checksum file (ripgrep)", () => {
+    const rg = tools.ripgrep;
+    const mac = releaseAsset(rg, "darwin", "arm64");
+    assert.equal(mac?.asset, `ripgrep-${rg.pin}-aarch64-apple-darwin.tar.gz`);
+    assert.equal(mac?.url, `https://github.com/BurntSushi/ripgrep/releases/download/${rg.pin}/ripgrep-${rg.pin}-aarch64-apple-darwin.tar.gz`);
+    assert.equal(mac?.checksumsUrl, `${mac?.url}.sha256`);
+    assert.equal(releaseAsset(rg, "win32", "x64")?.binary, "rg.exe");
+  });
+
+  it("with a minimum, keeps any copy at or above it and cleans up only those below", () => {
+    const rg = { pin: "16.0.0", minimum: "14.0.0", command: ["rg", "--version"], why: "" };
+    assert.equal(meetsPin(rg, "16.1.0"), true);
+    assert.equal(meetsPin(rg, "14.0.0"), true);
+    assert.equal(meetsPin(rg, "13.0.0"), false);
+    assert.equal(meetsPin(rg, null), false);
+    assert.equal(meetsPin(fallow, "3.37.0"), false);
+    const brew = { path: "/opt/homebrew/bin/rg", version: "16.1.0" };
+    const old = { path: "/usr/bin/rg", version: "13.0.0" };
+    assert.deepEqual(staleCopies(rg, [brew, old]), [old]);
+    assert.equal(shadowedVerdict("ripgrep", rg, [brew, old]), null);
+    const [step] = planTools({ ripgrep: rg }, () => ({ found: true, version: "16.1.0" }), "darwin", "arm64");
+    assert.equal(step.action, "keep");
+    assert.match(toolsNote([{ ...step, action: "release", now: "13.0.0" }]), /ripgrep \(13\.0\.0, needs 14\.0\.0\+\)/);
   });
 
   it("reads a checksums file by asset name", () => {

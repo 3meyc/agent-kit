@@ -1,6 +1,6 @@
 ---
 name: kit-tools
-description: Install and set up the machine tools the kit's hooks use — rtk, CodeGraph, Fallow — at the kit's pinned versions, clear old copies of them, and offer a CodeGraph index for the repo. Use when the session-start note says a tool is missing or off its pin, or when the user asks to install or update rtk, CodeGraph or Fallow.
+description: Install and set up the machine tools the kit's hooks use — rtk, CodeGraph, Fallow, ripgrep — at the kit's pinned versions, clear old copies of them, and offer a CodeGraph index for the repo. Use when the session-start note says a tool is missing or off its pin, when a command fails because one is missing (`rg` not found), or when the user asks to install or update rtk, CodeGraph, Fallow or ripgrep.
 ---
 
 1. See what is missing or off its pin (installs nothing):
@@ -20,6 +20,7 @@ description: Install and set up the machine tools the kit's hooks use — rtk, C
    | rtk | Compresses shell output before it reaches the agent (core's `rtk-rewrite` hook) |
    | codegraph | Code graph for symbol and impact questions (core's codegraph hooks and skill) |
    | fallow | Dead-code, duplication and doc-freshness audits for JavaScript and TypeScript |
+   | ripgrep | `rg`, the search rtk and the core rules' shell searches call; any version from its minimum up will do |
 
    If CodeGraph will be installed or is already there and the repo has no `.codegraph/` folder,
    ask in the same question whether to index this repo (`codegraph init`), selected by default.
@@ -30,8 +31,8 @@ description: Install and set up the machine tools the kit's hooks use — rtk, C
    kit tools --yes --only rtk,codegraph --index
    ```
 
-   It downloads rtk's release asset and checks its sha256, runs `npm install -g` for CodeGraph and
-   Fallow, removes old `.old`/`.bak` copies and stale package-manager copies, clears stale
+   It downloads rtk's and ripgrep's release assets and checks their sha256, runs `npm install -g`
+   for CodeGraph and Fallow, keeps a ripgrep a package manager already keeps current, removes old `.old`/`.bak` copies and stale package-manager copies, clears stale
    project-scope plugin copies, and checks that the shell runs each pinned copy. With rtk on PATH
    and the `rtk-rewrite` hook on, it sets `[hooks] suppress_hook_warning = true` in rtk's
    config.toml (the file `rtk config` names), so rtk stops warning that no hook is installed once

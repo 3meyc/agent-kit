@@ -52,7 +52,7 @@ describe("session-start output size", () => {
       latest: "fedcba9876543210fedcba9876543210fedcba98",
       ref: "stable",
     }));
-    const tools = ["rtk", "codegraph", "fallow"].map((name) => ({ name, action: "install", now: "10.20.300", pin: "10.20.301", detail: "" }));
+    const tools = ["rtk", "codegraph", "fallow", "ripgrep"].map((name) => ({ name, action: "install", now: "10.20.300", pin: "10.20.301", detail: "" }));
     const text = `${updateText(lagging)}\n\n${toolsNote(tools)}\n`;
     assert.ok(report("core session-start checks (12 lagging plugins + every tool off its pin)", text) <= KIT_HOOK_BUDGET);
   });

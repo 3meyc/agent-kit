@@ -1,9 +1,11 @@
-// `kit tools`: install the machine tools the kit's hooks use (rtk, CodeGraph, Fallow) at the pins in
-// ../tools.json, set them up, and clear what earlier installs left behind.
+// `kit tools`: install the machine tools the kit's hooks use (rtk, CodeGraph, Fallow, ripgrep) at the
+// pins in ../tools.json, set them up, and clear what earlier installs left behind.
 //
 // Every tool is optional: each hook that uses one skips quietly without it. So `kit tools` asks
 // before each install, Y by default (`--yes` answers for all), and in a shell with no terminal it
-// only prints the plan. Where a tool has a GitHub release asset for this OS (rtk), the asset is
+// only prints the plan. A tool with a `minimum` (ripgrep) is fine at any version from it up, so a
+// package manager's newer copy is kept, never cleaned up. Where a tool has a GitHub release asset
+// for this OS (rtk, ripgrep), the asset is
 // downloaded, its sha256 checked against the release's checksums file, unpacked with `tar` (bsdtar
 // reads zip on Windows 10+ and macOS) and put on PATH; otherwise its package command runs
 // (`npm install -g`). After installing it clears `.old`/`.bak` files beside each tool, uninstalls
@@ -28,9 +30,9 @@ export const TOOLS_COMMAND = "kit tools";
 
 /**
  * @typedef {{ repo: string; tag: string; checksums: string; binary: string; assets: Record<string, string> }} ReleaseSpec
- * @typedef {{ pin: string; command: string[]; why: string; release?: ReleaseSpec; install?: string; package?: string; manual?: string; knownIssues?: string[] }} ToolSpec
+ * @typedef {{ pin: string; minimum?: string; command: string[]; why: string; release?: ReleaseSpec; install?: string; package?: string; manual?: string; knownIssues?: string[] }} ToolSpec
  * @typedef {{ found: boolean; version: string | null }} Probe
- * @typedef {{ name: string; action: "keep" | "release" | "install" | "manual"; now: string; pin: string; detail: string }} ToolStep
+ * @typedef {{ name: string; action: "keep" | "release" | "install" | "manual"; now: string; pin: string; minimum?: string; detail: string }} ToolStep
  */
 
 /** @returns {Record<string, ToolSpec>} */
@@ -56,17 +58,27 @@ export function compareVersions(a, b) {
 }
 
 /**
+ * Whether a copy at `version` will do: exactly the pin, or with a `minimum`, that or later. Pure.
+ * @param {ToolSpec} spec @param {string | null} version
+ */
+export function meetsPin(spec, version) {
+  if (!version) return false;
+  return spec.minimum ? compareVersions(version, spec.minimum) >= 0 : compareVersions(version, spec.pin) === 0;
+}
+
+/**
  * The release asset for a tool's pin on `platform`/`arch`, or null when it has none. Pure.
  * @param {ToolSpec} spec @param {string} [platform] @param {string} [arch]
  */
 export function releaseAsset(spec, platform = process.platform, arch = process.arch) {
-  const asset = spec.release?.assets[`${platform}-${arch}`];
-  if (!spec.release || !asset) return null;
+  const named = spec.release?.assets[`${platform}-${arch}`];
+  if (!spec.release || !named) return null;
+  const asset = named.replaceAll("{pin}", spec.pin);
   const base = `https://github.com/${spec.release.repo}/releases/download/${spec.release.tag.replaceAll("{pin}", spec.pin)}`;
   return {
     asset,
     url: `${base}/${asset}`,
-    checksumsUrl: `${base}/${spec.release.checksums}`,
+    checksumsUrl: `${base}/${spec.release.checksums.replaceAll("{pin}", spec.pin).replaceAll("{asset}", asset)}`,
     binary: platform === "win32" ? `${spec.release.binary}.exe` : spec.release.binary,
   };
 }
@@ -137,7 +149,7 @@ export function uninstallHint(binaryPath, name, spec) {
  * @param {ToolSpec} spec @param {{ path: string; version: string | null }[]} copies in PATH order
  */
 export function staleCopies(spec, copies) {
-  const atPin = (/** @type {{ version: string | null }} */ copy) => copy.version !== null && compareVersions(copy.version, spec.pin) === 0;
+  const atPin = (/** @type {{ version: string | null }} */ copy) => meetsPin(spec, copy.version);
   if (!copies.some(atPin)) return [];
   return copies.filter((copy) => !atPin(copy));
 }
@@ -162,8 +174,8 @@ export function leftoverFiles(names, binary) {
  */
 export function shadowedVerdict(name, spec, copies) {
   const [first, ...rest] = copies;
-  if (!first || (first.version && compareVersions(first.version, spec.pin) === 0)) return null;
-  const good = rest.find((copy) => copy.version && compareVersions(copy.version, spec.pin) === 0);
+  if (!first || meetsPin(spec, first.version)) return null;
+  const good = rest.find((copy) => meetsPin(spec, copy.version));
   if (!good) return null;
   return {
     message: `${first.path} (${first.version ?? "unknown version"}) comes first on PATH and hides ${good.path} (${good.version})`,
@@ -202,11 +214,12 @@ export function planTools(tools, probe, platform = process.platform, arch = proc
     const { found, version } = probe(spec.command);
     const now = found ? (version ?? "unknown version") : "missing";
     const pin = spec.pin;
-    if (found && version && compareVersions(version, pin) === 0) return { name, action: "keep", now, pin, detail: `${version} is the pin` };
+    const floor = spec.minimum ? { minimum: spec.minimum } : {};
+    if (found && meetsPin(spec, version)) return { name, action: "keep", now, pin, ...floor, detail: spec.minimum ? `${version} is ${spec.minimum} or later` : `${version} is the pin` };
     const release = releaseAsset(spec, platform, arch);
-    if (release) return { name, action: "release", now, pin, detail: `${now} -> ${pin}: download ${release.asset}, sha256-checked` };
-    if (spec.install) return { name, action: "install", now, pin, detail: `${now} -> ${pin}: ${spec.install.replaceAll("{pin}", pin)}` };
-    return { name, action: "manual", now, pin, detail: `${now} -> ${pin}: ${(spec.manual ?? "no install recipe").replaceAll("{pin}", pin)}` };
+    if (release) return { name, action: "release", now, pin, ...floor, detail: `${now} -> ${pin}: download ${release.asset}, sha256-checked` };
+    if (spec.install) return { name, action: "install", now, pin, ...floor, detail: `${now} -> ${pin}: ${spec.install.replaceAll("{pin}", pin)}` };
+    return { name, action: "manual", now, pin, ...floor, detail: `${now} -> ${pin}: ${(spec.manual ?? "no install recipe").replaceAll("{pin}", pin)}` };
   });
 }
 
@@ -218,8 +231,8 @@ export function planTools(tools, probe, platform = process.platform, arch = proc
 export function toolsNote(steps) {
   const off = steps.filter((step) => step.action !== "keep");
   if (off.length === 0) return "";
-  const list = off.map((step) => `${step.name} (${step.now === "missing" ? "missing" : `${step.now}, pin ${step.pin}`})`).join(", ");
-  return `## agent-kit tools\n\nOff the kit's pins: ${list}. Offer \`/core:kit-tools\` once; kit.json \`hooks.off: ["tools-check"]\` silences it.`;
+  const list = off.map((step) => `${step.name} (${step.now === "missing" ? "missing" : `${step.now}, ${step.minimum ? `needs ${step.minimum}+` : `pin ${step.pin}`}`})`).join(", ");
+  return `## agent-kit tools\n\nOff the kit's pins: ${list}. Offer \`/core:kit-tools\` once, and until it runs, name a missing tool rather than fall back to a weaker one (grep for rg); kit.json \`hooks.off: ["tools-check"]\` silences it.`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -231,7 +244,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * @param {{ cacheFile: string | null; tools?: Record<string, ToolSpec>; probe?: (command: string[]) => Probe; now?: number }} options
  */
 export function cachedToolsNote({ cacheFile, tools = readTools(), probe = probeVersion, now = Date.now() }) {
-  const key = JSON.stringify(Object.entries(tools).map(([name, spec]) => [name, spec.pin]));
+  const key = JSON.stringify(Object.entries(tools).map(([name, spec]) => [name, spec.pin, spec.minimum ?? null]));
   if (cacheFile) {
     try {
       const cached = JSON.parse(readFileSync(cacheFile, "utf8"));
@@ -261,8 +274,9 @@ export function toolsCacheFile(updateCacheFile) {
 
 export const TOOLS_USAGE = `Usage: kit tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index]
 
-Install rtk, CodeGraph and Fallow at the kit's pins, asking before each (Y by default; --yes for
-all), clear old copies of them and stale plugin copies, and offer codegraph init for the repo.
+Install rtk, CodeGraph, Fallow and ripgrep at the kit's pins, asking before each (Y by default;
+--yes for all), clear old copies of them and stale plugin copies, and offer codegraph init for the
+repo. ripgrep is fine at any version from its minimum up, so a newer copy is kept.
 --check only reports tools off their pin; --dry-run prints the plan and changes nothing.`;
 
 /** @param {string[]} args @returns {ToolsOptions} */
@@ -522,7 +536,7 @@ function cleanupTool(name, spec, dryRun, print) {
 /** After an install the shell must run the pinned copy; else name the copy in front. @param {string} name @param {ToolSpec} spec @param {(line: string) => void} print */
 function verifyTool(name, spec, print) {
   const { version } = probeVersion(spec.command);
-  if (version && compareVersions(version, spec.pin) === 0) {
+  if (meetsPin(spec, version)) {
     print(`  ok      ${name} — ${version}`);
     return true;
   }

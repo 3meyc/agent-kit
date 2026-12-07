@@ -10,7 +10,7 @@
  *    (S11); the update names `--scope user`, and a project-scope copy is cleared with
  *    `kit installs --clean`. Remote SHAs are cached for six hours in the plugin's data folder;
  *    offline or slow remotes print nothing.
- * 3. `tools-check` — one short note when rtk, CodeGraph or Fallow is missing or off the kit's pin
+ * 3. `tools-check` — one short note when rtk, CodeGraph, Fallow or ripgrep is missing or off the kit's pin
  *    (tools.json), offering `/core:kit-tools`; probed at most once a day.
  *
  * hooks.json runs it twice, `session-start.mjs rules` (duty 1) and `session-start.mjs checks`

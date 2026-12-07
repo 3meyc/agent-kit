@@ -17,7 +17,7 @@ flowchart TD
   P4a["P4a · Створити приватний репозиторій <br/>і гілку dev"]
   P4b["P4b · Клонувати свій репозиторій"]
   P5["P5 · Встановити core і потрібні плагіни <br/>в області користувача"]
-  P6["P6 · /core:kit-tools <br/>rtk, CodeGraph, Fallow"]
+  P6["P6 · /core:kit-tools <br/>rtk, CodeGraph, Fallow, ripgrep"]
   P7["P7 · /core:kit-adopt <br/>kit.json і налаштування плагінів"]
   P8["P8 · agent-kit як dev-залежність <br/>git-хуки й doctor у CI"]
   P9["P9 · Приватний набір-надбудова"]
@@ -69,12 +69,12 @@ flowchart TD
 | --- | --- | --- |
 | P1 | Виберіть ОС. Набір працює на macOS, Windows і Linux; на Windows його команди виконуються в PowerShell 5.1 або Git Bash | § 1 |
 | P2a | macOS: встановіть Claude Code (застосунок або CLI), git, GitHub CLI і Node з npm | § 1 |
-| P2b | Windows: те саме з Git for Windows. Додайте `%USERPROFILE%\.local\bin` до PATH, якщо встановлюватимете rtk | § 1 |
+| P2b | Windows: те саме з Git for Windows. Додайте `%USERPROFILE%\.local\bin` до PATH, якщо встановлюватимете rtk чи ripgrep | § 1 |
 | P3 | `gh auth login; gh auth setup-git` | § 4 |
 | P4a | `gh repo create <you>/my-app --private --clone`, далі гілка `dev` для інтеграції | § 2, пункт 7 |
 | P4b | Клонуйте репозиторій; `baseBranch` у `kit.json` називає його гілку інтеграції, якщо це не `dev` | § 2, пункт 7 |
 | P5 | Додайте маркетплейс і встановіть `core`, потім кожен потрібний плагін, в області користувача | § 1 |
-| P6 | Необов'язкові інструменти, кожен із запитанням: rtk, CodeGraph, Fallow | § 1 |
+| P6 | Необов'язкові інструменти, кожен із запитанням: rtk, CodeGraph, Fallow, ripgrep | § 1 |
 | P7 | `/core:kit-adopt`, потім закомітьте `kit.json` і `.claude/settings.json` | § 2 |
 | P8 | Необов'язково: agent-kit як dev-залежність, для git-хуків і суворого doctor у CI | § 2, пункти 4–5 |
 | P9 | Необов'язково: власні правила й скіли в приватному наборі-надбудові | § 4 |
@@ -102,7 +102,8 @@ claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core
 полем `outputStyle` у своєму `.claude/settings.json` ([styles](../plugins/styles/README.uk.md)).
 
 Далі — машинні інструменти, якими користуються хуки набору, кожен необов'язковий: rtk (стиснутий
-вивід оболонки), CodeGraph (граф коду) і Fallow (аудит мертвого коду й дублікатів). У сесії Claude
+вивід оболонки), CodeGraph (граф коду), Fallow (аудит мертвого коду й дублікатів) і ripgrep (`rg`,
+пошук, який викликають rtk і правила core). У сесії Claude
 запустіть `/core:kit-tools`, або в терміналі (питає перед кожним встановленням, типово «так»;
 `--yes` — для всіх) _(не перевірено: `npx` зі специфікацією GitHub запускає команду пакета
 `agent-kit`)_:
@@ -111,10 +112,11 @@ claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core
 npx github:3meyc/agent-kit#stable tools
 ```
 
-Він ставить версії з [tools.json](../plugins/core/tools.json) на Windows, macOS і Linux (rtk — із
-релізу на GitHub зі звіркою sha256; CodeGraph і Fallow — через `npm install -g`), прибирає старі
-копії й пропонує `codegraph init` для репозиторію. `core` на старті сесії каже, коли інструмента
-немає або версія не та.
+Він ставить версії з [tools.json](../plugins/core/tools.json) на Windows, macOS і Linux (rtk і
+ripgrep — із релізів на GitHub зі звіркою sha256; CodeGraph і Fallow — через `npm install -g`),
+прибирає старі копії й пропонує `codegraph init` для репозиторію. Для ripgrep задано мінімальну
+версію, а не точну: новішу копію з brew, winget чи apt він лишає. `core` на старті сесії каже,
+коли інструмента немає або версія не та.
 
 Чому лише область користувача ([spikes](spikes.uk.md) S11, перевірено з Claude Code 2.1.300 і 2.1.321):
 

@@ -17,7 +17,7 @@ flowchart TD
   P4a["P4a · Create a private repo <br/>and a dev branch"]
   P4b["P4b · Clone your repo"]
   P5["P5 · Install core and the plugins <br/>you want, at user scope"]
-  P6["P6 · /core:kit-tools <br/>rtk, CodeGraph, Fallow"]
+  P6["P6 · /core:kit-tools <br/>rtk, CodeGraph, Fallow, ripgrep"]
   P7["P7 · /core:kit-adopt <br/>kit.json and plugin settings"]
   P8["P8 · agent-kit as a dev dependency <br/>git hooks and CI doctor"]
   P9["P9 · A private overlay kit"]
@@ -69,12 +69,12 @@ flowchart TD
 | --- | --- | --- |
 | P1 | Pick the OS. The kit runs on macOS, Windows and Linux; on Windows its commands run in PowerShell 5.1 or Git Bash | § 1 |
 | P2a | macOS: install Claude Code (desktop app or CLI), git, the GitHub CLI and Node with npm | § 1 |
-| P2b | Windows: the same with Git for Windows. Put `%USERPROFILE%\.local\bin` on PATH if you will install rtk | § 1 |
+| P2b | Windows: the same with Git for Windows. Put `%USERPROFILE%\.local\bin` on PATH if you will install rtk or ripgrep | § 1 |
 | P3 | `gh auth login; gh auth setup-git` | § 4 |
 | P4a | `gh repo create <you>/my-app --private --clone`, then a `dev` branch for integration | § 2, item 7 |
 | P4b | Clone the repo; `kit.json` `baseBranch` names its integration branch if it is not `dev` | § 2, item 7 |
 | P5 | Add the marketplace and install `core`, then each plugin you want, at user scope | § 1 |
-| P6 | Optional tools, each asked for: rtk, CodeGraph, Fallow | § 1 |
+| P6 | Optional tools, each asked for: rtk, CodeGraph, Fallow, ripgrep | § 1 |
 | P7 | `/core:kit-adopt`, then commit `kit.json` and `.claude/settings.json` | § 2 |
 | P8 | Optional: agent-kit as a dev dependency, for git hooks and the strict doctor in CI | § 2, items 4–5 |
 | P9 | Optional: your own rules and skills in a private overlay kit | § 4 |
@@ -102,7 +102,8 @@ Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `pytho
 `outputStyle` in its `.claude/settings.json` ([styles](../plugins/styles/README.md)).
 
 Then the machine tools the kit's hooks use, each optional: rtk (compressed shell output), CodeGraph
-(a code graph) and Fallow (dead-code and duplication audits). In a Claude session run
+(a code graph), Fallow (dead-code and duplication audits) and ripgrep (`rg`, the search rtk and
+the core rules call). In a Claude session run
 `/core:kit-tools`, or in a terminal (it asks before each install, Y by default; `--yes` for all)
 _(unverified: `npx` with a GitHub spec runs the package's `agent-kit` command)_:
 
@@ -111,9 +112,10 @@ npx github:3meyc/agent-kit#stable tools
 ```
 
 It installs the pins in [tools.json](../plugins/core/tools.json) on Windows, macOS and Linux (rtk
-from its GitHub release, sha256-checked; CodeGraph and Fallow with `npm install -g`), clears old
-copies, and offers `codegraph init` for the repo. `core` says at session start when a tool is
-missing or off its pin.
+and ripgrep from their GitHub releases, sha256-checked; CodeGraph and Fallow with `npm install
+-g`), clears old copies, and offers `codegraph init` for the repo. ripgrep has a minimum instead
+of an exact pin: a newer copy from brew, winget or apt is kept. `core` says at session start when
+a tool is missing or off its pin.
 
 Why user scope only ([spikes](spikes.md) S11, tried with Claude Code 2.1.300 and 2.1.321):
 

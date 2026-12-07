@@ -1,5 +1,5 @@
 {
-  "$comment": "Machine tools `kit tools` installs at these pins, each optional: the kit's hooks skip quietly without them. `release` is the checksum-verified GitHub release download used on every OS that has an asset; `install` is the package command otherwise. {pin} is replaced by the pin.",
+  "$comment": "Machine tools `kit tools` installs at these pins, each optional: the kit's hooks skip quietly without them. `release` is the checksum-verified GitHub release download used on every OS that has an asset; `install` is the package command otherwise. {pin} is replaced by the pin, and {asset} in `checksums` by the asset's name (a release with one checksum file per asset). `minimum`, when set, makes the pin only what gets installed: any copy at or above `minimum` counts as fine and is never cleaned up, for a general tool a package manager keeps current.",
   "tools": {
     "rtk": {
       "pin": "1.1.0",
@@ -39,6 +39,27 @@
       "why": "Dead-code, duplication and doc-freshness audits for a JavaScript or TypeScript repo.",
       "install": "npm install -g fallow@{pin}",
       "package": "fallow"
+    },
+    "ripgrep": {
+      "pin": "16.0.0",
+      "minimum": "14.0.0",
+      "command": ["rg", "--version"],
+      "why": "Fast search; rtk's search command and the core rules' shell searches call `rg`, and without it they fail instead of falling back.",
+      "release": {
+        "repo": "BurntSushi/ripgrep",
+        "tag": "{pin}",
+        "checksums": "{asset}.sha256",
+        "binary": "rg",
+        "assets": {
+          "win32-x64": "ripgrep-{pin}-x86_64-pc-windows-msvc.zip",
+          "win32-arm64": "ripgrep-{pin}-aarch64-pc-windows-msvc.zip",
+          "darwin-arm64": "ripgrep-{pin}-aarch64-apple-darwin.tar.gz",
+          "darwin-x64": "ripgrep-{pin}-x86_64-apple-darwin.tar.gz",
+          "linux-x64": "ripgrep-{pin}-x86_64-unknown-linux-musl.tar.gz",
+          "linux-arm64": "ripgrep-{pin}-aarch64-unknown-linux-gnu.tar.gz"
+        }
+      },
+      "manual": "install ripgrep {pin} or later with the OS package manager (brew, winget, apt), or download it from https://github.com/BurntSushi/ripgrep/releases/tag/{pin}"
     }
   }
 }
