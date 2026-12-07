@@ -40,7 +40,7 @@ const USAGE = `Usage: kit <command>
                        --run starts it. Warns on a dirty checkout, one off its base branch, and a plugin with no checkout
   dev-server           The dev server port and the matching .claude/launch.json configuration
   tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index]
-                       Install rtk, CodeGraph and Fallow at the kit's pins (asks before each, Y by default;
+                       Install rtk, CodeGraph, Fallow and ripgrep at the kit's pins (asks before each, Y by default;
                        --yes for all), clear old copies, offer codegraph init for this repo; --check only reports
   dotfiles <init | apply | collect | check> [--dir <folder>] [--dry-run] [--copy]
                        Keep ~/.claude settings, CLAUDE.md and your skills in a private folder you push as your

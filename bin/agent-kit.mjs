@@ -32,7 +32,7 @@ const USAGE = `Usage: agent-kit <command>
         --checkout); --run starts it. Warns on a dirty checkout, one off its base branch, and a
         plugin with no checkout (docs/changing.md, step 3).
   tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index]
-        The core plugin's \`kit tools\`: install rtk, CodeGraph and Fallow at the kit's pins, asking
+        The core plugin's \`kit tools\`: install rtk, CodeGraph, Fallow and ripgrep at the kit's pins, asking
         before each (Y by default; --yes for all), clear old copies of them and stale plugin copies,
         and offer codegraph init for the repo. --check only reports tools off their pin.
   dotfiles <init | apply | check> [--dir <folder>] [--dry-run] [--copy]
