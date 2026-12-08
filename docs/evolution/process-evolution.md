@@ -1,7 +1,7 @@
 ---
 id: process-evolution
-version: 1.1.0
-last_verified: 2026-12-07
+version: 1.2.0
+last_verified: 2026-12-08
 ---
 
 # How the way of working grew
@@ -31,7 +31,8 @@ flowchart TD
     prePush["[git] Naming guard before every push<br/>pre-push hook, opt-out for contributors"]
     hooksInstall["[tooling] hooks:install, not prepare<br/>pnpm installs the kit as a git dependency"]
     winBlocking["[tooling] The Windows CI leg blocks a merge<br/>the tests pass on every OS"]
-    lfCi --> prePush --> hooksInstall --> winBlocking
+    toolsCi["[tooling] kit tools on clean runners<br/>the npx install from the docs, on three OSes"]
+    lfCi --> prePush --> hooksInstall --> winBlocking --> toolsCi
   end
   subgraph s4["Stage 4: docs in step"]
     docsCatchUp["[docs] Docs catch up with each release<br/>diagrams in colour groups with a legend"]
@@ -49,7 +50,7 @@ flowchart TD
   classDef git fill:#96f2d7,stroke:#0ca678,color:#054d3b
   classDef docs fill:#d8f5a2,stroke:#66a80f,color:#3a5f0b
   classDef planned stroke-dasharray:5 5
-  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall,winBlocking tooling
+  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall,winBlocking,toolsCi tooling
   class docsParity,gapIssues,docsCatchUp,evoPages docs
   class pilot sdlc
   class kitRelease,devMain,prePush git
@@ -67,7 +68,7 @@ flowchart TD
 | --- | --- | --- |
 | Marketplace skeleton | 2026-11-09 | `feat: L1 skeleton — marketplace, plugin manifests, kit.json schema, naming guard (#1)` |
 | Bilingual docs | 2026-11-09 | `feat(core): rules hook, agents, check/dev, shell and lint hooks, kit doctor/adopt/inventory, docs parity (#4)` |
-| Shared code in shared/ | 2026-11-09 | `feat(integration): shared kit.json reader, schema lintOnEdit/dev/install, session kit-owned, update docs (#7)` |
+| Shared code in shared/ | 11-09 → 12-08 | `feat(integration): shared kit.json reader, schema lintOnEdit/dev/install, session kit-owned, update docs (#7)`; `feat(core): edit-guard refuses edits to kit-owned and generated files` |
 | Pilot on a real project | 11-09 → 11-10 | `feat: pilot fixes for lint rules, check suites, preflight counters and doctor (#8)`; CHANGELOG 2026-11-10, first `stable` |
 | kit release | 2026-11-11 | `feat(core): add kit release to cut a stable release in one checked step` |
 | Gaps as kit-gap issues | 2026-11-11 | `feat(sdlc,session): track kit gaps as issues in the kit's repo` |
@@ -77,5 +78,6 @@ flowchart TD
 | Naming guard before every push | 2026-11-15 | `fix(naming-guard): run before every push, with an opt-out for contributors` |
 | hooks:install, not prepare | 2026-11-16 | `fix: install the git hooks with hooks:install, not prepare` |
 | Windows CI leg blocks a merge | 2026-11-25 | `fix: pass the tests on Windows and make the Windows CI leg blocking` |
+| kit tools on clean runners | 2026-12-08 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners` |
 | Docs catch up with each release | 2026-11-20 | `docs: catch the human docs up with the nineteenth stable`; `docs: colour every diagram, start the evolution pages, retire the design banner` |
 | Evolution pages | 2026-11-20 | `docs: colour every diagram, start the evolution pages, retire the design banner` |

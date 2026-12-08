@@ -1,6 +1,6 @@
 ---
 id: features-evolution
-version: 1.4.0
+version: 1.5.0
 last_verified: 2026-12-08
 ---
 
@@ -118,9 +118,16 @@ flowchart TD
     mockGate["[sdlc] Mock gate for UI-heavy intents<br/>click through a throwaway mock before accepting"]
     appChat --> slimRecords --> mockGate
   end
+  subgraph unreleased["Unreleased"]
+    editGuard["[core] Kit-owned and generated files are guarded<br/>an edit is refused with where the change goes"]
+    processStats["[sdlc] Process numbers per month<br/>sdlc-kit stats; a red-first test stays as committed"]
+    yoursToCheck["[session] Checks only you can make leave the inbox<br/>said once as not run; triage is Keep, Defer, Drop"]
+    cleanup["[session] /session:cleanup<br/>finished worktrees and merged branches, kept when in use"]
+    editGuard --> processStats --> yoursToCheck --> cleanup
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24
+  r21 --> r22 --> r23 --> r24 --> unreleased
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -129,9 +136,9 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat core
-  class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether session
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard core
+  class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup session
   class shortNames frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
@@ -185,12 +192,16 @@ flowchart TD
 | worktree-flow deps, merge and a careful adopt | 12-01 → 12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | Ledger records hold up | 12-01 → 12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | Discussion output style | 2026-12-01 | CHANGELOG 2026-12-07, twenty-third `stable` |
-| Leaner chat | 12-01 → 12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| Leaner chat | 12-01 → 12-08 | CHANGELOG 2026-12-07, twenty-third `stable`; `fix(core): codegraph-prompt cuts host-injected blocks before CodeGraph sees the prompt` |
 | Working together closes the session | 12-01 → 12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | The verifier stops only its own process | 2026-12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
-| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-08 | CHANGELOG 2026-12-07, twenty-third `stable`; CHANGELOG 2026-12-08, twenty-fourth `stable` (Homebrew copies) |
+| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-08 | CHANGELOG 2026-12-07, twenty-third `stable`; CHANGELOG 2026-12-08, twenty-fourth `stable` (Homebrew copies); `ci: install kit tools through npx on clean Linux, macOS and Windows runners` |
 | kit release names ride-alongs | 2026-12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | kit smoke-dist | 2026-12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | Chat rules fit the desktop app | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable` |
-| Lighter item records | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable` |
+| Lighter item records | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable`; `feat(core): kit adopt allows the commit flow's commands so build commits never prompt` |
 | Mock gate for UI-heavy intents | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable` |
+| Kit-owned and generated files are guarded | 2026-12-08 | `feat(core): edit-guard refuses edits to kit-owned and generated files` |
+| Process numbers per month | 2026-12-08 | `feat(sdlc): sdlc-kit stats reports process numbers per month`; `feat(sdlc): verifier holds a red-first test unchanged within its step` |
+| Checks only you can make leave the inbox | 2026-12-08 | `feat(session): checks only the user can make never become owed work; triage drops Open` |
+| /session:cleanup | 2026-12-08 | `feat(session): /session:cleanup removes finished worktrees and merged branches` (moved from a personal kit) |
