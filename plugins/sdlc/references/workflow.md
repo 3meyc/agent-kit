@@ -110,8 +110,8 @@ when it is enabled, and extension skills an overlay kit or the project supplies.
   rejected, has one home: the session ledger's Decisions when `kit.json` sets `ledger: true`,
   named from the intent line as `(why: ledger <id8>)` (the record id, which survives the
   ledger's archive) only once that record's Decisions holds the entry (a session with no record
-  of its own yet writes it with `/handoff`); otherwise one clause beside the intent line. The plan, its Deviations and
-  the review point to the label instead of restating either. A later stage that would add an
+  of its own yet writes it with `/handoff`); otherwise one clause beside the intent line. The
+  plan, its Deviations and the review point to the label instead of restating either. A later stage that would add an
   outcome to an accepted intent offers it as a follow-up item first, and adds it only on the
   user's choice.
 - A correction updates affected current documents and unfinished steps together. Preserve

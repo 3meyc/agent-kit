@@ -39,7 +39,7 @@ status: approved
   Deviations: one line each.
 - `plugins/sdlc/skills/build/SKILL.md` — modified — Implement each step 3 and 5 (one-line
   evidence, commit per batch); Changes and blockers (rewrite the intent line, one-line
-  Deviation, a new outcome offered as a follow-up item).
+  Deviation; the new-outcome rule stays in workflow section 4, which build points to).
 - `plugins/sdlc/skills/finish/SKILL.md` — modified — Independent review 3 (one-line Deviation);
   Verification gate 1 (pass 2+ gets the previous verdict, revision and findings).
 - `plugins/sdlc/skills/plan/assets/template.md` — modified — Order of work and Deviations
@@ -135,3 +135,7 @@ seen failing before the text change.
    10. Disputed (nit, phrase tests are coarse): they pin that a rule exists, which is what goes
        missing in a pruning pass; position and formatting are left to review. README parity is
        `kit-docs-parity`'s.
+4. Verifier pass 1 (full, `c65487e`): PASS, 0 defects, 4 nits, fixed after the verdict with no
+   rule changed: N1 this plan's build line now matches the build skill; N2 intent cases back in
+   label order; N3 one `workflow.md` line rewrapped, same words; N4 both READMEs' commit row says
+   batch, not step. `npm run check` → 907 pass, 0 fail after.

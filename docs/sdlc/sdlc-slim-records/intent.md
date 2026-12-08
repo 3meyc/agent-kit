@@ -77,10 +77,10 @@ ledger format; rewriting archived or in-flight items.
   build already does.
 - C4. A project without a ledger (this repo, `ledger: false`) loses nothing: the why sits in one
   clause beside the intent line (Q1).
-- C6. A ledger record named from an intent line is later moved to the ledger's `archive/`: the
-  record id still finds it, since archiving keeps file names; a path would not.
 - C5. The user asks to change a behaviour mid-build: the intent line is rewritten (O1), the plan
   gets a step, Deviations get one line (O2); nothing is told twice.
+- C6. A ledger record named from an intent line is later moved to the ledger's `archive/`: the
+  record id still finds it, since archiving keeps file names; a path would not.
 - Q1. Where a decision lives (resolved 2026-12-08): what was decided stays in the intent in
   every project, since plan and verifier read it; the why lives in the ledger's Decisions where
   the project keeps a ledger, else in one clause in the intent (O1).
