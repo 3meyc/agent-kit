@@ -209,6 +209,9 @@ test("O1: the intent states the current agreement and a decision's why has one h
   has(workflow, /otherwise one clause beside the intent line/);
   has(workflow, /amendment markers, long Deviations, per-step commits and inline evidence/);
   has(skill("build"), /rewrite the affected intent line in place/);
+  has(workflow, /only once that record's Decisions holds the entry/);
+  const closeOut = flat(readFileSync(new URL("../plugins/session/commands/close-out.md", import.meta.url), "utf8"));
+  has(closeOut, /A one-line Deviation that names a label takes its _why_ from that label/);
 });
 
 test("O2: one line per Deviation and per step's evidence", () => {
@@ -228,7 +231,12 @@ test("O3: a later verifier pass reads the new diff and the earlier findings, and
   has(contract, /The first pass reviews the full item diff/);
   has(contract, /A later pass reviews the diff since the previous verdict's revision/);
   has(contract, /still runs step 6 in full/);
-  has(skill("finish"), /the previous verdict, its revision and its findings/);
+  has(contract, /re-maps in full every outcome, case or constraint whose intent line that diff changes/);
+  has(contract, /is not an ancestor of the supplied revision, the pass is a full one/);
+  const finish = skill("finish");
+  has(finish, /the previous verdict, its revision and its findings/);
+  has(finish, /A later pass is one whose item already records an earlier verdict/);
+  has(finish, /the verdict, its revision and its findings in the item's evidence/);
 });
 
 test("O4: build commits once per work batch unless the project asks per step", () => {
@@ -236,6 +244,8 @@ test("O4: build commits once per work batch unless the project asks per step", (
   has(build, /commits once per work batch/);
   has(build, /a project convention that asks for a commit per step still wins/);
   has(skill("plan"), /One commit per work batch/);
+  has(skill("plan"), /`Check: with step N`/);
+  has(flat(show("plan-template")), /Check: with step N/);
   has(flat(show("workflow")), /`\/sdlc:build` commits once per work batch/);
 });
 

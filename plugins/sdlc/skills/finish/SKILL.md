@@ -87,16 +87,18 @@ unfinished work precisely; preserve unrelated edits and report any gate still pe
 1. Record the exact revision and clean status after review fixes. Request a fresh pass from
    this plugin's `sdlc:verifier` agent with the repository, base, revision, item paths, review
    result, preflight results, whether this is a sub-session, and tell it to read its contract
-   with `sdlc-kit show verification` and the workflow with `sdlc-kit show workflow`. For a
-   second or later pass, also give it the previous verdict, its revision and its findings, so it
-   reads only the diff since then (contract, Checks 2). Wait for the result; run shared-checkout
+   with `sdlc-kit show verification` and the workflow with `sdlc-kit show workflow`. A later
+   pass is one whose item already records an earlier verdict, even from an earlier finish: also
+   give it the previous verdict, its revision and its findings, so it reads only the diff since
+   then (contract, Checks 2). Wait for the result; run shared-checkout
    checks sequentially. Where the agent is unavailable, run the contract and the shared
    workflow in a fresh session by hand and record its verdict in evidence.
 2. If independent review or verification is unavailable, perform useful local checks
    and report the independent gate as pending. An inline self-review cannot pass it.
-3. Require `PASS`, unchanged revision, and clean status. For `PENDING`, retain the open
-   gate and report what is needed; do not archive. A `FAIL` becomes an unchecked
-   plan step with evidence and its detecting check; commit only those owned records.
+3. Require `PASS`, unchanged revision, and clean status. On `PENDING` or `FAIL`, record the
+   verdict, its revision and its findings in the item's evidence, for the next pass. For
+   `PENDING`, retain the open gate and report what is needed; do not archive. A `FAIL` becomes
+   an unchecked plan step with evidence and its detecting check; commit only those owned records.
    Report the recovery path, build then finish, and offer it as workflow section 2 says (in
    the app, `wrap_up` with `Start build` first; elsewhere `/sdlc:build <slug>`, then
    `/sdlc:finish <slug>`).

@@ -25,6 +25,7 @@ status: draft
 
 <!-- - [ ] 1. Outcome and intent labels (O1, C1 …).
        Files: paths. Check: command/observation -> expected result.
+     A step a later step's check proves says "Check: with step N"; the batch commits at step N.
      Add material dependencies or risks beside the step. Keep completed steps stable.
      Evidence: one line per step once done (command -> result); longer goes to evidence.md. -->
 

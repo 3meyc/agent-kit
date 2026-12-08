@@ -60,7 +60,8 @@ implementation:
 - **Order of work:** a short numbered checkbox list of coherent steps, in dependency order.
   Cite intent labels (`O1`, `C2` …) or spec identifiers where useful. Each step includes its
   completion check and expected result. One commit per work batch (the steps one check proves
-  together), unless the project's convention asks for one per step.
+  together), unless the project's convention asks for one per step: a step that a later step's
+  check proves says `Check: with step N`, and the batch commits at step N.
 - **Proof:** exact applicable commands from `kit.json` (`check`, `lint`, `test`, `build`) and
   expected results, plus behavior-specific checks mapped to intent labels, and a run of each
   changed script on real input. Invoke the `sdlc-ext-plan` extension skills listed in this

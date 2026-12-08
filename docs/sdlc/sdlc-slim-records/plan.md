@@ -100,3 +100,38 @@ seen failing before the text change.
   amendment markers, long Deviations and per-step commits as valid; covered by the O1 test.
 
 ## Deviations
+
+- IMPROVED (finish review) — `plugins/session/commands/close-out.md` follows a one-line
+  Deviation's label for its why — Review item 3.4 (O2).
+
+## Review
+
+1. Finish preflight against `dev` (merge base `62b5955`) at `634316c`: no `sdlc-ext-*` skill in
+   this project; `npm run check` → 907 pass, 0 fail, docs parity and naming guard ok. Nothing
+   introduced to fix. No recipes or glossary here. A grep of the repo's Markdown for per-step
+   commit wording finds only the new rules.
+2. Simplifier (build, `634316c`): two twice-stated phrases cut in `workflow.md` and
+   `build/SKILL.md`, the rest line reflow; checks green.
+3. Independent review (fresh read-only sub-agent, `62b5955..634316c`): 6 defects, 4 nits, each
+   checked against the text. New assertions in the O1, O3 and O4 tests were seen failing first;
+   `npm run check` → 907 pass, 0 fail after.
+   1. Fixed (O3): a later pass now re-maps every outcome, case or constraint whose intent line
+      its diff changes; untouched code checked against the old line would have slipped by.
+   2. Fixed (O3): a previous revision that is not an ancestor (rebase, squash) makes the pass a
+      full one; the diff is named as `git diff <previous>..<revision>`.
+   3. Fixed (O3): a later pass is one whose item records an earlier verdict, even from an earlier
+      finish, and `PENDING`/`FAIL` record verdict, revision and findings in evidence. The rerun
+      cap's count is unchanged (constraint 1).
+   4. Fixed (O2): `/close-out` quoted a Deviation verbatim as its why; a one-line Deviation now
+      sends it to the label's clause or ledger entry.
+   5. Fixed (O1): the ledger pointer is written only once that record's Decisions holds the
+      entry; a session without a record writes it with `/handoff`, else the one clause.
+   6. Fixed (O4): a batch is marked in the plan as `Check: with step N`; without a marker every
+      step read as a batch of one.
+   7. Disputed (nit, step evidence lacks a revision): the batch's own commit is that revision.
+   8. Disputed (nit, follow-up-first covers outcomes only): a new case or constraint refines an
+      agreed outcome; the size risk is new outcomes.
+   9. Fixed (nit): both README rows say a later pass still reruns every check.
+   10. Disputed (nit, phrase tests are coarse): they pin that a rule exists, which is what goes
+       missing in a pruning pass; position and formatting are left to review. README parity is
+       `kit-docs-parity`'s.

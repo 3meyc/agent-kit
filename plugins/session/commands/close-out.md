@@ -365,7 +365,9 @@ product or the way of working, not of git.
    never quoted; the _why_ from the intent's
    "What to implement", the plan's Deviations and the record's `## Decisions`. Nothing that is
    not in one of those goes in. A plan Deviation (`IMPROVED`, `FORCED`, `BLOCKED`) is quoted as
-   its line's _why_ verbatim, not reworded: it is already a "what — why".
+   its line's _why_ verbatim, not reworded: it is already a "what — why". A one-line Deviation
+   that names a label takes its _why_ from that label instead: the intent line's clause, or
+   the ledger Decisions entry it names.
 2. **Every line is "Where: what — why".** The _where_ is a recipe or area name from the project's
    recipe index (`kit.json` `paths.recipes`) when one covers it, so resumes read alike across
    sessions; otherwise the command, hook, rule, skill, agent, page, store or feature name — not a
