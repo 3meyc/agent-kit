@@ -100,9 +100,10 @@ The mock and its folder are never committed.
 ## Finalize
 
 With `mock: pending`, run Mock first. The brief is ready when another reader can explain what
-must be delivered, why, and within which boundaries. Include observable outcomes and significant success/failure cases. For each
-remaining question, state its impact, recommended next action, and whether it blocks the plan.
-Do not imply that all possible problems have been discovered.
+must be delivered, why, and within which boundaries. Include observable outcomes and
+significant success/failure cases. For each remaining question, state its impact, recommended
+next action, and whether it blocks the plan. Do not imply that all possible problems have been
+discovered.
 
 Present the short draft and the decisions needing attention, and ask once (no drafted commit
 message: the commit flow writes it after acceptance, core chat rule 14; workflow section 2, One
