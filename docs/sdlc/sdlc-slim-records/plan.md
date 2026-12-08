@@ -75,9 +75,10 @@ seen failing before the text change.
       approval row and section 4, `intent/SKILL.md` Discover, plan template, tests. Check:
       `npm test` → the O4 and O5 tests pass.
       Evidence: O4, O5 red before the wording, then `npm test` → 907 pass, 0 fail; the template needed nothing past step 1.
-- [ ] 4. Docs.
+- [x] 4. Docs.
       Files: both sdlc READMEs (one commit), `CHANGELOG.md`. Check: `npm run check` → exit 0,
       docs parity and naming guard `ok`.
+      Evidence: `npm run check` → 907 pass, 0 fail, docs parity 15 pairs ok, naming guard ok; `claude plugin validate .` → passed with the expected version warnings.
 
 ## Proof
 

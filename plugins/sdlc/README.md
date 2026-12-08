@@ -36,10 +36,10 @@ flowchart LR
 
 | ID | Skill or agent | Does | Writes |
 | --- | --- | --- | --- |
-| 1 | `/sdlc:intent` | Clarifies the request, reads the glossary, proposes a scope split | `<sdlc>/<slug>/intent.md` |
+| 1 | `/sdlc:intent` | Clarifies the request, reads the glossary, proposes a scope split (always past five outcomes) | `<sdlc>/<slug>/intent.md` |
 | 2 | `/sdlc:plan` | Looks up a matching recipe, checks impact, orders steps, maps Proof to outcomes; for shared state (locks, renewals, queues) models actors and interleavings | `<sdlc>/<slug>/plan.md` |
-| 3 | `/sdlc:build` | Implements step by step, commits each step after its check, keeps glossary and recipes current; for shared state ends with an adversarial concurrency review | code, tests, ticks, Deviations |
-| 4 | `/sdlc:finish` | Preflight, recipe and glossary check, independent review, verifier gate (no rerun when only nits remain), archive | `<sdlc>/archive/<date>-<slug>/` |
+| 3 | `/sdlc:build` | Implements step by step, commits once per work batch after its check, keeps glossary and recipes current; for shared state ends with an adversarial concurrency review | code, tests, ticks, one-line Deviations |
+| 4 | `/sdlc:finish` | Preflight, recipe and glossary check, independent review, verifier gate (a later pass reads only the diff since the last verdict; no rerun when only nits remain), archive | `<sdlc>/archive/<date>-<slug>/` |
 | 5 | `/sdlc:status` | Reports each item's stage and next command; changes nothing | — |
 | 6 | `sdlc:simplifier` agent | Simplifies the finished change without changing behavior | a commit, or nothing |
 | 7 | `sdlc:verifier` agent | Checks the item against intent and plan, read-only | `PASS`, `FAIL` or `PENDING` |
