@@ -15,7 +15,7 @@ import { dispatch } from "../plugins/core/hooks/shell-pre.mjs";
 import { OWN_HOOK as RTK_OWN_HOOK, run as runRtk } from "../plugins/core/hooks/rtk-rewrite.mjs";
 import { OWN_HOOK as CODEGRAPH_OWN_HOOK, indexedRoot, run as runCodegraphPrompt } from "../plugins/core/hooks/codegraph-prompt.mjs";
 import { hookCommands, ownHookPresent, settingsFiles } from "../plugins/core/hooks/own-hooks.mjs";
-import { baseBranch, mergeSettings, otherCommands, parseAdoptArgs, repoName, sdlcPath, starterKitJson } from "../plugins/core/src/adopt.mjs";
+import { allowRules, baseBranch, mergeSettings, otherCommands, parseAdoptArgs, repoName, sdlcPath, starterKitJson } from "../plugins/core/src/adopt.mjs";
 import { compare, ignoreMatcher, outline, parseArgs } from "../plugins/core/src/docs-parity.mjs";
 import { checkKitJson, checkLoadedPlugins, checkMarketplaceRefs, checkSettings, checkVersions } from "../plugins/core/src/doctor.mjs";
 import { collectInventory, groupOf, measureDrift, summarize } from "../plugins/core/src/inventory.mjs";
@@ -1078,6 +1078,17 @@ describe("adopt", () => {
     assert.deepEqual(settings.permissions, { allow: ["Bash(ls)"] });
     assert.deepEqual(settings.extraKnownMarketplaces["agent-kit"], { source: { source: "github", repo: "owner/agent-kit", ref: "stable" } });
     assert.ok(changes.some((change) => change.startsWith("left as is: enabledPlugins.core@agent-kit")));
+  });
+
+  it("adds the commit flow's allow rules once, after the project's own", () => {
+    const allow = allowRules(["core", "sdlc", "session"]);
+    assert.ok(allow.includes("Bash(git-commit-session:*)") && allow.includes("Bash(sdlc-kit:*)"));
+    assert.deepEqual(allowRules(["core"]), []);
+    const { settings, changes } = mergeSettings({ permissions: { allow: ["Bash(ls)", "Bash(sdlc-kit:*)"], deny: ["Bash(rm:*)"] } }, { marketplaces: {}, plugins: [], allow });
+    assert.deepEqual(settings.permissions.allow, ["Bash(ls)", "Bash(sdlc-kit:*)", ...allow.filter((rule) => rule !== "Bash(sdlc-kit:*)")]);
+    assert.deepEqual(settings.permissions.deny, ["Bash(rm:*)"]);
+    assert.ok(changes.includes("permissions.allow += Bash(git-commit-session:*)"));
+    assert.ok(!changes.includes("permissions.allow += Bash(sdlc-kit:*)"));
   });
 
   it("always includes core and parses overlays", () => {

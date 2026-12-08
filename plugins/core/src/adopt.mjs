@@ -6,7 +6,9 @@
 //    targets), and the dev server port from .claude/launch.json.
 // 2. .claude/settings.json: the marketplaces in `extraKnownMarketplaces` (the base, plus any
 //    overlay, both needed for overlay dependencies, docs/spikes.md S3a) and the plugins in
-//    `enabledPlugins`. Only adds keys; never changes or removes one the file has.
+//    `enabledPlugins`, and the allow rules for the kit commands the stages run on their own
+//    (`PLUGIN_ALLOW`), so a build's batch commits do not stop on a permission prompt. Only adds
+//    keys and rules; never changes or removes one the file has.
 // 3. Lists the local files the kit now supplies. Deletes nothing.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -154,11 +156,18 @@ export function starterKitJson(projectDir) {
 /**
  * The settings.json after adoption, and what changed.
  * @param {Record<string, any>} settings
- * @param {{ marketplaces: Record<string, object>, plugins: string[] }} wanted
+ * @param {{ marketplaces: Record<string, object>, plugins: string[], allow?: string[] }} wanted
  */
 export function mergeSettings(settings, wanted) {
   const next = structuredClone(settings);
   const changes = [];
+  for (const rule of wanted.allow ?? []) {
+    next.permissions ??= {};
+    next.permissions.allow ??= [];
+    if (!Array.isArray(next.permissions.allow) || next.permissions.allow.includes(rule)) continue;
+    next.permissions.allow.push(rule);
+    changes.push(`permissions.allow += ${rule}`);
+  }
   next.extraKnownMarketplaces ??= {};
   for (const [name, source] of Object.entries(wanted.marketplaces)) {
     if (next.extraKnownMarketplaces[name]) continue;
@@ -175,6 +184,22 @@ export function mergeSettings(settings, wanted) {
     changes.push(`enabledPlugins.${id} = true`);
   }
   return { settings: next, changes };
+}
+
+/**
+ * The kit commands a stage runs on its own, per base plugin, as project allow rules: a commit
+ * through `/git` runs in a forked agent, which may not get the command's own `allowed-tools`
+ * (docs/spikes.md S5), so in the default permission mode each batch commit would stop on a prompt.
+ * Every one of them commits by explicit path or only reads.
+ */
+export const PLUGIN_ALLOW = Object.freeze({
+  session: ["Bash(git-commit-session:*)", "Bash(session-ledger:*)", "Bash(git-branch-context:*)", "Bash(preflight:*)"],
+  sdlc: ["Bash(sdlc-kit:*)"],
+});
+
+/** Allow rules for the base plugins being adopted. @param {string[]} plugins */
+export function allowRules(plugins) {
+  return plugins.flatMap((name) => PLUGIN_ALLOW[name] ?? []);
 }
 
 /**
@@ -230,8 +255,9 @@ export function runAdopt(projectDir, args, print = console.log) {
   const marketplaces = { [BASE_MARKETPLACE]: githubSource(options.base) };
   for (const [name, spec] of Object.entries(options.overlays)) marketplaces[name] = githubSource(spec);
   const plugins = [...options.plugins.map((name) => (name.includes("@") ? name : `${name}@${BASE_MARKETPLACE}`)), ...options.overlayPlugins];
-  const { settings, changes } = mergeSettings(current, { marketplaces, plugins });
-  if (changes.length === 0) print("   kept: already declares these marketplaces and plugins");
+  const allow = allowRules(options.plugins.filter((name) => !name.includes("@")));
+  const { settings, changes } = mergeSettings(current, { marketplaces, plugins, allow });
+  if (changes.length === 0) print("   kept: already declares these marketplaces, plugins and allow rules");
   else {
     for (const change of changes) print(`   ${change.startsWith("left") ? "" : verb}${change}`);
     if (options.write) {

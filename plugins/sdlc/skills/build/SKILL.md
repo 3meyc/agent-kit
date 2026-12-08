@@ -55,7 +55,8 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
    ticks and record updates, by the commit flow (Project bindings) — with the `session` plugin
    its `/git commit`, without it plain git by explicit path. A step that stands alone is a batch
    of one; a project convention that asks for a commit per step still wins. Build commits as
-   soon as the batch's check passes, without asking: the go-ahead for build covers its commits.
+   soon as the batch's check passes, without asking: the user approved the plan and reviews
+   the whole item at finish, so the go-ahead for build covers its commits.
    A project that requires approval asks once per commit, never an approval and then a commit
    question.
 6. Verify the commit succeeded. Uncommitted ticks never establish completion.
