@@ -86,7 +86,9 @@ unfinished work precisely; preserve unrelated edits and report any gate still pe
 1. Record the exact revision and clean status after review fixes. Request a fresh pass from
    this plugin's `sdlc:verifier` agent with the repository, base, revision, item paths, review
    result, preflight results, whether this is a sub-session, and tell it to read its contract
-   with `sdlc-kit show verification` and the workflow with `sdlc-kit show workflow`. Wait for the result; run shared-checkout
+   with `sdlc-kit show verification` and the workflow with `sdlc-kit show workflow`. For a
+   second or later pass, also give it the previous verdict, its revision and its findings, so it
+   reads only the diff since then (contract, Checks 2). Wait for the result; run shared-checkout
    checks sequentially. Where the agent is unavailable, run the contract and the shared
    workflow in a fresh session by hand and record its verdict in evidence.
 2. If independent review or verification is unavailable, perform useful local checks

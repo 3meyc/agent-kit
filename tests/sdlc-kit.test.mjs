@@ -223,6 +223,25 @@ test("O2: one line per Deviation and per step's evidence", () => {
   has(skill("finish"), /one Deviation line/);
 });
 
+test("O3: a later verifier pass reads the new diff and the earlier findings, and reruns every check", () => {
+  const contract = flat(show("verification"));
+  has(contract, /The first pass reviews the full item diff/);
+  has(contract, /A later pass reviews the diff since the previous verdict's revision/);
+  has(contract, /still runs step 6 in full/);
+  has(skill("finish"), /the previous verdict, its revision and its findings/);
+});
+
+test("the gates keep their wording", () => {
+  const finish = skill("finish");
+  has(finish, /Give a fresh read-only sub-agent/);
+  has(finish, /An inline self-review cannot pass it/);
+  has(finish, /At most two verifier passes per finish, a third only on the user's word/);
+  const contract = flat(show("verification"));
+  has(contract, /confirm recorded red-phase evidence for its reproducing test/);
+  has(contract, /A manual observation the user has not reported is pending, not passed/);
+  has(flat(show("workflow")), /a manual check the user has not reported yet is a pending gate/);
+});
+
 test("main prints config by default and rejects an unknown command", () => {
   const dir = scratch();
   try {

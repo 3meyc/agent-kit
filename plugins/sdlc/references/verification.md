@@ -12,7 +12,10 @@ documents.
 
 1. Record revision and complete working-tree status before checks. Require the
    supplied revision and a clean tree, including staged and untracked files.
-2. Review the full item diff, including its records. Derive representative expected
+2. The first pass reviews the full item diff, including its records. A later pass reviews the
+   diff since the previous verdict's revision and confirms each earlier finding is fixed (a
+   `PENDING` gate is closed or still pending); code that diff leaves untouched was the first
+   pass's and the review's to read. It still runs step 6 in full. Derive representative expected
    outcomes from each intent outcome (`O1` …) and important case (`C1` …) before reading its
    implementation and tests. Map outcomes, cases and changed contracts to code and meaningful
    verification. When the plan models shared state, each case needs proof through every entry
