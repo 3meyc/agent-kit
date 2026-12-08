@@ -48,13 +48,14 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
    is the project's own, and opened as an issue in its kit when a kit supplies it (workflow
    section 5; Project bindings: Kit gaps). Build commits without waiting, but an issue is an
    external write: collect the drafts and open them on the user's word at the end of the run.
-5. Update the checkbox only after its expected result is observed. Commit code, tests,
-   documents, the checkbox, and relevant record updates together by the commit flow (Project
-   bindings) — with the `session` plugin its `/git commit`, without it plain git by explicit
-   path. Build commits as soon as the check passes, without asking: the go-ahead for build
-   covers its step commits. A project that requires approval asks once per commit, never an
-   approval and then a commit question.
-   Group small steps into one commit when the project's convention calls for a work batch.
+5. Update a step's checkbox only after its expected result is observed. Build commits once per
+   work batch: the run of steps one check proves together, with their code, tests, documents,
+   ticks and record updates, by the commit flow (Project bindings) — with the `session` plugin
+   its `/git commit`, without it plain git by explicit path. A step that stands alone is a batch
+   of one; a project convention that asks for a commit per step still wins. Build commits as
+   soon as the batch's check passes, without asking: the go-ahead for build covers its commits.
+   A project that requires approval asks once per commit, never an approval and then a commit
+   question.
 6. Verify the commit succeeded. Uncommitted ticks never establish completion.
 
 ## Changes and blockers

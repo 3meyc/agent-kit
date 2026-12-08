@@ -231,6 +231,19 @@ test("O3: a later verifier pass reads the new diff and the earlier findings, and
   has(skill("finish"), /the previous verdict, its revision and its findings/);
 });
 
+test("O4: build commits once per work batch unless the project asks per step", () => {
+  const build = skill("build");
+  has(build, /commits once per work batch/);
+  has(build, /a project convention that asks for a commit per step still wins/);
+  has(skill("plan"), /One commit per work batch/);
+  has(flat(show("workflow")), /`\/sdlc:build` commits once per work batch/);
+});
+
+test("O5: a split past five outcomes, and a new outcome offered as its own item first", () => {
+  has(skill("intent"), /more than five outcomes/);
+  has(flat(show("workflow")), /offers it as a follow-up item first/);
+});
+
 test("the gates keep their wording", () => {
   const finish = skill("finish");
   has(finish, /Give a fresh read-only sub-agent/);

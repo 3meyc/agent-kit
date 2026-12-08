@@ -70,10 +70,11 @@ seen failing before the text change.
       Files: `verification.md` Checks 2, `finish/SKILL.md` Verification gate 1, tests. Check:
       `npm test` → the O3 test and the gates test pass.
       Evidence: O3 red before the wording, the gates pin green on both sides; `npm test` → 905 pass, 0 fail.
-- [ ] 3. Commit per batch and the size trigger (O4, O5, C3).
+- [x] 3. Commit per batch and the size trigger (O4, O5, C3).
       Files: `build/SKILL.md` step 5, `plan/SKILL.md` Order of work, `workflow.md` Commit
       approval row and section 4, `intent/SKILL.md` Discover, plan template, tests. Check:
       `npm test` → the O4 and O5 tests pass.
+      Evidence: O4, O5 red before the wording, then `npm test` → 907 pass, 0 fail; the template needed nothing past step 1.
 - [ ] 4. Docs.
       Files: both sdlc READMEs (one commit), `CHANGELOG.md`. Check: `npm run check` → exit 0,
       docs parity and naming guard `ok`.

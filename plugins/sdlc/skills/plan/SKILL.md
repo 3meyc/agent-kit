@@ -59,7 +59,8 @@ implementation:
   and symbol beside the list, so build and the verifier can rerun it.
 - **Order of work:** a short numbered checkbox list of coherent steps, in dependency order.
   Cite intent labels (`O1`, `C2` …) or spec identifiers where useful. Each step includes its
-  completion check and expected result. Group commits by project convention.
+  completion check and expected result. One commit per work batch (the steps one check proves
+  together), unless the project's convention asks for one per step.
 - **Proof:** exact applicable commands from `kit.json` (`check`, `lint`, `test`, `build`) and
   expected results, plus behavior-specific checks mapped to intent labels, and a run of each
   changed script on real input. Invoke the `sdlc-ext-plan` extension skills listed in this

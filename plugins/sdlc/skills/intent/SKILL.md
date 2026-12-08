@@ -50,7 +50,8 @@ answer, and ask only what remains missing. Preserve explicit choices; distinguis
 unverified assumptions beside the affected statement. Technical design questions can carry into
 plan; questions changing the requested behavior or feasibility must be settled before handoff.
 
-If scope spans several independently useful outcomes, first propose an ordered split: item name,
+If scope spans several independently useful outcomes, or the item would carry more than five
+outcomes, first propose an ordered split: item name,
 outcome, dependencies, and completion criterion. Recommend the first item, identify parallel
 work, and provide concrete `/sdlc:intent <slug>` commands for the session that will run each
 one; a session started for one of them prepares and stops with a `Start intent` button or the
