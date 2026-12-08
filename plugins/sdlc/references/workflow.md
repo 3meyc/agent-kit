@@ -116,9 +116,8 @@ when it is enabled, and extension skills an overlay kit or the project supplies.
 - A correction updates affected current documents and unfinished steps together. Preserve
   completed evidence and add a correction step for completed work. Record material departures
   under Deviations, one line each: `IMPROVED`, `FORCED` or `BLOCKED`, the step, what changed,
-  and the label that holds the decision (`O2`, a Design-notes line); never retell the decision
-  there. Close a blocker with `resolved: <evidence>`. Recheck affected results before claiming
-  done.
+  and the label that holds the decision (`O2`, a Design-notes line). Close a blocker with
+  `resolved: <evidence>`. Recheck affected results before claiming done.
 - Keep older items usable without compulsory rewriting: existing numbered requirements,
   inline scenarios, older file sets and commit-body red evidence remain valid, and so do the
   amendment markers, long Deviations, per-step commits and inline evidence of older items. Read
@@ -127,9 +126,9 @@ when it is enabled, and extension skills an overlay kit or the project supplies.
 - Report the result, material open decisions or blockers, artifact links and next invocation.
   Evidence states the command, observed result and revision; link long output. In the plan, a
   step's evidence is one line (command → result); longer output, red-phase runs and verifier
-  findings go to the item's `evidence.md`, linked from the step. A skipped or
-  unavailable check is not a pass, and a manual check the user has not reported yet is a
-  pending gate. Run checks sharing mutable resources sequentially.
+  findings go to the item's `evidence.md`, linked from the step. A skipped or unavailable check
+  is not a pass, and a manual check the user has not reported yet is a pending gate. Run checks
+  sharing mutable resources sequentially.
 
 ## 5. Recipes and glossary
 

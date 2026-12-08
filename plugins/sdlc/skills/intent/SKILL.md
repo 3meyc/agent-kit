@@ -51,12 +51,12 @@ unverified assumptions beside the affected statement. Technical design questions
 plan; questions changing the requested behavior or feasibility must be settled before handoff.
 
 If scope spans several independently useful outcomes, or the item would carry more than five
-outcomes, first propose an ordered split: item name,
-outcome, dependencies, and completion criterion. Recommend the first item, identify parallel
-work, and provide concrete `/sdlc:intent <slug>` commands for the session that will run each
-one; a session started for one of them prepares and stops with a `Start intent` button or the
-command, since a brief cannot start a stage (workflow section 2). Detail only the selected item; do not
-silently discard the remaining requested scope or generate every plan in advance.
+outcomes, first propose an ordered split: item name, outcome, dependencies, and completion
+criterion. Recommend the first item, identify parallel work, and provide concrete
+`/sdlc:intent <slug>` commands for the session that will run each one; a session started for one
+of them prepares and stops with a `Start intent` button or the command, since a brief cannot start
+a stage (workflow section 2). Detail only the selected item; do not silently discard the
+remaining requested scope or generate every plan in advance.
 Keep the proposed split in the draft intent's Scope until a bounded item is selected.
 
 ## Write

@@ -62,10 +62,10 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 
 - A changed implementation may preserve scope; changed behavior or acceptance criteria need
   existing or new user authorization. Then rewrite the affected intent line in place and give
-  the decision's why its one home (workflow section 4), add a correction step for completed
-  work, and record one `IMPROVED` or `FORCED` Deviation line naming the label. Update future
-  steps when the implementation changes them.
-- Keep completed steps and their evidence historical; append corrections.
+  the decision's why its one home (workflow section 4), and record one `IMPROVED` or `FORCED`
+  Deviation line naming the label. Update future steps when the implementation changes them.
+- Keep completed steps and their evidence historical; append a correction step for completed
+  work.
 - For a blocker, keep the step unchecked and record `BLOCKED`: reason, impact, and
   what resolves it. Commit only the owned record change when permitted; preserve
   unfinished implementation edits. Continue independent authorized steps where useful.
