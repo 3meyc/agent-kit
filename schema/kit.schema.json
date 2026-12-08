@@ -229,6 +229,27 @@
         }
       }
     },
+    "cleanup": {
+      "type": "object",
+      "description": "What `/session:cleanup` covers and never deletes.",
+      "additionalProperties": false,
+      "properties": {
+        "keep": {
+          "type": "array",
+          "description": "Local branch names or globs (`*` within one segment, `**` across them) cleanup never deletes, besides `main`, `master`, `dev` and `baseBranch`.",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true,
+          "examples": [["local", "backup/*"]]
+        },
+        "repos": {
+          "type": "array",
+          "description": "Other repositories cleanup checks with this one when run here without arguments: clones inside this repo or sibling repos beside it, relative to the repo root.",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true,
+          "examples": [["tools/my-clone", "../my-other-repo"]]
+        }
+      }
+    },
     "closeOut": {
       "type": "object",
       "description": "Optional parts of `/close-out` and `/close-siblings`.",
