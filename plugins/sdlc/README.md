@@ -36,7 +36,7 @@ flowchart LR
 
 | ID | Skill or agent | Does | Writes |
 | --- | --- | --- | --- |
-| 1 | `/sdlc:intent` | Clarifies the request, reads the glossary, proposes a scope split (always past five outcomes) | `<sdlc>/<slug>/intent.md` |
+| 1 | `/sdlc:intent` | Clarifies the request, reads the glossary, proposes a scope split (always past five outcomes); for a UI-heavy item, accepts only after the user has clicked through a throwaway mock (`mock:` in the intent) | `<sdlc>/<slug>/intent.md` |
 | 2 | `/sdlc:plan` | Looks up a matching recipe, checks impact, orders steps, maps Proof to outcomes; for shared state (locks, renewals, queues) models actors and interleavings | `<sdlc>/<slug>/plan.md` |
 | 3 | `/sdlc:build` | Implements step by step, commits once per work batch after its check, keeps glossary and recipes current; for shared state ends with an adversarial concurrency review | code, tests, ticks, one-line Deviations |
 | 4 | `/sdlc:finish` | Preflight, recipe and glossary check, independent review, verifier gate (a later pass reads only the diff since the last verdict and still reruns every check; no rerun when only nits remain), archive | `<sdlc>/archive/<date>-<slug>/` |
@@ -62,8 +62,8 @@ use plain numbers.
 `sdlc-kit` (in `bin/`, on the Bash PATH while the plugin is enabled) prints these values with
 their defaults; `sdlc-kit items` lists the work items; `sdlc-kit show <name>` prints the
 plugin's workflow, templates and contracts; `sdlc-kit kit-repo <plugin>` names the GitHub repo a
-kit gap is opened in (`docs/changing.md`, Reporting a gap). A project without `kit.json` gets the
-defaults.
+kit gap is opened in (`docs/changing.md`, Reporting a gap); `sdlc-kit serve <dir>` serves a mock
+folder on `127.0.0.1` until stopped. A project without `kit.json` gets the defaults.
 
 | ID | Field | Default | Used for |
 | --- | --- | --- | --- |
@@ -100,6 +100,7 @@ empty point is skipped and reported.
 | 2 | `sdlc-ext-plan` | Plan | Gates and environments Proof must include (an extension build and reload, a manual smoke, an end-to-end suite) |
 | 3 | `sdlc-ext-preflight` | Finish | Static analysis against the comparison base, with introduced findings fixed |
 | 4 | `sdlc-ext-docs` | Finish | The documentation review against the comparison base; without one, `commands.check` |
+| 5 | `sdlc-ext-mock` | Intent | The clickable mock of a UI-heavy item's screens (a route in the project's UI harness, a component story); without one, a static page served by `sdlc-kit serve` |
 
 A skill whose description says `Main session only.` (a wide audit, a docs review) is skipped in a
 sub-session, which records it as `deferred to the parent: <skill>`; the parent's `/close-siblings`

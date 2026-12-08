@@ -66,11 +66,14 @@ Impact check (grep, no CodeGraph index): `rg -n "listItems|formatItems"` → `sd
 - [x] 6. Wording tests for O1–O5 and the template field.
   Files: `tests/sdlc-kit.test.mjs`. Check: `node --test tests/sdlc-kit.test.mjs` → all pass.
   Evidence: `node --test tests/sdlc-kit.test.mjs` → 20/20 pass.
-- [ ] 7. READMEs (English and Ukrainian, one commit) and the CHANGELOG line (constraint 4).
+- [x] 7. READMEs (English and Ukrainian, one commit) and the CHANGELOG line (constraint 4).
   Files: `README.md`, `README.uk.md`, `CHANGELOG.md`. Check: `npm run check` → green.
-- [ ] 8. Gate dry run on real input: a two-screen sample mock in the scratch folder, served by
+  Evidence: `npm run check` → 910 pass, 0 fail, 1 skipped; docs parity 15 pairs; naming guard ok.
+- [x] 8. Gate dry run on real input: a two-screen sample mock in the scratch folder, served by
   `sdlc-kit serve`, opened and clicked in the browser pane; then stopped.
   Check: the page's script reacts to a click; the server exits on stop (O4, C5).
+  Evidence: `node plugins/sdlc/bin/sdlc-kit serve <scratch>/mock-dry-run` → URL printed; in the
+  pane the empty-state toggle, the link to the detail screen and its Save all reacted; stopped.
 
 Commits: steps 1–2, 3–6 and 7–8 are the three work batches.
 
