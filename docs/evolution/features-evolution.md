@@ -1,6 +1,6 @@
 ---
 id: features-evolution
-version: 1.5.0
+version: 1.5.1
 last_verified: 2026-12-08
 ---
 
@@ -199,7 +199,7 @@ flowchart TD
 | kit release names ride-alongs | 2026-12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | kit smoke-dist | 2026-12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | Chat rules fit the desktop app | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable` |
-| Lighter item records | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable`; `feat(core): kit adopt allows the commit flow's commands so build commits never prompt` |
+| Lighter item records | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable`; `feat(core): kit adopt allows the commit flow's commands so build commits never prompt`; `fix(core): kit adopt gives allow rules for base plugins the settings already enable` |
 | Mock gate for UI-heavy intents | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable` |
 | Kit-owned and generated files are guarded | 2026-12-08 | `feat(core): edit-guard refuses edits to kit-owned and generated files` |
 | Process numbers per month | 2026-12-08 | `feat(sdlc): sdlc-kit stats reports process numbers per month`; `feat(sdlc): verifier holds a red-first test unchanged within its step` |
