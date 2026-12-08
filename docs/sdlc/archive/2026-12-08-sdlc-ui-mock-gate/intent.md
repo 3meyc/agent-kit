@@ -1,11 +1,12 @@
 ---
 type: feature
-status: accepted
+status: done
 ticket: none
 branch: claude/xenodochial-mcclintock-43249c
 base: dev
 mock: none
 created: 2026-12-08
+completed: 2026-12-08
 ---
 
 # Intent: a UI-heavy intent is accepted after a clickable mock

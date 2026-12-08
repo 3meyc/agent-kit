@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 ---
 
 # Plan: a UI-heavy intent is accepted after a clickable mock
