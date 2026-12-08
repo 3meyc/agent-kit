@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,12 +10,14 @@ import {
   DEFAULT_PATHS,
   show,
   countSteps,
+  formatItems,
   frontMatter,
   listItems,
   main,
   readKit,
   resolveBase,
   resolveConfig,
+  serveFolder,
 } from "../plugins/sdlc/scripts/sdlc-kit.mjs";
 
 function scratch() {
@@ -120,9 +123,75 @@ test("listItems reports committed and working state per item", () => {
     const draft = r.active.find((i) => i.slug === "draft-only");
     assert.equal(draft.docs["intent.md"].committed, null);
     assert.equal(draft.docs["intent.md"].working, "draft");
+    // An intent without `mock:` (every older item) reads as `none` and prints as before.
+    assert.equal(demo.mock, "none");
+    assert.doesNotMatch(formatItems(r), /mock/);
+    writeFileSync(join(dir, "docs/sdlc/draft-only/intent.md"), "---\nstatus: draft\nmock: pending\n---\n");
+    const pending = listItems(dir, "docs/sdlc");
+    assert.equal(pending.active.find((i) => i.slug === "draft-only").mock, "pending");
+    assert.match(formatItems(pending), /draft-only \[mock pending\]/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// A raw request, so `..` reaches the server as sent (fetch would normalize it away).
+function raw(url, path, method = "GET") {
+  return new Promise((resolve, reject) => {
+    const req = request(new URL(path, url), { method, path }, (res) => {
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+test("serve shows a mock folder on loopback and nothing outside it", async () => {
+  const dir = scratch();
+  const site = join(dir, "mock");
+  mkdirSync(join(site, "screens"), { recursive: true });
+  writeFileSync(join(site, "index.html"), "<!DOCTYPE html><title>mock</title>");
+  writeFileSync(join(site, "screens", "list.html"), "<p>list</p>");
+  writeFileSync(join(site, "..notes.txt"), "a dotted name inside the folder");
+  writeFileSync(join(dir, "secret.txt"), "outside");
+  let linked = true;
+  try {
+    symlinkSync(join(dir, "secret.txt"), join(site, "link.txt"));
+  } catch {
+    linked = false; // Windows without the right to make links
+  }
+  const { server, url } = await serveFolder(site);
+  try {
+    assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+    assert.equal(server.address().address, "127.0.0.1");
+    const home = await raw(url, "/");
+    assert.equal(home.status, 200);
+    assert.match(home.headers["content-type"], /^text\/html/);
+    assert.equal(home.headers["cache-control"], "no-store");
+    assert.equal((await raw(url, "/screens/list.html?state=empty")).body, "<p>list</p>");
+    assert.equal((await raw(url, "/..notes.txt")).status, 200);
+    assert.equal((await raw(url, "/../secret.txt")).status, 403);
+    assert.equal((await raw(url, "/..%2fsecret.txt")).status, 403);
+    assert.equal((await raw(url, "/%E0%A4%A")).status, 400);
+    assert.equal((await raw(url, "/missing.html")).status, 404);
+    assert.equal((await raw(url, "/", "POST")).status, 405);
+    const head = await raw(url, "/", "HEAD");
+    assert.equal(head.status, 200);
+    assert.equal(head.body, "");
+    if (linked) assert.equal((await raw(url, "/link.txt")).status, 403);
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("serve refuses a missing folder", () => {
+  const lines = [];
+  assert.equal(main(["serve"], { root: "/nowhere", out: (l) => lines.push(l) }), 2);
+  assert.equal(main(["serve", "/nowhere/at/all"], { root: "/nowhere", out: (l) => lines.push(l) }), 2);
+  assert.match(lines[0], /serve needs a folder/);
 });
 
 test("show prints every bundled document and rejects an unknown one", () => {

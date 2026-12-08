@@ -49,12 +49,14 @@ Impact check (grep, no CodeGraph index): `rg -n "listItems|formatItems"` → `sd
 
 ## Order of work
 
-- [ ] 1. `sdlc-kit items` reads and prints `mock:` (O5, constraint 2).
+- [x] 1. `sdlc-kit items` reads and prints `mock:` (O5, constraint 2).
   Files: `sdlc-kit.mjs`, `tests/sdlc-kit.test.mjs`. Check: with step 2.
-- [ ] 2. `sdlc-kit serve <dir>` (O4).
+- [x] 2. `sdlc-kit serve <dir>` (O4).
   Files: `sdlc-kit.mjs`, `tests/sdlc-kit.test.mjs`. Check: `node --test tests/sdlc-kit.test.mjs`
   → all pass, including a missing `mock:` read as `none`, a served page fetched, a `../` path
   refused and a missing folder exiting 2.
+  Evidence: `node --test tests/sdlc-kit.test.mjs` → 19/19 pass (raw `../`, `..%2f` and an
+  outward link answer 403).
 - [ ] 3. Workflow: section 4 mock-gate bullet and field values; Extension points row (O1–O4).
   Files: `workflow.md`. Check: with step 6.
 - [ ] 4. Intent skill and template: UI-heavy decision, Mock section, Finalize gate (O1–O4, C1–C5).

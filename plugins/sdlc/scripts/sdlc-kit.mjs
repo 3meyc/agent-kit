@@ -3,10 +3,12 @@
 //   sdlc-kit items [--json]      active and archived work items with their lifecycle state
 //   sdlc-kit show <document>     a document bundled with the plugin (workflow, templates, contracts)
 //   sdlc-kit kit-repo <plugin|path> [--json]  the GitHub repository a kit gap is opened in
+//   sdlc-kit serve <dir>         serve a folder (a UI mock) on 127.0.0.1 until stopped
 // Called through bin/sdlc-kit (on the Bash PATH while the plugin is enabled). Node built-ins only.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { projectRoot } from "../lib/hook-utils.mjs";
 import { KIT_COMMANDS, KIT_DEFAULTS, KIT_FILE } from "../lib/kit-config.mjs";
@@ -179,7 +181,14 @@ export function listItems(root, sdlcPath, run = git) {
         if (state) docs[doc] = state;
       }
       const intent = frontMatter(readMaybe(join(base, slug, "intent.md"))) ?? {};
-      return { slug, branch: intent.branch ?? null, base: intent.base ?? null, ticket: intent.ticket ?? null, docs };
+      return {
+        slug,
+        branch: intent.branch ?? null,
+        base: intent.base ?? null,
+        ticket: intent.ticket ?? null,
+        mock: intent.mock || "none",
+        docs,
+      };
     });
   const archived = subdirs(join(base, ARCHIVE_DIR));
   return { root: sdlcPath, active, archived };
@@ -222,7 +231,11 @@ export function formatItems(r) {
   if (!r.active.length) lines.push("  (no active items)");
   for (const item of r.active) {
     const parts = Object.entries(item.docs).map(([doc, s]) => fmtState(doc.replace(/\.md$/, ""), s));
-    const meta = [item.ticket && item.ticket !== "none" ? item.ticket : null, item.branch && item.branch !== "none" ? `branch ${item.branch}` : null]
+    const meta = [
+      item.ticket && item.ticket !== "none" ? item.ticket : null,
+      item.branch && item.branch !== "none" ? `branch ${item.branch}` : null,
+      item.mock !== "none" ? `mock ${item.mock}` : null,
+    ]
       .filter(Boolean)
       .join(", ");
     lines.push(`  ${item.slug}${meta ? ` [${meta}]` : ""}: ${parts.length ? parts.join(" · ") : "no lifecycle documents"}`);
@@ -251,7 +264,76 @@ export function show(name, pluginRoot = PLUGIN_ROOT) {
   return readFileSync(join(pluginRoot, rel), "utf8");
 }
 
-const USAGE = `Use: sdlc-kit [config|items] [--json] | sdlc-kit show <${Object.keys(BUNDLED).join("|")}> | sdlc-kit kit-repo <plugin|path> [--json]`;
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+/** The file under `root` (a real path) a request path names, or an HTTP status when there is none. */
+function resolveServed(root, rawPath) {
+  let path;
+  try {
+    path = decodeURIComponent(rawPath.split(/[?#]/)[0]);
+  } catch {
+    return 400;
+  }
+  let file = join(root, path);
+  const inside = (p) => {
+    const rel = relative(root, p);
+    return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  };
+  if (!inside(file)) return 403;
+  if (!existsSync(file)) return 404;
+  // A link inside the folder that points out of it is refused too.
+  file = realpathSync(file);
+  if (!inside(file)) return 403;
+  if (statSync(file).isDirectory()) file = join(file, "index.html");
+  return existsSync(file) && statSync(file).isFile() ? file : 404;
+}
+
+/**
+ * Serves `dir` on 127.0.0.1 (GET and HEAD only, never outside the folder, no caching so a
+ * reload shows the latest edit). Resolves to `{ server, url }` once listening.
+ */
+export function serveFolder(dir, { port = 0 } = {}) {
+  const root = realpathSync(dir);
+  const server = createServer((req, res) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { Allow: "GET, HEAD" }).end();
+      return;
+    }
+    const file = resolveServed(root, req.url ?? "/");
+    if (typeof file === "number") {
+      res.writeHead(file, { "Content-Type": "text/plain; charset=utf-8" }).end(`${file}\n`);
+      return;
+    }
+    const body = readFileSync(file);
+    res.writeHead(200, {
+      "Content-Type": TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
+      "Content-Length": body.length,
+      "Cache-Control": "no-store",
+    });
+    res.end(req.method === "HEAD" ? undefined : body);
+  });
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve({ server, url: `http://127.0.0.1:${server.address().port}/` }));
+  });
+}
+
+const USAGE = `Use: sdlc-kit [config|items] [--json] | sdlc-kit show <${Object.keys(BUNDLED).join("|")}> | sdlc-kit kit-repo <plugin|path> [--json] | sdlc-kit serve <dir>`;
 
 export function main(argv, { root = projectRoot(), out = console.log, configDir } = {}) {
   const json = argv.includes("--json");
@@ -269,6 +351,21 @@ export function main(argv, { root = projectRoot(), out = console.log, configDir 
       return 2;
     }
     out(text.trimEnd());
+    return 0;
+  }
+  if (cmd === "serve") {
+    const dir = words[1];
+    if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) {
+      out(`sdlc-kit: serve needs a folder; "${dir ?? ""}" is not one. ${USAGE}`);
+      return 2;
+    }
+    serveFolder(dir).then(
+      ({ url }) => out(`serving ${dir} at ${url} (stop the process to end it)`),
+      (err) => {
+        out(`sdlc-kit: serve failed: ${err.message}`);
+        process.exitCode = 1;
+      },
+    );
     return 0;
   }
   const config = resolveConfig(root, readKit(root));
