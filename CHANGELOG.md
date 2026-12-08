@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-08 — twenty-fourth `stable`
+
+`stable` points at the commit that adds this entry. Chat rules fit the desktop app, lighter SDLC item records with scoped verifier reruns, and a mock gate for UI-heavy intents
+
 - session: `/close-out` no longer archives a session while a child the user started has not landed. The archive rule named only a child still working or one that landed after the push, so a parent was archived while its started child waited on the user; a child waiting on the user now holds the archive too, and the resume names it for the user to decide.
 - core: `kit tools` clears a Homebrew copy that sits where `npm install -g` writes a tool's bin before it installs. With Homebrew's node, npm's prefix is `/opt/homebrew`, so a Homebrew `fallow` link into `Cellar/` stopped the Fallow 3.54.0 install with `EEXIST`, and the clean-up that would have run `brew uninstall` only runs after an install. It asks first (`--yes` answers), the dry run names it, and a copy in any other folder keeps the install-then-clear order. A failed install now prints `FAIL` with the path npm could not write and the command that frees it, never a bare `failed`.
 - core: `kit tools` tells a copy's owner by what its link points at, not by the folder it sits in. With Homebrew's node, npm's own links sit in `/opt/homebrew/bin` beside Homebrew's, so the clean-up and the shadowed-copy fix took npm's copy for Homebrew's and named `brew uninstall` for it; a link into `lib/node_modules/` now reads as npm's and one into `Cellar/` as Homebrew's, wherever it sits.
