@@ -295,12 +295,12 @@ function resolveServed(root, rawPath) {
     return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
   };
   if (!inside(file)) return 403;
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   if (!existsSync(file)) return 404;
-  // A link inside the folder that points out of it is refused too.
+  // A link inside the folder that points out of it (an index.html too) is refused.
   file = realpathSync(file);
   if (!inside(file)) return 403;
-  if (statSync(file).isDirectory()) file = join(file, "index.html");
-  return existsSync(file) && statSync(file).isFile() ? file : 404;
+  return statSync(file).isFile() ? file : 404;
 }
 
 /**

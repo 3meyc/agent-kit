@@ -75,7 +75,12 @@ Impact check (grep, no CodeGraph index): `rg -n "listItems|formatItems"` → `sd
   Evidence: `node plugins/sdlc/bin/sdlc-kit serve <scratch>/mock-dry-run` → URL printed; in the
   pane the empty-state toggle, the link to the detail screen and its Save all reacted; stopped.
 
-Commits: steps 1–2, 3–6 and 7–8 are the three work batches.
+- [x] 9. Correction (simplifier finding): `serve` resolved a folder's `index.html` after the
+  real-path check, so an `index.html` linking out of the folder was served (O4).
+  Files: `sdlc-kit.mjs`, `tests/sdlc-kit.test.mjs`. Check: `node --test tests/sdlc-kit.test.mjs`.
+  Evidence: new `/linked-index/` case red before the fix (200, expected 403), 20/20 pass after.
+
+Commits: steps 1–2, 3–6 and 7–8 are the three work batches; step 9 is its own.
 
 ## Proof
 

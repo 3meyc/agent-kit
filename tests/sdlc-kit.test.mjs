@@ -159,6 +159,9 @@ test("serve shows a mock folder on loopback and nothing outside it", async () =>
   let linked = true;
   try {
     symlinkSync(join(dir, "secret.txt"), join(site, "link.txt"));
+    // A folder whose index.html links out of the served folder.
+    mkdirSync(join(site, "linked-index"));
+    symlinkSync(join(dir, "secret.txt"), join(site, "linked-index", "index.html"));
   } catch {
     linked = false; // Windows without the right to make links
   }
@@ -180,7 +183,10 @@ test("serve shows a mock folder on loopback and nothing outside it", async () =>
     const head = await raw(url, "/", "HEAD");
     assert.equal(head.status, 200);
     assert.equal(head.body, "");
-    if (linked) assert.equal((await raw(url, "/link.txt")).status, 403);
+    if (linked) {
+      assert.equal((await raw(url, "/link.txt")).status, 403);
+      assert.equal((await raw(url, "/linked-index/")).status, 403);
+    }
   } finally {
     server.close();
     rmSync(dir, { recursive: true, force: true });
