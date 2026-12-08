@@ -117,3 +117,7 @@ Commits: steps 1–2, 3–6 and 7–8 are the three work batches; steps 9 and 10
   - R2. nit: a server error after start-up had no listener.
   - R3. nit: status matched plan rows before a pending mock.
   - R4. nit: several `sdlc-ext-mock` skills would each build a mock.
+- Security review (host `security-review`, fresh sub-agent on `dev...HEAD`): no finding at or
+  above confidence 8. Traversal (POSIX and win32 forms, encoded, null byte), outward links,
+  methods, reachability and XSS checked clean. DNS rebinding (no Host check) rated low,
+  confidence 3: only the throwaway mock folder is reachable, at a random port; left as is.
