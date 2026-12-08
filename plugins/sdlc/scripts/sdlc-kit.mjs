@@ -4,13 +4,14 @@
 //   sdlc-kit show <document>     a document bundled with the plugin (workflow, templates, contracts)
 //   sdlc-kit kit-repo <plugin|path> [--json]  the GitHub repository a kit gap is opened in
 //   sdlc-kit serve <dir>         serve a folder (a UI mock) on 127.0.0.1 until stopped
+//   sdlc-kit stats [--since <YYYY-MM[-DD]>] [--json]  per-month process stats from git and the archive
 // Called through bin/sdlc-kit (on the Bash PATH while the plugin is enabled). Node built-ins only.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { projectRoot } from "../lib/hook-utils.mjs";
+import { isProcessPath, projectRoot } from "../lib/hook-utils.mjs";
 import { KIT_COMMANDS, KIT_DEFAULTS, KIT_FILE } from "../lib/kit-config.mjs";
 import { formatKitRepo, kitRepo } from "../lib/kit-repo.mjs";
 
@@ -264,6 +265,156 @@ export function show(name, pluginRoot = PLUGIN_ROOT) {
   return readFileSync(join(pluginRoot, rel), "utf8");
 }
 
+/** Product paths when `kit.json` `stats.productPaths` is not set. */
+export const DEFAULT_PRODUCT_PATHS = Object.freeze(["src/"]);
+
+/** Whether a repo-relative path is one of `roots` (a folder, written with or without `/`, or a file). */
+function underAny(path, roots) {
+  return roots.some((root) => {
+    const bare = root.replace(/\/+$/, "");
+    return bare !== "" && (path === bare || path.startsWith(`${bare}/`));
+  });
+}
+
+/**
+ * `kit.json` `stats.productPaths` as a list, else `DEFAULT_PRODUCT_PATHS`; and the process paths:
+ * the docs, decisions, recipes, evolution, ledger and `<sdlc>` folders, plus the agent layer
+ * (`isProcessPath`: CLAUDE.md, AGENTS.md, kit.json, `.claude/…`).
+ * @param {Record<string, any>} kit @param {Record<string, string>} paths
+ */
+export function statsPaths(kit, paths) {
+  const listed = kit?.stats?.productPaths;
+  const product = Array.isArray(listed) && listed.some((p) => typeof p === "string" && p.trim()) ? listed.filter((p) => typeof p === "string" && p.trim()) : [...DEFAULT_PRODUCT_PATHS];
+  const process = ["docs", "decisions", "recipes", "evolution", "ledger", "sdlc"].map((key) => paths[key]).filter(Boolean);
+  return { product, process };
+}
+
+/**
+ * One commit's kind: `product` when it touches a product path; else `process` when its subject is
+ * a `chore` or every file is a process path; else `other`.
+ * @param {{ subject: string, files: string[] }} commit @param {{ product: string[], process: string[] }} roots
+ */
+export function commitKind({ subject, files }, roots) {
+  if (files.some((file) => underAny(file, roots.product))) return "product";
+  if (/^chore(\(|!|:)/.test(subject)) return "process";
+  if (files.length > 0 && files.every((file) => underAny(file, roots.process) || isProcessPath(file))) return "process";
+  return "other";
+}
+
+/**
+ * Non-merge commits reachable from HEAD, oldest last, as `{ month, subject, files }`; `since` is
+ * passed to `git log --since`. @param {string} root @param {string | null} since
+ */
+export function readCommits(root, since, run = git) {
+  const args = ["log", "--no-merges", "--format=%x1e%aI%x1f%s", "--name-only"];
+  if (since) args.push(`--since=${since}`);
+  const out = run(root, args);
+  if (out === null) return [];
+  return out
+    .split("\x1e")
+    .filter((chunk) => chunk.trim())
+    .map((chunk) => {
+      const [head, ...rest] = chunk.split("\n");
+      const [date, subject = ""] = head.split("\x1f");
+      return { month: date.slice(0, 7), subject, files: rest.map((line) => line.trim()).filter(Boolean) };
+    });
+}
+
+/** Lines of a Markdown text outside fenced code blocks and HTML comments. @param {string} text */
+function proseLines(text) {
+  const lines = [];
+  let fence = false;
+  for (const line of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    else if (!fence) lines.push(line);
+  }
+  return lines;
+}
+
+const DEVIATION = /^\s*[-*]\s+(?:D\d+\.\s+)?\**(IMPROVED|FORCED|BLOCKED)\b/;
+const STEP = /^\s*[-*]\s+\[[ xX]\]\s/;
+const VERDICT_FAIL = (line) => /\bverif/i.test(line) && /\bFAIL\b/.test(line);
+/** A line that starts something (a heading, list item or paragraph), not a wrapped continuation. */
+const STARTS = (line) => /^(?:#|\S|\s*[-*]\s|\s*\d+\.\s)/.test(line);
+
+/**
+ * What one archived item's records say, by heuristics that hold across the record formats kit
+ * versions wrote: verifier `FAIL` verdicts (lines in plan.md or evidence.md naming a verifier or
+ * verification and `FAIL`, deduplicated by the revision they name), correction steps (plan
+ * checkboxes that say "correction" or record a verifier FAIL) and deviations by type.
+ * @param {string} plan @param {string} [evidence]
+ */
+export function itemCounts(plan, evidence = "") {
+  const counts = { fails: 0, corrections: 0, IMPROVED: 0, FORCED: 0, BLOCKED: 0 };
+  const failKeys = new Set();
+  for (const [file, text] of [["plan", plan ?? ""], ["evidence", evidence ?? ""]]) {
+    for (const line of proseLines(text)) {
+      const deviation = DEVIATION.exec(line);
+      if (deviation) {
+        if (file === "plan") counts[deviation[1]] += 1;
+        continue;
+      }
+      if (file === "plan" && STEP.test(line) && (/\bcorrections?\b/i.test(line) || VERDICT_FAIL(line))) counts.corrections += 1;
+      if (STARTS(line) && VERDICT_FAIL(line)) failKeys.add(/\b[0-9a-f]{7,40}\b/.exec(line)?.[0] ?? line.trim().toLowerCase());
+    }
+  }
+  counts.fails = failKeys.size;
+  return counts;
+}
+
+/**
+ * Per-month process stats from git and `<sdlc>/archive/`, read-only. An archived item counts in
+ * the month its folder name starts with (`YYYY-MM-DD-<slug>`), with its verdicts, corrections and
+ * deviations. @param {string} root @param {{ since?: string | null, kit?: Record<string, any>, paths?: Record<string, string> }} [options]
+ */
+export function collectStats(root, { since = null, kit = {}, paths = DEFAULT_PATHS } = {}, run = git) {
+  const roots = statsPaths(kit, paths);
+  /** @type {Map<string, Record<string, number>>} */
+  const months = new Map();
+  const row = (month) => {
+    if (!months.has(month)) months.set(month, { product: 0, process: 0, other: 0, archived: 0, fails: 0, corrections: 0, IMPROVED: 0, FORCED: 0, BLOCKED: 0 });
+    return months.get(month);
+  };
+  for (const commit of readCommits(root, since, run)) row(commit.month)[commitKind(commit, roots)] += 1;
+  const archive = join(root, paths.sdlc, ARCHIVE_DIR);
+  for (const name of subdirs(archive)) {
+    const date = /^(\d{4}-\d{2})-\d{2}-/.exec(name);
+    if (!date || (since && name.slice(0, since.length) < since)) continue;
+    const counts = itemCounts(readMaybe(join(archive, name, "plan.md")) ?? "", readMaybe(join(archive, name, "evidence.md")) ?? "");
+    const target = row(date[1]);
+    target.archived += 1;
+    for (const [key, value] of Object.entries(counts)) target[key] += value;
+  }
+  const list = [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, counts]) => ({ month, ...counts }));
+  return { since, productPaths: roots.product, processPaths: roots.process, months: list };
+}
+
+const STAT_COLUMNS = [
+  ["product", "Product commits"],
+  ["process", "Process commits"],
+  ["other", "Other commits"],
+  ["archived", "Items archived"],
+  ["fails", "Verifier FAIL"],
+  ["corrections", "Correction steps"],
+  ["IMPROVED", "IMPROVED"],
+  ["FORCED", "FORCED"],
+  ["BLOCKED", "BLOCKED"],
+];
+
+export function formatStats(stats) {
+  const lines = [`process stats${stats.since ? ` since ${stats.since}` : ""} (product paths: ${stats.productPaths.join(", ")})`];
+  if (stats.months.length === 0) return [...lines, "(no commits or archived items)"].join("\n");
+  lines.push(`| Month | ${STAT_COLUMNS.map(([, label]) => label).join(" | ")} |`);
+  lines.push(`| --- |${" ---: |".repeat(STAT_COLUMNS.length)}`);
+  const total = Object.fromEntries(STAT_COLUMNS.map(([key]) => [key, 0]));
+  for (const month of stats.months) {
+    lines.push(`| ${month.month} | ${STAT_COLUMNS.map(([key]) => month[key]).join(" | ")} |`);
+    for (const [key] of STAT_COLUMNS) total[key] += month[key];
+  }
+  lines.push(`| Total | ${STAT_COLUMNS.map(([key]) => total[key]).join(" | ")} |`);
+  return lines.join("\n");
+}
+
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".htm": "text/html; charset=utf-8",
@@ -348,12 +499,26 @@ export function serveFolder(dir, { port = 0 } = {}) {
   });
 }
 
-const USAGE = `Use: sdlc-kit [config|items] [--json] | sdlc-kit show <${Object.keys(BUNDLED).join("|")}> | sdlc-kit kit-repo <plugin|path> [--json] | sdlc-kit serve <dir>`;
+const USAGE = `Use: sdlc-kit [config|items] [--json] | sdlc-kit show <${Object.keys(BUNDLED).join("|")}> | sdlc-kit kit-repo <plugin|path> [--json] | sdlc-kit serve <dir> | sdlc-kit stats [--since <YYYY-MM[-DD]>] [--json]`;
 
 export function main(argv, { root = projectRoot(), out = console.log, configDir } = {}) {
   const json = argv.includes("--json");
-  const words = argv.filter((a) => !a.startsWith("-"));
+  const sinceAt = argv.indexOf("--since");
+  const since = sinceAt === -1 ? null : (argv[sinceAt + 1] ?? "");
+  const words = argv.filter((a, i) => !a.startsWith("-") && !(sinceAt !== -1 && i === sinceAt + 1));
   const cmd = words[0] ?? "config";
+  if (cmd === "stats") {
+    if (since !== null && !/^\d{4}-\d{2}(-\d{2})?$/.test(since)) {
+      out(`sdlc-kit: --since takes a date as YYYY-MM or YYYY-MM-DD, not "${since}". ${USAGE}`);
+      return 2;
+    }
+    const kitResult = readKit(root);
+    // git reads a bare `YYYY-MM` as no date at all and lists nothing; start the month on its first day.
+    const from = since && since.length === 7 ? `${since}-01` : since;
+    const stats = collectStats(root, { since: from, kit: kitResult.data, paths: resolveConfig(root, kitResult).paths });
+    out(json ? JSON.stringify(stats, null, 2) : formatStats(stats));
+    return 0;
+  }
   if (cmd === "kit-repo") {
     const result = kitRepo(words[1] ?? "", configDir ? { root, dir: configDir } : { root });
     out(json ? JSON.stringify(result, null, 2) : formatKitRepo(result));

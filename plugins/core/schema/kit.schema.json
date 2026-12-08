@@ -131,6 +131,21 @@
       "description": "Shared summary files only the main session edits: roadmaps, a changelog's Unreleased lines, release notes, backlog ticks. A sub-session leaves them alone and lists the edit it owes in its own ledger record's `## Next`; the parent writes it at `/close-siblings`, after the merges. Top-level `<paths.sdlc>/*.md` files follow the same rule without being listed.",
       "examples": [["CHANGELOG.md", "docs/roadmap*.md"]]
     },
+    "stats": {
+      "type": "object",
+      "description": "What `sdlc-kit stats` counts as product work.",
+      "additionalProperties": false,
+      "properties": {
+        "productPaths": {
+          "type": "array",
+          "description": "Folders (with or without a trailing `/`) or files, relative to the repo root, whose commits count as product commits. Default `[\"src/\"]`.",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true,
+          "examples": [["src/", "e2e/"]]
+        }
+      }
+    },
     "regenerate": {
       "type": "array",
       "description": "Generated files a merge conflict never resolves by hand: `worktree-flow regenerate` keeps this branch's side of each conflicted file a rule matches, runs the rule's command from the repo root, and stages the result.",

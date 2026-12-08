@@ -7,6 +7,7 @@
     "check": "npm run check",
     "test": "npm test"
   },
+  "stats": { "productPaths": ["plugins/", "shared/", "bin/"] },
   "regenerate": [
     { "match": ["plugins/*/lib/**", "plugins/core/schema/kit.schema.json"], "command": "npm run vendor" }
   ],

@@ -63,7 +63,8 @@ use plain numbers.
 their defaults; `sdlc-kit items` lists the work items; `sdlc-kit show <name>` prints the
 plugin's workflow, templates and contracts; `sdlc-kit kit-repo <plugin>` names the GitHub repo a
 kit gap is opened in (`docs/changing.md`, Reporting a gap); `sdlc-kit serve <dir>` serves a mock
-folder on `127.0.0.1`, to loopback names only, until stopped. A project without `kit.json` gets the defaults.
+folder on `127.0.0.1`, to loopback names only, until stopped; `sdlc-kit stats` reports process
+numbers per month (Process stats, below). A project without `kit.json` gets the defaults.
 
 | ID | Field | Default | Used for |
 | --- | --- | --- | --- |
@@ -76,6 +77,26 @@ folder on `127.0.0.1`, to loopback names only, until stopped. A project without 
 | 7 | `commands.check`, `lint`, `test`, `build` | none (step skipped) | Step checks, Proof and the finish gate |
 | 8 | `commands.commit`, `commitAudit` | none | Commit flow when the `session` plugin is not enabled |
 | 9 | `ledger` | `false` | Whether follow-ups go to the session record's `## Next` |
+| 10 | `stats.productPaths` | `["src/"]` | Folders or files whose commits `sdlc-kit stats` counts as product work |
+
+## Process stats
+
+`sdlc-kit stats [--since <YYYY-MM[-DD]>] [--json]` measures the process, read-only, from git and
+`<paths.sdlc>/archive/`. One row per month:
+
+| ID | Column | Counted from |
+| --- | --- | --- |
+| 1 | Product commits | Non-merge commits that touch a `stats.productPaths` entry |
+| 2 | Process commits | The rest of those that are a `chore`, or touch only process paths: `paths.docs`, `decisions`, `recipes`, `evolution`, `ledger`, `sdlc`, and the agent layer (`CLAUDE.md`, `AGENTS.md`, `kit.json`, `.claude/…`) |
+| 3 | Other commits | Everything else (tests outside the product paths, build scripts) |
+| 4 | Items archived | Archive folders, in the month their name starts with (`YYYY-MM-DD-<slug>`) |
+| 5 | Verifier FAIL | Lines in an archived plan or evidence that name a verifier or verification and `FAIL`, one per revision they name |
+| 6 | Correction steps | Plan checkboxes that say "correction" or record a verifier FAIL |
+| 7 | IMPROVED, FORCED, BLOCKED | Deviation lines of each type |
+
+Columns 5 to 7 count in the item's archive month. Records written by older kit versions use other
+wordings, so these are trends, not exact counts; a month with many FORCED deviations or FAIL
+verdicts is the one to read.
 
 ## With and without the session plugin
 
