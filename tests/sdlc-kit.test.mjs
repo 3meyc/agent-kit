@@ -196,6 +196,33 @@ test("intent and plan accept and commit on one answer", () => {
   assert.doesNotMatch(workflow, /disable-model-invocation/);
 });
 
+const flat = (text) => text.replace(/\s+/g, " ");
+const skill = (name) => flat(readFileSync(new URL(`${name}/SKILL.md`, SKILLS), "utf8"));
+// Names only the missing wording, not the whole document, when a rule's text goes.
+const has = (text, pattern) => assert.ok(pattern.test(text), `missing: ${pattern}`);
+
+test("O1: the intent states the current agreement and a decision's why has one home", () => {
+  const workflow = flat(show("workflow"));
+  has(workflow, /rewrites the affected outcome, case or constraint in place/);
+  has(workflow, /no "\(amended\)" or "\(added <date>\)" markers/);
+  has(workflow, /`\(why: ledger <id8>\)`/);
+  has(workflow, /otherwise one clause beside the intent line/);
+  has(workflow, /amendment markers, long Deviations, per-step commits and inline evidence/);
+  has(skill("build"), /rewrite the affected intent line in place/);
+});
+
+test("O2: one line per Deviation and per step's evidence", () => {
+  const workflow = flat(show("workflow"));
+  has(workflow, /under Deviations, one line each/);
+  has(workflow, /a step's evidence is one line \(command → result\)/);
+  const plan = flat(show("plan-template"));
+  has(plan, /One line each/);
+  has(plan, /Evidence: one line/);
+  has(skill("plan"), /one line per material departure/);
+  has(skill("build"), /one line in the plan per step/);
+  has(skill("finish"), /one Deviation line/);
+});
+
 test("main prints config by default and rejects an unknown command", () => {
   const dir = scratch();
   try {

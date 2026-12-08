@@ -104,16 +104,28 @@ when it is enabled, and extension skills an overlay kit or the project supplies.
 - Approval covers the document, its linked item artifacts and their commit. Resolve material
   open choices first. Save accepted decisions once; later stages do not request the same
   approval again.
+- **The intent states the current agreement.** A behaviour decision taken after acceptance
+  rewrites the affected outcome, case or constraint in place, with no "(amended)" or
+  "(added <date>)" markers: git keeps the earlier wording. The decision's why, with the options
+  rejected, has one home: the session ledger's Decisions when `kit.json` sets `ledger: true`,
+  named from the intent line as `(why: ledger <id8>)` (the record id, which survives the
+  ledger's archive); otherwise one clause beside the intent line. The plan, its Deviations and
+  the review point to the label instead of restating either.
 - A correction updates affected current documents and unfinished steps together. Preserve
   completed evidence and add a correction step for completed work. Record material departures
-  under Deviations: `IMPROVED`, `FORCED`, or `BLOCKED`, with reason and affected steps.
-  Close a blocker with `resolved: <evidence>`. Recheck affected results before claiming done.
+  under Deviations, one line each: `IMPROVED`, `FORCED` or `BLOCKED`, the step, what changed,
+  and the label that holds the decision (`O2`, a Design-notes line); never retell the decision
+  there. Close a blocker with `resolved: <evidence>`. Recheck affected results before claiming
+  done.
 - Keep older items usable without compulsory rewriting: existing numbered requirements,
-  inline scenarios, older file sets and commit-body red evidence remain valid. Read legacy
-  correction steps wherever recorded; current instructions must identify superseded choices.
-  Missing newly introduced sections alone is not a defect.
+  inline scenarios, older file sets and commit-body red evidence remain valid, and so do the
+  amendment markers, long Deviations, per-step commits and inline evidence of older items. Read
+  legacy correction steps wherever recorded; current instructions must identify superseded
+  choices. Missing newly introduced sections alone is not a defect.
 - Report the result, material open decisions or blockers, artifact links and next invocation.
-  Evidence states the command, observed result and revision; link long output. A skipped or
+  Evidence states the command, observed result and revision; link long output. In the plan, a
+  step's evidence is one line (command → result); longer output, red-phase runs and verifier
+  findings go to the item's `evidence.md`, linked from the step. A skipped or
   unavailable check is not a pass, and a manual check the user has not reported yet is a
   pending gate. Run checks sharing mutable resources sequentially.
 
@@ -158,7 +170,7 @@ The stages say "project policy" or "project checks"; each concern resolves as fo
 | Close-out | **With `session`**: its `/close-out` after the archive (done / follow-up / not-done resume, follow-up sessions, landing on the user's one answer). **Without it**: a short done / follow-up / not-done resume in chat; merging into the base and pushing are separate questions, each on the user's word |
 | Follow-ups | **With `session` and `kit.json` `ledger: true`**: the session record's `## Next`. Otherwise the close-out resume. A follow-up for a kit is a kit gap (next row), not a `## Next` item |
 | Kit gaps | A fix owed to a file a kit supplies (a recipe, skill, hook, rule or script under the plugin cache) goes to that kit's GitHub issues, never to a numbered list in the plan or the ledger. 1. `sdlc-kit kit-repo <plugin or kit file path>` names the repo from the plugin's marketplace source. 2. Draft by the kit's `kit-gap` template: title `<plugin>: <the gap>`; body sections Plugin, File, What happens, What should happen, Found in. A public kit's issue describes the project generically (stack, plugins, stage), never by name, link or domain detail. 3. Show the drafts and, on the user's word, `gh issue create --repo <owner/repo> --label kit-gap --title … --body-file <draft in the session's scratch folder>`; a label the repo lacks is dropped and the report says so. Record each `owner/repo#n` in the plan's Review or Deviations. 4. When `kit-repo` names no repo, `gh` is missing or signed out, or `gh repo view <owner/repo>` fails, the gap goes to Follow-ups instead with its drafted title and that reason, for a later session to open |
-| Records | `<sdlc>/<slug>/` is the agreed plan. With `session` and a ledger, the ledger record of each session names the slug and links the two |
+| Records | `<sdlc>/<slug>/` is the agreed plan. With `session` and a ledger, the ledger record of each session names the slug and links the two, and its Decisions hold the why the intent names as `ledger <id8>` (section 4) |
 | Spec stage | Not used by default. A feature that needs a separate `spec.md` may add one by hand with the same lifecycle fields; later stages read it "if present" |
 | Independent passes | `sdlc:simplifier` and `sdlc:verifier` agents of this plugin; the finish review uses the host `code-review` skill, adding `security-review` when a trust boundary moves. When an agent is unavailable, run the same contract in a fresh session by hand and paste the verdict into the item's evidence |
 | Host shell | Follow the host shell rules in force (the `core` plugin's, if enabled). Prefer commands that work on every host the project supports |

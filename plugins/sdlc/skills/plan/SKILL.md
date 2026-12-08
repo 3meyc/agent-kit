@@ -66,8 +66,8 @@ implementation:
   session for the project's required gates and environments, and include what they name. A
   manual observation names who reports it; until reported it is a pending gate. Where commands
   do not apply, name the observation that proves completion.
-- **Deviations:** initially empty. During build, record material departures and their effects;
-  put lengthy execution evidence in an optional `evidence.md` linked from the relevant entry.
+- **Deviations:** initially empty. During build, one line per material departure (workflow
+  section 4); lengthy execution evidence goes to an optional `evidence.md`.
 
 For a fix, plan a reproducing test that fails before the fix and passes afterward; keep both in
 one work batch. For a refactor, preserve behavioral assertions and map relocated tests. Add

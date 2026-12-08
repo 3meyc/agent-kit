@@ -61,10 +61,11 @@ are kept.
 Each step is one work batch and one commit; its check is `npm test` with the step's new tests
 seen failing before the text change.
 
-- [ ] 1. Records: decisions and Deviations (O1, O2, C4, C5, C6).
+- [x] 1. Records: decisions and Deviations (O1, O2, C4, C5, C6).
       Files: `workflow.md` section 4 and Records row, `plan/SKILL.md` Deviations bullet,
       `build/SKILL.md` evidence and Changes and blockers, `finish/SKILL.md` Independent review 3,
       plan template, tests. Check: `npm test` → the O1 and O2 tests pass.
+      Evidence: O1, O2 red before the wording (2 of 2 failed), then `npm test` → 903 pass, 0 fail.
 - [ ] 2. Scoped verifier reruns (O3, C1, C2).
       Files: `verification.md` Checks 2, `finish/SKILL.md` Verification gate 1, tests. Check:
       `npm test` → the O3 test and the gates test pass.

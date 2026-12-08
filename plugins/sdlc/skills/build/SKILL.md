@@ -40,9 +40,9 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 2. Run the step's check and applicable project checks (`kit.json` `commands`). Preserve
    behavioral assertions; explain any correction to an incorrect test. Never weaken a test to
    pass.
-3. Retain concise evidence: command, expected and observed result, and useful output.
-   Put substantial output and red-phase evidence in optional `evidence.md`, linked from
-   the plan. Existing red-phase evidence in commit bodies remains valid.
+3. Retain concise evidence: one line in the plan per step (command → result). Put longer
+   output and red-phase evidence in optional `evidence.md`, linked from the step. Existing
+   red-phase evidence in commit bodies remains valid.
 4. Keep documents current in the same step: a new or renamed domain term, enum value or
    identifier updates the glossary; a recipe that proved wrong or incomplete is fixed when it
    is the project's own, and opened as an issue in its kit when a kit supplies it (workflow
@@ -59,11 +59,12 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 
 ## Changes and blockers
 
-- Record an `IMPROVED` or `FORCED` deviation with the reason, evidence, and affected
-  steps. Update future steps and linked documents when the implementation changes them.
-- Keep completed steps and their evidence historical; append corrections. A changed
-  implementation may preserve scope, but changed behavior or acceptance criteria need
-  existing or new user authorization before updating the affected agreement.
+- A changed implementation may preserve scope; changed behavior or acceptance criteria need
+  existing or new user authorization. Then rewrite the affected intent line in place and give
+  the decision's why its one home (workflow section 4), add a correction step for completed
+  work, and record one `IMPROVED` or `FORCED` Deviation line naming the label. Update future
+  steps when the implementation changes them.
+- Keep completed steps and their evidence historical; append corrections.
 - For a blocker, keep the step unchecked and record `BLOCKED`: reason, impact, and
   what resolves it. Commit only the owned record change when permitted; preserve
   unfinished implementation edits. Continue independent authorized steps where useful.

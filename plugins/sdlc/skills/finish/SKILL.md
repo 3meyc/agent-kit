@@ -74,8 +74,8 @@ unfinished work precisely; preserve unrelated edits and report any gate still pe
    external actions. Use project-defined checks when relevant and available. When the plan
    models shared state, the review checks each interleaving and entry point against the code,
    and build's adversarial review is in evidence; a missing one is a finding.
-3. Address substantiated findings within authorized scope. Record material deviations,
-   update affected documents, run appropriate checks, and commit owned fixes by the commit
+3. Address substantiated findings within authorized scope. Record a material deviation as
+   one Deviation line (workflow section 4), update affected documents, run appropriate checks, and commit owned fixes by the commit
    flow. Explain disputed findings and seek decisions only when necessary.
 4. Preserve the review result and finding dispositions for the verifier. Record reusable
    project lessons (a decision record, a recipe, a glossary term, a project rule) only when

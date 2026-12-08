@@ -25,7 +25,8 @@ status: draft
 
 <!-- - [ ] 1. Outcome and intent labels (O1, C1 …).
        Files: paths. Check: command/observation -> expected result.
-     Add material dependencies or risks beside the step. Keep completed steps stable. -->
+     Add material dependencies or risks beside the step. Keep completed steps stable.
+     Evidence: one line per step once done (command -> result); longer goes to evidence.md. -->
 
 ## Proof
 
@@ -36,5 +37,6 @@ status: draft
 
 ## Deviations
 
-<!-- Leave empty until implementation. IMPROVED/FORCED/BLOCKED — change or blocker, reason,
-     affected steps and evidence link. Close a blocker with resolved: evidence. -->
+<!-- Leave empty until implementation. One line each: IMPROVED/FORCED/BLOCKED — step — what
+     changed — the label that holds the decision (O2, a Design-notes line). Close a blocker
+     with resolved: evidence. -->
