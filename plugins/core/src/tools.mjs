@@ -84,11 +84,18 @@ export function releaseAsset(spec, platform = process.platform, arch = process.a
   };
 }
 
-/** `sha256  name` lines of a checksums file, by asset name. Pure. @param {string} text */
+/**
+ * A checksums file's sums, by asset name: `sha256  name` lines, and the `certutil -hashfile`
+ * form (`SHA256 hash of [file: ]name:` then the hex, its bytes spaced in older Windows), which
+ * ripgrep's Windows `.sha256` files carry. Pure. @param {string} text
+ */
 export function parseChecksums(text) {
   /** @type {Map<string, string>} */
   const sums = new Map();
   for (const match of text.matchAll(/^([0-9a-f]{64})\s+\*?(\S+)\s*$/gim)) sums.set(match[2], match[1].toLowerCase());
+  for (const match of text.matchAll(/hash of (?:file: )?(\S+):\s*\r?\n\s*((?:[0-9a-f]{2} ?){32})\s*$/gim)) {
+    sums.set(match[1], match[2].replaceAll(" ", "").toLowerCase());
+  }
   return sums;
 }
 

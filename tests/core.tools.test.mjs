@@ -120,6 +120,14 @@ describe("kit tools helpers", () => {
     assert.equal(parseChecksums(`${sum}  rtk.zip\n${"b".repeat(64)} *other.tar.gz\n`).get("rtk.zip"), sum);
   });
 
+  it("reads certutil's form, as ripgrep's Windows .sha256 files carry it", () => {
+    const sum = "f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931";
+    const text = `SHA256 hash of ripgrep-16.0.0-x86_64-pc-windows-msvc.zip:\r\n${sum}\r\nCertUtil: -hashfile command completed successfully.\r\n`;
+    assert.equal(parseChecksums(text).get("ripgrep-16.0.0-x86_64-pc-windows-msvc.zip"), sum);
+    const spaced = `SHA256 hash of file: x.zip:\r\n${sum.toUpperCase().replace(/(..)(?!$)/g, "$1 ")}\r\n`;
+    assert.equal(parseChecksums(spaced).get("x.zip"), sum);
+  });
+
   it("lists PATH copies in shell order, PATHEXT first on Windows", () => {
     const files = new Set(["C:\\a\\fallow.CMD", "C:\\a\\fallow", "C:\\b\\fallow.EXE"]);
     const found = findOnPath("fallow", { platform: "win32", pathValue: "C:\\a;C:\\A;C:\\b", pathExt: ".EXE;.CMD", exists: (f) => files.has(f) });
