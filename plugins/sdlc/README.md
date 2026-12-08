@@ -63,7 +63,7 @@ use plain numbers.
 their defaults; `sdlc-kit items` lists the work items; `sdlc-kit show <name>` prints the
 plugin's workflow, templates and contracts; `sdlc-kit kit-repo <plugin>` names the GitHub repo a
 kit gap is opened in (`docs/changing.md`, Reporting a gap); `sdlc-kit serve <dir>` serves a mock
-folder on `127.0.0.1` until stopped. A project without `kit.json` gets the defaults.
+folder on `127.0.0.1`, to loopback names only, until stopped. A project without `kit.json` gets the defaults.
 
 | ID | Field | Default | Used for |
 | --- | --- | --- | --- |

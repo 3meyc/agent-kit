@@ -136,9 +136,9 @@ test("listItems reports committed and working state per item", () => {
 });
 
 // A raw request, so `..` reaches the server as sent (fetch would normalize it away).
-function raw(url, path, method = "GET") {
+function raw(url, path, method = "GET", headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = request(new URL(path, url), { method, path }, (res) => {
+    const req = request(new URL(path, url), { method, path, headers }, (res) => {
       let body = "";
       res.on("data", (c) => (body += c));
       res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body }));
@@ -180,6 +180,11 @@ test("serve shows a mock folder on loopback and nothing outside it", async () =>
     assert.equal((await raw(url, "/%E0%A4%A")).status, 400);
     assert.equal((await raw(url, "/missing.html")).status, 404);
     assert.equal((await raw(url, "/", "POST")).status, 405);
+    // A page on another name that resolves to 127.0.0.1 (DNS rebinding) is refused.
+    const port = new URL(url).port;
+    assert.equal((await raw(url, "/", "GET", { Host: `evil.example:${port}` })).status, 403);
+    assert.equal((await raw(url, "/", "GET", { Host: `localhost:${port}` })).status, 200);
+    assert.equal((await raw(url, "/", "GET", { Host: `LOCALHOST:${port}` })).status, 200);
     const head = await raw(url, "/", "HEAD");
     assert.equal(head.status, 200);
     assert.equal(head.body, "");

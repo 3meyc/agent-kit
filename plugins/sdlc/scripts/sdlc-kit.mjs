@@ -303,9 +303,13 @@ function resolveServed(root, rawPath) {
   return statSync(file).isFile() ? file : 404;
 }
 
+/** Loopback names a request may carry in its Host header; any other is a page on another name (DNS rebinding). */
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const loopbackHost = (host) => LOOPBACK_HOSTS.has((host ?? "").toLowerCase().replace(/:\d+$/, ""));
+
 /**
- * Serves `dir` on 127.0.0.1 (GET and HEAD only, never outside the folder, no caching so a
- * reload shows the latest edit). Resolves to `{ server, url }` once listening.
+ * Serves `dir` on 127.0.0.1 (GET and HEAD only, never outside the folder, only to a loopback
+ * Host, no caching so a reload shows the latest edit). Resolves to `{ server, url }` once listening.
  */
 export function serveFolder(dir, { port = 0 } = {}) {
   const root = realpathSync(dir);
@@ -315,6 +319,7 @@ export function serveFolder(dir, { port = 0 } = {}) {
       return;
     }
     const fail = (status) => res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" }).end(`${status}\n`);
+    if (!loopbackHost(req.headers.host)) return fail(403);
     let file;
     let body;
     try {
