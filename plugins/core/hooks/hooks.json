@@ -1,5 +1,5 @@
 {
-  "description": "agent-kit core: always-on rules and update check at session start, lint on edit, shell deletions snapshot, RTK command rewrite, CodeGraph worktree sync and prompt context. Switch one off per project with kit.json hooks.off.",
+  "description": "agent-kit core: always-on rules and update check at session start, a guard against editing kit-owned or generated files, lint on edit, shell deletions snapshot, RTK command rewrite, CodeGraph worktree sync and prompt context. Switch one off per project with kit.json hooks.off.",
   "hooks": {
     "SessionStart": [
       {
@@ -36,6 +36,16 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/shell-pre.mjs\"",
             "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/edit-guard.mjs\"",
+            "timeout": 10
           }
         ]
       },

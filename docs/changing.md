@@ -9,6 +9,8 @@ where the change goes, how to try it, and how it reaches every project.
 
 **Never fix a kit file inside a project.** Installed plugins live in Claude Code's plugin cache
 and are overwritten on the next update; a copy in the project shadows the kit and starts drift.
+The core plugin's `edit-guard` hook refuses an agent's edit to a path a kit owns in the project,
+and to a generated file a `kit.json` `regenerate` rule rebuilds.
 
 ## Where does the change go?
 

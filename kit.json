@@ -7,6 +7,9 @@
     "check": "npm run check",
     "test": "npm test"
   },
+  "regenerate": [
+    { "match": ["plugins/*/lib/**", "plugins/core/schema/kit.schema.json"], "command": "npm run vendor" }
+  ],
   "release": {
     "notes": ["CHANGELOG.md"]
   }
