@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.3.0
-last_verified: 2026-12-07
+version: 1.4.0
+last_verified: 2026-12-08
 ---
 
 # Як зростали функції
@@ -112,9 +112,15 @@ flowchart TD
     winTests --> flowMerge --> ledgerHolds --> discussionStyle --> leanChat
     leanChat --> workingTogether --> verifierPid --> machineSetup --> rideAlongs --> smokeDist
   end
+  subgraph r24["24-й stable, 12-08"]
+    appChat["[core] Правила чату пасують застосунку для комп'ютера<br/>кнопка Run на кожну команду, рядок статусу"]
+    slimRecords["[sdlc] Легші записи елемента<br/>одне місце для рішення, наступні проходи верифікатора читають нову різницю"]
+    mockGate["[sdlc] Макет для intent з вагомим UI<br/>проклікати одноразовий макет перед прийняттям"]
+    appChat --> slimRecords --> mockGate
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23
+  r21 --> r22 --> r23 --> r24
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -123,8 +129,8 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist core
-  class sdlcLessons,gapIssuesF,verifierPid sdlc
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat core
+  class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate sdlc
   class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether session
   class shortNames frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
@@ -182,6 +188,9 @@ flowchart TD
 | Leaner chat | 12-01 → 12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
 | Working together closes the session | 12-01 → 12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
 | The verifier stops only its own process | 2026-12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
-| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-08 | CHANGELOG 2026-12-07, двадцять третій `stable`; CHANGELOG 2026-12-08, двадцять четвертий `stable` (копії Homebrew) |
 | kit release names ride-alongs | 2026-12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
 | kit smoke-dist | 2026-12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
+| Chat rules fit the desktop app | 2026-12-08 | CHANGELOG 2026-12-08, двадцять четвертий `stable` |
+| Lighter item records | 2026-12-08 | CHANGELOG 2026-12-08, двадцять четвертий `stable` |
+| Mock gate for UI-heavy intents | 2026-12-08 | CHANGELOG 2026-12-08, двадцять четвертий `stable` |
