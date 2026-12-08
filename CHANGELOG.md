@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- core: the `codegraph-prompt` hook hands CodeGraph only the user's own words. The desktop app prepends a `<system-reminder>` with the worktree's name to a prompt, and its words matched symbols: a prompt that was a link and a process question once pulled about 5,000 characters of unrelated UI source because the worktree name held the word "role". Closed host blocks (`system-reminder`, IDE selections and diagnostics, side-session, CI and task notices, local-command output) are cut before CodeGraph runs and before its answer is shaped; a prompt with nothing else left runs nothing.
+
 ## 2026-12-08 — twenty-fourth `stable`
 
 `stable` points at the commit that adds this entry. Chat rules fit the desktop app, lighter SDLC item records with scoped verifier reruns, and a mock gate for UI-heavy intents

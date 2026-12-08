@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 import { dropWorktreeNotice, namesExactly, parseAnswer, pointerLine, sameWorktree, shapeAnswer } from "../plugins/core/hooks/codegraph-answer.mjs";
-import { run } from "../plugins/core/hooks/codegraph-prompt.mjs";
+import { run, userText } from "../plugins/core/hooks/codegraph-prompt.mjs";
 
 const NOTICE =
   "⚠ CodeGraph results below come from a different git worktree (/work/my-app/.claude/worktrees/w), not where you're working (/work/my-app) — they may reflect another branch, and symbols changed only here are missing. Run \"codegraph init -i\" here for a worktree-local index.\n\n";
@@ -194,5 +194,42 @@ describe("codegraph-prompt: run", () => {
     const prompt = "where is parseToken called?";
     const spawn = () => ({ status: 0, stdout: explore(prompt, { notice: true }), stderr: "" });
     assert.equal(run({ prompt, cwd: linked }, {}, { spawn, files: [], exists, realpath }), explore(prompt));
+  });
+
+  const REMINDER =
+    "<system-reminder>\nYou are operating in a git worktree.\nWorktree name: p2-role-shaped-ui-b43a61\n</system-reminder>\n";
+
+  it("hands CodeGraph the user's own text, without the host's reminder blocks", () => {
+    const payloads = [];
+    const spawn = (payload) => (payloads.push(JSON.parse(payload)), { status: 0, stdout: "", stderr: "" });
+    const prompt = "https://example.com/guide is this process worth it?";
+    run({ prompt: `${REMINDER}${prompt}`, cwd: linked, session_id: "s1" }, {}, { spawn, files: [], exists, realpath });
+    assert.deepEqual(payloads, [{ prompt, cwd: linked, session_id: "s1" }]);
+  });
+
+  it("shapes the answer against the user's text, so a reminder never names a symbol", () => {
+    const spawn = () => ({ status: 0, stdout: explore(CHAT), stderr: "" });
+    const out = run({ prompt: `<system-reminder>see plan.ts and parseToken</system-reminder>${CHAT}`, cwd: linked }, {}, { spawn, files: [], exists, realpath });
+    assert.equal(out, pointerLine(["parseToken", "TOKEN_TTL", "plan"]));
+  });
+
+  it("returns nothing, without running CodeGraph, when only host blocks remain", () => {
+    const spawn = () => assert.fail("CodeGraph must not run");
+    assert.equal(run({ prompt: `${REMINDER}  <ide_selection a="1">x</ide_selection>\n`, cwd: linked }, {}, { spawn, files: [], exists, realpath }), "");
+  });
+});
+
+describe("codegraph-prompt: userText", () => {
+  it("cuts every closed host block, with attributes, anywhere in the prompt", () => {
+    assert.equal(userText("<system-reminder>a</system-reminder>fix <ide_opened_file path=\"x\">y</ide_opened_file>the parser"), "fix the parser");
+  });
+
+  it("keeps an unclosed tag and any tag the host does not add", () => {
+    assert.equal(userText("<system-reminder> is a tag"), "<system-reminder> is a tag");
+    assert.equal(userText("render <Button>ok</Button>"), "render <Button>ok</Button>");
+  });
+
+  it("cuts blocks one by one, never across two of them", () => {
+    assert.equal(userText("<system-reminder>a</system-reminder>keep<system-reminder>b</system-reminder>"), "keep");
   });
 });

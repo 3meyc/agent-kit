@@ -11,6 +11,10 @@
  * CodeGraph runs in the session's working folder (its worktree check compares its own process
  * folder with the index root), and its answer is shaped by `codegraph-answer.mjs`: the full
  * source block only when the prompt names a matched symbol or file exactly, else one pointer line.
+ *
+ * The prompt CodeGraph sees is the user's own text: blocks the host wraps around it (a
+ * `<system-reminder>` with the desktop app's worktree note, IDE selections, event notices) are
+ * cut first, since their words matched unrelated symbols and pulled in pages of their source.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -24,6 +28,32 @@ export const HOOK_ID = "codegraph-prompt";
 export const OWN_HOOK = /(?:^|[\s"'/\\])codegraph(?:\.cmd)?["']?\s+prompt-hook\b/;
 const isWindows = process.platform === "win32";
 const TIMEOUT_MS = 15_000;
+
+/** Tags of blocks the host (CLI, desktop app, IDE) adds to a prompt; never the user's own words. */
+export const HOST_BLOCKS = [
+  "system-reminder",
+  "ide_selection",
+  "ide_opened_file",
+  "ide_diagnostics",
+  "side-sessions-event",
+  "ci-monitor-event",
+  "task-notification",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "command-name",
+  "command-message",
+];
+const HOST_BLOCK = new RegExp(`<(${HOST_BLOCKS.join("|")})(?:\\s[^>]*)?>[\\s\\S]*?</\\1\\s*>`, "g");
+
+/**
+ * The user's own text of a prompt: every closed host block (`HOST_BLOCKS`) cut, the rest trimmed.
+ * An opening tag with no closing one is left as written, since it may be the user's own text.
+ * @param {string} prompt
+ */
+export function userText(prompt) {
+  return prompt.replace(HOST_BLOCK, "").trim();
+}
 
 /**
  * The nearest folder at or above `dir` that holds a `.codegraph/` index, or null.
@@ -56,12 +86,14 @@ function runCodegraph(payload, cwd) {
  */
 export function run(input, config, { spawn = runCodegraph, files, exists = existsSync, realpath } = {}) {
   if (hookOff(HOOK_ID, config)) return "";
-  if (typeof input?.prompt !== "string" || input.prompt.trim() === "") return "";
+  if (typeof input?.prompt !== "string") return "";
+  const prompt = userText(input.prompt);
+  if (prompt === "") return "";
   const cwd = input.cwd ?? process.cwd();
   const root = indexedRoot(cwd, exists);
   if (!root) return "";
   if (ownHookPresent(OWN_HOOK, files ?? settingsFiles(rootFor(cwd)))) return "";
-  const result = spawn(JSON.stringify(input), resolve(cwd));
+  const result = spawn(JSON.stringify({ ...input, prompt }), resolve(cwd));
   if (result.error && /** @type {NodeJS.ErrnoException} */ (result.error).code === "ENOENT") return "";
   if (result.error) throw result.error;
   const stderr = String(result.stderr ?? "");
@@ -70,7 +102,7 @@ export function run(input, config, { spawn = runCodegraph, files, exists = exist
     throw new Error(stderr.trim().split(/\r?\n/)[0] || `codegraph prompt-hook exited ${result.status}`);
   }
   const same = sameWorktree(cwd, root, { exists, ...(realpath && { realpath }) });
-  return shapeAnswer(String(result.stdout ?? ""), input.prompt, { sameWorktree: same });
+  return shapeAnswer(String(result.stdout ?? ""), prompt, { sameWorktree: same });
 }
 
 if (isDirectRun(import.meta.url)) {
