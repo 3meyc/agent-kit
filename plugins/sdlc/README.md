@@ -100,7 +100,7 @@ empty point is skipped and reported.
 | 2 | `sdlc-ext-plan` | Plan | Gates and environments Proof must include (an extension build and reload, a manual smoke, an end-to-end suite) |
 | 3 | `sdlc-ext-preflight` | Finish | Static analysis against the comparison base, with introduced findings fixed |
 | 4 | `sdlc-ext-docs` | Finish | The documentation review against the comparison base; without one, `commands.check` |
-| 5 | `sdlc-ext-mock` | Intent | The clickable mock of a UI-heavy item's screens (a route in the project's UI harness, a component story); without one, a static page served by `sdlc-kit serve` |
+| 5 | `sdlc-ext-mock` | Intent | The clickable mock of a UI-heavy item's screens, built by the first such skill in name order only (a route in the project's UI harness, a component story); without one, a static page served by `sdlc-kit serve` |
 
 A skill whose description says `Main session only.` (a wide audit, a docs review) is skipped in a
 sub-session, which records it as `deferred to the parent: <skill>`; the parent's `/close-siblings`

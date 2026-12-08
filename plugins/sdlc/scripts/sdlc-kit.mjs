@@ -314,12 +314,17 @@ export function serveFolder(dir, { port = 0 } = {}) {
       res.writeHead(405, { Allow: "GET, HEAD" }).end();
       return;
     }
-    const file = resolveServed(root, req.url ?? "/");
-    if (typeof file === "number") {
-      res.writeHead(file, { "Content-Type": "text/plain; charset=utf-8" }).end(`${file}\n`);
-      return;
+    const fail = (status) => res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" }).end(`${status}\n`);
+    let file;
+    let body;
+    try {
+      // A file it cannot read, or one replaced between the checks, answers 500; the server stays up.
+      file = resolveServed(root, req.url ?? "/");
+      if (typeof file === "number") return fail(file);
+      body = readFileSync(file);
+    } catch {
+      return fail(500);
     }
-    const body = readFileSync(file);
     res.writeHead(200, {
       "Content-Type": TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
       "Content-Length": body.length,
@@ -329,7 +334,12 @@ export function serveFolder(dir, { port = 0 } = {}) {
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve({ server, url: `http://127.0.0.1:${server.address().port}/` }));
+    server.listen(port, "127.0.0.1", () => {
+      // Past start-up an error is logged, never left to stop the process.
+      server.off("error", reject);
+      server.on("error", (err) => console.error(`sdlc-kit serve: ${err.message}`));
+      resolve({ server, url: `http://127.0.0.1:${server.address().port}/` });
+    });
   });
 }
 

@@ -80,7 +80,15 @@ Impact check (grep, no CodeGraph index): `rg -n "listItems|formatItems"` → `sd
   Files: `sdlc-kit.mjs`, `tests/sdlc-kit.test.mjs`. Check: `node --test tests/sdlc-kit.test.mjs`.
   Evidence: new `/linked-index/` case red before the fix (200, expected 403), 20/20 pass after.
 
-Commits: steps 1–2, 3–6 and 7–8 are the three work batches; step 9 is its own.
+- [x] 10. Correction (finish review R1–R4): `serve` answers 500 on a file it cannot read and
+  logs later server errors instead of exiting; status routes `mock: pending` back whatever the
+  plan's state; only the first `sdlc-ext-mock` skill runs.
+  Files: `sdlc-kit.mjs`, `tests/sdlc-kit.test.mjs`, `intent/SKILL.md`, `status/SKILL.md`,
+  `workflow.md`, `README.md`, `README.uk.md`. Check: `npm run check`.
+  Evidence: mode-000 file case red before the fix (handler threw, test run hung), `npm run
+  check` → 910 pass, 0 fail, 1 skipped after.
+
+Commits: steps 1–2, 3–6 and 7–8 are the three work batches; steps 9 and 10 are their own.
 
 ## Proof
 
@@ -98,3 +106,14 @@ Commits: steps 1–2, 3–6 and 7–8 are the three work batches; step 9 is its 
   runs the gate (C2–C4 in use). Not a gate for this item's finish.
 
 ## Deviations
+
+## Review
+
+- Preflight: no `sdlc-ext-preflight` or `sdlc-ext-docs` skill listed; `npm run check` green.
+  Recipes and glossary: this repo has neither; no recurring task needs a recipe.
+- Simplifier (fresh agent): nothing to simplify; found the outward `index.html` link → step 9.
+- Code review (host `code-review`, medium), all fixed in step 10:
+  - R1. important: an unreadable file crashed the server.
+  - R2. nit: a server error after start-up had no listener.
+  - R3. nit: status matched plan rows before a pending mock.
+  - R4. nit: several `sdlc-ext-mock` skills would each build a mock.

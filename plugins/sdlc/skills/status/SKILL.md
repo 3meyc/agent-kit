@@ -39,7 +39,7 @@ compatibility). Change nothing.
 | --- | --- |
 | No item or draft only | Not started or working draft; `/sdlc:intent <slug>` |
 | Intent draft | Intent review; `/sdlc:intent <slug>` |
-| Intent accepted with `mock: pending` | Mock gate open; `/sdlc:intent <slug>` |
+| Intent with `mock: pending`, whatever the plan's state | Mock gate open; `/sdlc:intent <slug>` |
 | Intent accepted; no plan | Ready for plan; `/sdlc:plan <slug>` |
 | Plan draft | Plan review; `/sdlc:plan <slug>` |
 | Approved plan with unchecked implementation steps | Building; `/sdlc:build <slug>` |

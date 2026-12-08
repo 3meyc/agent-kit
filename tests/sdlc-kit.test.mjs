@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -187,6 +187,13 @@ test("serve shows a mock folder on loopback and nothing outside it", async () =>
       assert.equal((await raw(url, "/link.txt")).status, 403);
       assert.equal((await raw(url, "/linked-index/")).status, 403);
     }
+    // A file it cannot read answers 500 and the server keeps serving.
+    if (process.platform !== "win32" && process.getuid?.() !== 0) {
+      writeFileSync(join(site, "locked.html"), "x");
+      chmodSync(join(site, "locked.html"), 0);
+      assert.equal((await raw(url, "/locked.html")).status, 500);
+      assert.equal((await raw(url, "/")).status, 200);
+    }
   } finally {
     server.close();
     rmSync(dir, { recursive: true, force: true });
@@ -353,7 +360,9 @@ test("mock gate: a UI-heavy intent is accepted after the user clicks through a m
   assert.match(show("intent-template"), /^mock: none$/m);
   // O5: plan refuses a pending mock; status routes it back.
   has(skill("plan"), /Refuse an intent with `mock: pending`/);
-  has(skill("status"), /Intent accepted with `mock: pending` \| Mock gate open; `\/sdlc:intent <slug>`/);
+  has(skill("status"), /Intent with `mock: pending`, whatever the plan's state \| Mock gate open; `\/sdlc:intent <slug>`/);
+  has(intent, /Invoke the first `sdlc-ext-mock` skill listed in this session, in name order/);
+  has(workflow, /One mock per item: only the first such skill in name order runs/);
 });
 
 test("the gates keep their wording", () => {

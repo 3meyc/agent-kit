@@ -201,7 +201,7 @@ as usual. A per-commit audit (`commands.commitAudit`) stays in every session.
 | Point | Stage | Fills in | Examples |
 | --- | --- | --- | --- |
 | `sdlc-ext-intent` | Intent, Discover | Checks against systems outside the repository before the intent commits to a behavior; the intent records any gap and what the project does until it closes | An external API's published contract lacks a field; a request filed with another team's service |
-| `sdlc-ext-mock` | Intent, Mock | Builds the clickable mock of the screens a UI-heavy item changes, in place of the default static page served by `sdlc-kit serve`; returns the URL to open | A route in the project's UI harness behind a mock flag; a component story with fixture data |
+| `sdlc-ext-mock` | Intent, Mock | Builds the clickable mock of the screens a UI-heavy item changes, in place of the default static page served by `sdlc-kit serve`; returns the URL to open. One mock per item: only the first such skill in name order runs | A route in the project's UI harness behind a mock flag; a component story with fixture data |
 | `sdlc-ext-plan` | Plan, Draft | Project gates and environments Proof must include, and design checklists | A browser-extension build and reload, a manual smoke on a staging page, an end-to-end suite |
 | `sdlc-ext-preflight` | Finish, preflight | Static analysis against the comparison base; introduced findings are fixed, inherited ones recorded | Dead-code and complexity audit with a health baseline (often main session only) |
 | `sdlc-ext-docs` | Finish, preflight | The documentation review against the comparison base | A docs-review skill limited to the domains the diff touches (often main session only); a guide whose PDF is re-printed |
