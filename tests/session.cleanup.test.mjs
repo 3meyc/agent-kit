@@ -1,8 +1,8 @@
 // `/session:cleanup` is user-invoked and keeps its safety rules; its workspace comes from kit.json.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { ownedBy } from "../plugins/core/src/kit-owned.mjs";
 
 const root = new URL("../plugins/session/", import.meta.url);
@@ -24,7 +24,7 @@ test("cleanup never pushes, forces or deletes what holds work", () => {
 });
 
 test("a project copy of the skill counts as kit-owned", () => {
-  const files = ownedBy({ root: join(root.pathname), name: "session" }).files.map((file) => file.path);
+  const files = ownedBy({ root: fileURLToPath(root), name: "session" }).files.map((file) => file.path);
   assert.ok(files.includes(".claude/skills/cleanup"));
   assert.ok(files.includes(".claude/commands/cleanup.md"));
 });

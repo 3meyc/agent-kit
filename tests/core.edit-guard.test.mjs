@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 import { normalizeKit } from "../plugins/core/lib/kit-config.mjs";
 import { editedPath, ownerOf, run } from "../plugins/core/hooks/edit-guard.mjs";
@@ -79,7 +79,7 @@ describe("edit-guard", () => {
 
   it("reads a notebook's path and a relative path", () => {
     assert.equal(editedPath({ tool_input: { notebook_path: "/a/b.ipynb" } }), "/a/b.ipynb");
-    assert.equal(editedPath({ tool_input: { file_path: "x/y.ts" }, cwd: "/repo" }), join("/repo", "x/y.ts"));
+    assert.equal(editedPath({ tool_input: { file_path: "x/y.ts" }, cwd: "/repo" }), resolve("/repo", "x/y.ts"));
   });
 
   it("matches an owned folder by whole segments only", () => {
