@@ -34,8 +34,9 @@ Split out of `sdlc-slim-records` (its Scope, item 2).
   with its reason in one clause.
 - O4. The mock is built by the `sdlc-ext-mock` skills listed in the session (a new extension
   point, stage Intent), else as a static HTML page in the session's scratch folder, outside the
-  repository. In the desktop app the agent opens it in the browser pane; elsewhere it gives the
-  path to open. The mock is never committed; the intent records the gate as `mock: none` (not
+  repository, served on `127.0.0.1` (why: the browser pane shows a local file outside the
+  project only as a static snapshot, which cannot be clicked). In the desktop app the agent
+  opens the URL in the browser pane; elsewhere it gives the URL. The mock is never committed; the intent records the gate as `mock: none` (not
   UI-heavy), `pending` (UI-heavy, not yet clicked through), `reviewed` or `skipped`.
 - O5. Plan refuses to start on an intent with `mock: pending` and names the intent stage as the
   way back.
@@ -59,8 +60,8 @@ the existing rule (workflow section 4); rewriting archived items.
 3. Nothing of the mock enters the item's commit; the intent's lines are its only record.
 4. The sdlc README changes in English and Ukrainian in one commit; kit text stays
    project-neutral (repo rule 1).
-5. App behaviour the gate relies on (the browser pane opening a local file) is checked in plan
-   or marked unverified (repo rule 6).
+5. App behaviour the gate relies on (the browser pane showing a clickable page) is checked in
+   plan or marked unverified (repo rule 6).
 
 ## Important cases and open questions
 
@@ -72,7 +73,7 @@ the existing rule (workflow section 4); rewriting archived items.
   before acceptance; there is nothing to amend later.
 - C4. An `sdlc-ext-mock` skill fails or cannot run: the agent says so and offers the static page;
   acceptance waits for a mock either way.
-- C5. A terminal session with no browser pane: the agent prints the page's path; the gate is the
+- C5. A terminal session with no browser pane: the agent prints the page's URL; the gate is the
   user's report that they clicked through, as for any manual check.
 - C6. Build later finds a UI change the mock missed: handled as today (the intent line is
   rewritten, the plan gets a step); the gate is not reopened.

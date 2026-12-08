@@ -1,0 +1,89 @@
+---
+status: approved
+---
+
+# Plan: a UI-heavy intent is accepted after a clickable mock
+
+## Design notes
+
+- Recipe: none matched (this repo has no `paths.recipes`). Glossary: none in this repo; the
+  change adds the intent field `mock:` with values `none`, `pending`, `reviewed`, `skipped`,
+  defined in the workflow (step 3).
+- Owning module: the `sdlc` plugin. Nothing in `core` or `session` changes.
+- Constraint 5, checked 2026-12-08 in the desktop app: a local HTML file outside the project
+  opens in the browser pane only as a static snapshot, which page tools cannot click. The same
+  page served from `127.0.0.1` is clickable (a button's script ran). So the default mock is
+  served, not opened as a file: `sdlc-kit serve <dir>` serves one folder on `127.0.0.1` at a
+  free port, prints the URL and runs until stopped. Node built-ins only, so it works on Windows
+  where Python may be missing; pre-allowed through the stages' `Bash(sdlc-kit:*)`.
+- Trust boundary: the server listens on loopback only, answers GET and HEAD, and refuses any
+  path that resolves outside the served folder. Finish adds `security-review` for it.
+- Smallest solution: one front-matter field, stage text in intent, plan and status, one
+  extension-point row, one helper subcommand. No mock builder; that is the extension point's job.
+- `sdlc-kit items` prints `mock <value>` beside an item only when the value is not `none`, so
+  existing items read as before (constraint 2).
+
+## Files that change
+
+- `plugins/sdlc/scripts/sdlc-kit.mjs` — modified — `listItems` returns the intent's `mock`
+  (missing → `none`), `formatItems` prints it when not `none`; new `serve <dir>` subcommand;
+  header comment and `USAGE`.
+- `tests/sdlc-kit.test.mjs` — modified — `mock` in items; `serve` answers, refuses traversal
+  and binds loopback; wording tests for O1–O5.
+- `plugins/sdlc/skills/intent/SKILL.md` — modified — Discover decides UI-heavy (O1); a new Mock
+  section for rounds, skip and the default page (O2–O4); Finalize offers `Accept` only when
+  `mock:` is not `pending`.
+- `plugins/sdlc/skills/intent/assets/template.md` — modified — `mock: none` in front matter.
+- `plugins/sdlc/skills/plan/SKILL.md` — modified — Start refuses `mock: pending` (O5).
+- `plugins/sdlc/skills/status/SKILL.md` — modified — Derive row: accepted intent with
+  `mock: pending` → back to `/sdlc:intent`.
+- `plugins/sdlc/references/workflow.md` — modified — section 4 bullet defining the mock gate
+  and its field; Extension points row `sdlc-ext-mock`.
+- `plugins/sdlc/README.md`, `README.uk.md` — modified — intent row, Extension points row,
+  `sdlc-kit serve` in the helper paragraph.
+- `CHANGELOG.md` — modified — Unreleased line.
+
+Impact check (grep, no CodeGraph index): `rg -n "listItems|formatItems"` → `sdlc-kit.mjs`
+`main` (prints the result; unaffected beyond the new field) and `tests/sdlc-kit.test.mjs`
+(listed above). The `items --json` shape gains one key; no reader in the repo parses it.
+
+## Order of work
+
+- [ ] 1. `sdlc-kit items` reads and prints `mock:` (O5, constraint 2).
+  Files: `sdlc-kit.mjs`, `tests/sdlc-kit.test.mjs`. Check: with step 2.
+- [ ] 2. `sdlc-kit serve <dir>` (O4).
+  Files: `sdlc-kit.mjs`, `tests/sdlc-kit.test.mjs`. Check: `node --test tests/sdlc-kit.test.mjs`
+  → all pass, including a missing `mock:` read as `none`, a served page fetched, a `../` path
+  refused and a missing folder exiting 2.
+- [ ] 3. Workflow: section 4 mock-gate bullet and field values; Extension points row (O1–O4).
+  Files: `workflow.md`. Check: with step 6.
+- [ ] 4. Intent skill and template: UI-heavy decision, Mock section, Finalize gate (O1–O4, C1–C5).
+  Files: `intent/SKILL.md`, `intent/assets/template.md`. Check: with step 6.
+- [ ] 5. Plan refuses `mock: pending`; status routes it back to intent (O5).
+  Files: `plan/SKILL.md`, `status/SKILL.md`. Check: with step 6.
+- [ ] 6. Wording tests for O1–O5 and the template field.
+  Files: `tests/sdlc-kit.test.mjs`. Check: `node --test tests/sdlc-kit.test.mjs` → all pass.
+- [ ] 7. READMEs (English and Ukrainian, one commit) and the CHANGELOG line (constraint 4).
+  Files: `README.md`, `README.uk.md`, `CHANGELOG.md`. Check: `npm run check` → green.
+- [ ] 8. Gate dry run on real input: a two-screen sample mock in the scratch folder, served by
+  `sdlc-kit serve`, opened and clicked in the browser pane; then stopped.
+  Check: the page's script reacts to a click; the server exits on stop (O4, C5).
+
+Commits: steps 1–2, 3–6 and 7–8 are the three work batches.
+
+## Proof
+
+- `npm run check` → green (naming guard, schema, vendored copies, all tests) — all.
+- `node --test tests/sdlc-kit.test.mjs` → `mock` read with `none` default, printed only when not
+  `none` — O5, constraint 2.
+- Same file → `serve` answers GET on 127.0.0.1, refuses `../`, exits 2 without a folder — O4.
+- Same file → wording present: UI-heavy definition (O1), `Accept` only after the click-through
+  and rounds rewrite `O`/`C` lines (O2), only the user skips (O3), `sdlc-ext-mock` row, default
+  served page, never committed (O4), plan refuses `pending` (O5), template has `mock: none`.
+- Step 8 dry run in the desktop app → sample mock clickable in the browser pane — O4, observed
+  by the agent.
+- `claude plugin validate .` → passes (the missing-`version` warning is expected).
+- Manual, pending until the user reports: the first real UI-heavy intent in a downstream project
+  runs the gate (C2–C4 in use). Not a gate for this item's finish.
+
+## Deviations
