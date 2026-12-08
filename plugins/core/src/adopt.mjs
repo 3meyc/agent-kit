@@ -199,7 +199,19 @@ export const PLUGIN_ALLOW = Object.freeze({
 
 /** Allow rules for the base plugins being adopted. @param {string[]} plugins */
 export function allowRules(plugins) {
-  return plugins.flatMap((name) => PLUGIN_ALLOW[name] ?? []);
+  return [...new Set(plugins)].flatMap((name) => PLUGIN_ALLOW[name] ?? []);
+}
+
+/**
+ * The base plugins a settings file already enables (`<name>@agent-kit: true`), so a project that
+ * enabled `session` or `sdlc` earlier gets their allow rules from a plain `kit adopt`.
+ * @param {Record<string, any>} settings
+ */
+export function enabledBasePlugins(settings) {
+  const suffix = `@${BASE_MARKETPLACE}`;
+  return Object.entries(settings?.enabledPlugins ?? {})
+    .filter(([id, on]) => on === true && id.endsWith(suffix))
+    .map(([id]) => id.slice(0, -suffix.length));
 }
 
 /**
@@ -255,7 +267,7 @@ export function runAdopt(projectDir, args, print = console.log) {
   const marketplaces = { [BASE_MARKETPLACE]: githubSource(options.base) };
   for (const [name, spec] of Object.entries(options.overlays)) marketplaces[name] = githubSource(spec);
   const plugins = [...options.plugins.map((name) => (name.includes("@") ? name : `${name}@${BASE_MARKETPLACE}`)), ...options.overlayPlugins];
-  const allow = allowRules(options.plugins.filter((name) => !name.includes("@")));
+  const allow = allowRules([...options.plugins.filter((name) => !name.includes("@")), ...enabledBasePlugins(current)]);
   const { settings, changes } = mergeSettings(current, { marketplaces, plugins, allow });
   if (changes.length === 0) print("   kept: already declares these marketplaces, plugins and allow rules");
   else {

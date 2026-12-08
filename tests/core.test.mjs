@@ -15,7 +15,7 @@ import { dispatch } from "../plugins/core/hooks/shell-pre.mjs";
 import { OWN_HOOK as RTK_OWN_HOOK, run as runRtk } from "../plugins/core/hooks/rtk-rewrite.mjs";
 import { OWN_HOOK as CODEGRAPH_OWN_HOOK, indexedRoot, run as runCodegraphPrompt } from "../plugins/core/hooks/codegraph-prompt.mjs";
 import { hookCommands, ownHookPresent, settingsFiles } from "../plugins/core/hooks/own-hooks.mjs";
-import { allowRules, baseBranch, mergeSettings, otherCommands, parseAdoptArgs, repoName, sdlcPath, starterKitJson } from "../plugins/core/src/adopt.mjs";
+import { PLUGIN_ALLOW, allowRules, baseBranch, enabledBasePlugins, mergeSettings, otherCommands, parseAdoptArgs, repoName, runAdopt, sdlcPath, starterKitJson } from "../plugins/core/src/adopt.mjs";
 import { compare, ignoreMatcher, outline, parseArgs } from "../plugins/core/src/docs-parity.mjs";
 import { checkKitJson, checkLoadedPlugins, checkMarketplaceRefs, checkSettings, checkVersions } from "../plugins/core/src/doctor.mjs";
 import { collectInventory, groupOf, measureDrift, summarize } from "../plugins/core/src/inventory.mjs";
@@ -1089,6 +1089,21 @@ describe("adopt", () => {
     assert.deepEqual(settings.permissions.deny, ["Bash(rm:*)"]);
     assert.ok(changes.includes("permissions.allow += Bash(git-commit-session:*)"));
     assert.ok(!changes.includes("permissions.allow += Bash(sdlc-kit:*)"));
+  });
+
+  it("gives the allow rules of base plugins the settings already enable, without --plugins", () => {
+    const settings = { enabledPlugins: { "core@agent-kit": true, "session@agent-kit": true, "sdlc@agent-kit": true, "svelte@agent-kit": false, "flow@my-overlay": true } };
+    assert.deepEqual(enabledBasePlugins(settings), ["core", "session", "sdlc"]);
+    const project = mkdtempSync(join(tmpdir(), "kit-adopt-enabled-"));
+    try {
+      mkdirSync(join(project, ".claude"));
+      writeFileSync(join(project, ".claude", "settings.json"), JSON.stringify({ extraKnownMarketplaces: { "agent-kit": { source: { source: "github", repo: "3meyc/agent-kit" } } }, ...settings }));
+      const lines = [];
+      runAdopt(project, [], (line) => lines.push(line));
+      for (const rule of [...PLUGIN_ALLOW.session, ...PLUGIN_ALLOW.sdlc]) assert.ok(lines.includes(`   would permissions.allow += ${rule}`), rule);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it("always includes core and parses overlays", () => {
