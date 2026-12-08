@@ -6,6 +6,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 - core: `kit adopt` adds the commit flow's allow rules for the base plugins the project's `.claude/settings.json` already enables, not only those passed with `--plugins`. Before, a plain `kit adopt` in a project that enabled `session` and `sdlc` earlier said it "already declares" everything and added none, so build commits could still prompt outside auto mode.
 
+## 2026-12-08 — twenty-fifth `stable`
+
+`stable` points at the commit that adds this entry. edit-guard refuses edits to kit-owned and generated files, sdlc-kit stats, build commits never prompt, /session:cleanup, Open means a choice left to the user, kit tools works through npx on clean Linux, macOS and Windows
+
 - repo: a new `tools` CI workflow runs `kit tools` on clean Linux, macOS and Windows runners, through the terminal command the docs give, then requires `kit tools --check` to report nothing and each tool to answer `--version`. It runs when the installer, its pins or the package entry change, and by hand. Real installs had run on Windows (from 2026-11-15) and macOS (from 2026-12-07), never on Linux, and `npx` had never run on a clean machine (#50). Its first run found the documented `npx github:3meyc/agent-kit#stable tools` broken on every OS: npm 10, which Node 20 and 22 ship, fails on a GitHub spec with `GitFetcher requires an Arborist constructor`. The command is now `npx --yes npm@11 exec --yes -- github:3meyc/agent-kit#stable tools` (docs/using.md, the `kit-tools` skill), which keeps the git spec, so `stable` resolves to its current commit on every run.
 - core: `kit tools` installs ripgrep on Windows. ripgrep's Windows `.sha256` files are `certutil -hashfile` output (`SHA256 hash of <file>:`, then the hex), which the checksum reader did not know, so every Windows install refused the download as having no sum. The reader now takes that form too, its hex spaced or not. Found by the `tools` workflow's second run.
 
