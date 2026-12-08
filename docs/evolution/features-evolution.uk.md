@@ -121,7 +121,7 @@ flowchart TD
   subgraph unreleased["Невипущене"]
     editGuard["[core] Файли набору й згенеровані файли під захистом<br/>редагування відхиляється з поясненням, куди йде зміна"]
     processStats["[sdlc] Числа процесу помісячно<br/>sdlc-kit stats; тест, закомічений спершу червоним, лишається як є"]
-    yoursToCheck["[session] Перевірки, які можете зробити лише ви, виходять із вхідних<br/>сказані раз як незапущені; сортування — Keep, Defer, Drop"]
+    yoursToCheck["[session] Перевірки, які можете зробити лише ви, виходять із вхідних<br/>сказані раз як незапущені; Open — вибір, лишений вам"]
     cleanup["[session] /session:cleanup<br/>завершені робочі дерева й злиті гілки, зайняті лишаються"]
     editGuard --> processStats --> yoursToCheck --> cleanup
   end

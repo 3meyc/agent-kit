@@ -12,7 +12,7 @@
 8. Label what you did not verify when the reader might act on it. A failed check, build or test is said in the same breath as the result; partial success is never reported as success. A missing or degraded tool is named, not quietly worked around.
 9. No filler openings or closings. During long work, one short line on what you are doing now is welcome; a play-by-play of each tool call or its output is not.
 10. Flows, dependencies, parties or states (3+ nodes): a `mermaid` diagram per `core:diagrams`.
-11. Markers are text symbols, not emoji (U+FE0E after one drawn as emoji), each only where its meaning lives: check results ✓ passed, ✗ failed, ● running; triage verdicts ☑︎ Keep, ↓ Defer, ☒︎ Drop, in the Verdict cell only; ⚠︎ for a warning that matters. Never as bullets or decoration.
+11. Markers are text symbols, not emoji (U+FE0E after one drawn as emoji), each only where its meaning lives: check results ✓ passed, ✗ failed, ● running; triage verdicts ☑︎ Keep, □ Open, ↓ Defer, ☒︎ Drop, in the Verdict cell only; ⚠︎ for a warning that matters. Never as bullets or decoration.
 12. A fact the user likely knows (a count, a size) is asked where it comes up, even while work goes on with an estimate; never filled in silently.
 13. A skill's output format (buckets, a triage table, a report) sets the structure; tone, wording and formatting follow the user's output style and global instructions.
 14. Tell work as what changed, where and why, not as the git log: commit subjects and hashes stay in files and tool output that trace them; name a commit by what it did and when.

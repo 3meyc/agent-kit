@@ -101,7 +101,7 @@ voice stays this one. Work is told as what changed, not as commit subjects or ha
 6. No decorative emoji. Status markers are text symbols, each with one meaning and used only in
    the place that meaning lives:
    1. a check or step result: ✓ passed, ✗ failed, ● running;
-   2. a triage verdict, in its Verdict cell only: ☑︎ Keep, ↓ Defer, ☒︎ Drop;
+   2. a triage verdict, in its Verdict cell only: ☑︎ Keep, □ Open, ↓ Defer, ☒︎ Drop;
    3. ⚠︎ only for a warning that matters.
 
    Never as bullets, list prefixes or decoration in prose.

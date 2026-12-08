@@ -15,11 +15,13 @@ test("a check only the user can make is said once and never written as owed work
   assert.match(buildPrompt([], []).replace(/\s+/g, " "), /Never a check only the user can make/);
 });
 
-test("the triage has three verdicts, and an old hand check is proposed Drop", () => {
+test("Open is the row Claude has no verdict for, and an old hand check is proposed Drop", () => {
   const backlog = command("backlog");
-  assert.match(backlog, /`☑︎ Keep, done here`, `↓ Defer`, `☒︎ Drop`/);
+  assert.match(backlog, /`☑︎ Keep, done here`, `□ Open`, `↓ Defer`, `☒︎ Drop`/);
+  assert.match(backlog, /\*\*Open\*\* when Claude has no verdict/);
   assert.match(backlog, /given, or a check only the user can make/);
-  for (const text of [backlog, command("close-siblings"), read("plugins/core/rules/always-on.md"), read("plugins/session/README.md")]) {
-    assert.doesNotMatch(text, /□|\*\*Open\*\*|Keep, Open/);
+  assert.doesNotMatch(backlog, /Open\*\* for a check only the user can make/);
+  for (const text of [command("close-siblings"), read("plugins/core/rules/always-on.md"), read("plugins/session/README.md")]) {
+    assert.match(text, /Keep, (□ )?Open/);
   }
 });

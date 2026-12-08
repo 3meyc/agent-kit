@@ -121,7 +121,7 @@ flowchart TD
   subgraph unreleased["Unreleased"]
     editGuard["[core] Kit-owned and generated files are guarded<br/>an edit is refused with where the change goes"]
     processStats["[sdlc] Process numbers per month<br/>sdlc-kit stats; a red-first test stays as committed"]
-    yoursToCheck["[session] Checks only you can make leave the inbox<br/>said once as not run; triage is Keep, Defer, Drop"]
+    yoursToCheck["[session] Checks only you can make leave the inbox<br/>said once as not run; Open is a choice left to you"]
     cleanup["[session] /session:cleanup<br/>finished worktrees and merged branches, kept when in use"]
     editGuard --> processStats --> yoursToCheck --> cleanup
   end

@@ -17,7 +17,7 @@ claude plugin install session@agent-kit
 | 1 | Session ledger | At every Stop, writes one Markdown record per session (intent, decisions, next, files touched) into the ledger folder and rebuilds its `INDEX.md`. At session start, puts a short brief of recent records and owed work into context, leaving out owed items that an auto-close rule settled ([using § 6](../../docs/using.md#6-keep-the-ledgers-next-list-short)) |
 | 2 | Commit script | `git-commit-session` commits only this session's paths with `git commit --only`, stops when another session claims a path, adds a `Session-Id` trailer, runs the project's commit audit on the committed paths, and counts the project's skipped optional steps (`preflight`) |
 | 3 | Worktree flow | `worktree-flow` shows every worktree's base and verdict, predicts conflicts, lands a branch on its base by fast-forward only, merges into a branch no worktree has checked out (`merge <from> into <branch>`, refused on any predicted conflict), removes merged worktrees, and lists the branches on origin that the base already holds (`stale-remote`, read-only). A SessionStart hook prepares each new linked worktree |
-| 4 | Commands | `/handoff` writes the record mid-task; `/close-out` sorts the work, lands it and writes the session resume; `/close-siblings` lands the side sessions' work and deletes their merged branches, locally and on origin, on the user's word; `/backlog` triages follow-ups (Keep, Defer, Drop, each with its What and Why) into `<sdlc>/backlog.md`, picks rows into a new session's charter and expires old rows; `/git` runs git chores in the `git-ops` agent, `/git commit --review` reviews the diff before committing, and `/git merge <from> into <branch>` merges into a branch checked out nowhere; `/ui-fixes <scope>` starts a child session for UI fixes and enhancements of one area from one brief, filled from the project's scope map (`paths.uiScopes`); `/session:cleanup [<repo> …]` (typed by the user only) removes the worktrees no live session needs and deletes the local branches already in the integration branch, keeping anything uncommitted, unmerged or in use, and never pushes |
+| 4 | Commands | `/handoff` writes the record mid-task; `/close-out` sorts the work, lands it and writes the session resume; `/close-siblings` lands the side sessions' work and deletes their merged branches, locally and on origin, on the user's word; `/backlog` triages follow-ups (Keep, Open, Defer, Drop, each with its What and Why) into `<sdlc>/backlog.md`, picks rows into a new session's charter and expires old rows; `/git` runs git chores in the `git-ops` agent, `/git commit --review` reviews the diff before committing, and `/git merge <from> into <branch>` merges into a branch checked out nowhere; `/ui-fixes <scope>` starts a child session for UI fixes and enhancements of one area from one brief, filled from the project's scope map (`paths.uiScopes`); `/session:cleanup [<repo> …]` (typed by the user only) removes the worktrees no live session needs and deletes the local branches already in the integration branch, keeping anything uncommitted, unmerged or in use, and never pushes |
 | 5 | Evolution pages | `process-evolution.md` and `features-evolution.md` in `paths.evolution`: one Mermaid flowchart each of how the way of working and the features grew, with a Sources table. `evolution` starts, lists what is missing, bumps and checks them. They are brought up to date once per release, from the changelog's `## Unreleased` lines and the process commits since the last release tag, through the `evolution` skill; core's `kit release` dry run names a page the release has not updated |
 
 Commands are namespaced by Claude Code as `/session:handoff`, `/session:close-out`,
@@ -42,7 +42,7 @@ sub-session, where they repeat on overlapping diffs and conflict at the merge.
 | 4 | Another session's ledger item done | Its own record's `## Next` says `mark done: <id8> <n> — <why>`; `session-ledger --done` refuses | `/close-siblings` § 2 step 4 runs `session-ledger --done` |
 | 5 | `kit.json` `parentFiles` and top-level `<paths.sdlc>/*.md` (changelog lines, roadmap and backlog ticks, release notes) | Its record's `## Next` says `for the parent: <file>: <edit>`; a commit of one prints `parent-files:` | `/close-siblings` § 2 step 4 writes them after the merges |
 | 6 | A conflict in a generated file or in `<paths.sdlc>/backlog.md` | `worktree-flow regenerate` merges the backlog by its rows and rebuilds the files a `kit.json` `regenerate` rule names | The same, when merging the sub-sessions |
-| 7 | A follow-up found along the way | No session card and no triage: its record's `## Next` gets the item with its What and `— why:` | `/close-siblings` § 1 triages it against the main session's charter (`/backlog` § triage): Keep, Defer to `<paths.sdlc>/backlog.md`, or Drop |
+| 7 | A follow-up found along the way | No session card and no triage: its record's `## Next` gets the item with its What and `— why:` | `/close-siblings` § 1 triages it against the main session's charter (`/backlog` § triage): Keep, Open, Defer to `<paths.sdlc>/backlog.md`, or Drop |
 | 8 | Landing its branch | Its brief says who lands it: the sub-session at its `/close-out`, or the parent when notified | Whether a branch landed is read from git (`git log <base>`, `git reflog <base>`, the branch's existence, `git merge-base --is-ancestor`), never from a session's note or an archive notice |
 
 Whether this is a sub-session is the desktop app's answer (`/close-out` § 2 step 6). The scripts
@@ -66,6 +66,7 @@ flowchart TD
   T -- "Keep" --> K["New session<br/>charter: that item"]
   T -- "Defer" --> B["backlog.md row<br/>Until: 14 days"]
   T -- "Drop" --> D["Marked done<br/>reason in ## Decisions"]
+  T -- "Open" --> O["The user decides<br/>left Open, stays in ## Next"]
   K --> CO["/close-out<br/>own triage, lands itself"]
   B --> P["/backlog pick B3 B7<br/>rows become a charter"]
   B --> E["/backlog expire<br/>rows past Until"]
@@ -75,7 +76,7 @@ flowchart TD
   classDef record fill:#adb5bd26,stroke:#adb5bd,stroke-width:2px
   class R,C1,C2,C3,K,R2 session
   class CS,I,CO,P,E command
-  class T,B,D record
+  class T,B,D,O record
 ```
 
 - <small>navy — sessions</small>
@@ -83,9 +84,10 @@ flowchart TD
 - <small>gray — the triage table, the backlog and ledger marks</small>
 
 1. **Keep** only when leaving the item undone hurts: a defect a user sees, a release blocker, a
-   failing or missing check, an unfinished charter item. **Defer** polish, wording, refactors
-   and process tweaks. **Drop** an item whose Why does not hold up. The table lists Keep first,
-   then Defer, then Drop, each verdict marked `☑︎`, `↓` or `☒︎`.
+   failing or missing check, an unfinished charter item. **Open** when Claude has no verdict and
+   the choice is the user's; its Why says what it hangs on. **Defer** polish, wording, refactors
+   and process tweaks. **Drop** an item whose Why does not hold up. The table lists Keep and Open
+   first, then Defer, then Drop, each verdict marked `☑︎`, `□`, `↓` or `☒︎`.
 2. A check only the user can make (a live system behind their sign-in, a fetch only their VPN
    reaches, hand testing in a built app) is never a `## Next` item, a `/handoff` item or a triage
    row: the recap or report says it once as not run, and it is theirs from there. One already open
@@ -133,18 +135,18 @@ quiet unless `kit.json` sets `"ledger": true`.
 | 8 | `commands.check`, `lint`, `test`, `build` | none | The checks `/close-out` and `/close-siblings` run before landing |
 | 9 | `devServer.port` | none | The closing line of the worktree set-up |
 | 10 | `commands.commitMessage` | none | Checks a new commit message before `git-commit-session` commits; `{file}` becomes the quoted path of a file with the message (appended without it); a non-zero exit refuses the commit (exit 9) |
-| 10 | `hooks.off` | `[]` | The hook ids above |
-| 11 | `commands.install` | lockfile guess | The worktree set-up's install step, run through the shell when a known lockfile is newer than the last install |
-| 12 | `preflight` | none | Optional steps to run now and then before committing; each commit they touch counts a skip, shown once it reaches `remindAfter` |
-| 13 | `paths.evolution` | `docs/evolution` | Where `evolution` and `kit release` find the evolution pages; none there means the project keeps none |
-| 14 | `commitSubject` | Conventional Commits | The subject form `/git commit` writes, a template such as `<slug>: <subject>` (`<type>`, `<scope>`, `<slug>`, `<ITEM-ID>`, `<subject>`); `git-branch-context` passes it to `git-ops` |
-| 14 | `commands.evolutionRender` | none | Renders a page's printable version after `evolution bump`; `{page}` becomes the quoted page path (appended without it) |
-| 15 | `paths.uiScopes` | `docs/ui-scopes.md` | `/ui-fixes`: the app's areas with their code letters, harness routes, folders and docs (§ Harness, Scopes, Names, Brief additions) |
-| 15 | `ledgerAutoClose.questionDays` | `7` | Days after a record was last active before its `Open question at Stop` item counts as closed: hidden from the brief, listed apart by `--owed`, marked by `--sweep` |
-| 16 | `parentFiles` | `[]` | Globs of shared summary files only the main session edits; a sub-session's commit of one prints `parent-files:` |
-| 17 | `regenerate` | none | `[{ "match": [globs], "command": "…" }]`: generated files `worktree-flow regenerate` rebuilds after a merge conflict |
-| 18 | `closeOut.feedback` | `true` | `/close-out` and `/close-siblings` show Working together before the landing question (Claude's `W1`–`W2`, first-person points on where the work is heading, what was missed and how the conversation went, and a line inviting yours, answered with the landing choice); every point goes into the record's `## Working together`, the brief shows the newest, and a repeat gets a proposed line for its one home file; `false` leaves it out |
-| 19 | `cleanup.keep`, `cleanup.repos` | `[]`, `[]` | `/session:cleanup`: local branch names or globs it never deletes (besides `main`, `master`, `dev` and `baseBranch`), and other repositories it checks with this one when run without arguments, relative to the repo root |
+| 11 | `hooks.off` | `[]` | The hook ids above |
+| 12 | `commands.install` | lockfile guess | The worktree set-up's install step, run through the shell when a known lockfile is newer than the last install |
+| 13 | `preflight` | none | Optional steps to run now and then before committing; each commit they touch counts a skip, shown once it reaches `remindAfter` |
+| 14 | `paths.evolution` | `docs/evolution` | Where `evolution` and `kit release` find the evolution pages; none there means the project keeps none |
+| 15 | `commitSubject` | Conventional Commits | The subject form `/git commit` writes, a template such as `<slug>: <subject>` (`<type>`, `<scope>`, `<slug>`, `<ITEM-ID>`, `<subject>`); `git-branch-context` passes it to `git-ops` |
+| 16 | `commands.evolutionRender` | none | Renders a page's printable version after `evolution bump`; `{page}` becomes the quoted page path (appended without it) |
+| 17 | `paths.uiScopes` | `docs/ui-scopes.md` | `/ui-fixes`: the app's areas with their code letters, harness routes, folders and docs (§ Harness, Scopes, Names, Brief additions) |
+| 18 | `ledgerAutoClose.questionDays` | `7` | Days after a record was last active before its `Open question at Stop` item counts as closed: hidden from the brief, listed apart by `--owed`, marked by `--sweep` |
+| 19 | `parentFiles` | `[]` | Globs of shared summary files only the main session edits; a sub-session's commit of one prints `parent-files:` |
+| 20 | `regenerate` | none | `[{ "match": [globs], "command": "…" }]`: generated files `worktree-flow regenerate` rebuilds after a merge conflict |
+| 21 | `closeOut.feedback` | `true` | `/close-out` and `/close-siblings` show Working together before the landing question (Claude's `W1`–`W2`, first-person points on where the work is heading, what was missed and how the conversation went, and a line inviting yours, answered with the landing choice); every point goes into the record's `## Working together`, the brief shows the newest, and a repeat gets a proposed line for its one home file; `false` leaves it out |
+| 22 | `cleanup.keep`, `cleanup.repos` | `[]`, `[]` | `/session:cleanup`: local branch names or globs it never deletes (besides `main`, `master`, `dev` and `baseBranch`), and other repositories it checks with this one when run without arguments, relative to the repo root |
 
 `preflight` names a project's optional steps, never a tool the kit knows: each has a
 `description`, an optional `command`, optional `match` globs (left out: any commit outside the

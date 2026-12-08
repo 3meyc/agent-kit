@@ -79,7 +79,8 @@ in its record treats what the user asked for in this conversation as one. A sess
 **Triage.** The Follow-ups, this session's own and its children's, are one triage table, never a
 card each: built, asked and carried out exactly as `/backlog` § triage says. A Keep inside the
 charter and small is done here (Done); any other Keep becomes a § 3 session; a Defer becomes a row
-of `<sdlc>/backlog.md`; a Drop is only marked done. The user settles the verdicts (§ 5) before
+of `<sdlc>/backlog.md`; a Drop is only marked done; an Open (Claude has no verdict) is the user's
+to turn into one of those, and one left Open stays in `## Next`. The user settles the verdicts (§ 5) before
 anything is carried out. Kit gaps (below) are not rows: they go to the kit's issues.
 
 **Kit gaps.** A follow-up whose fix belongs to a kit (a skill, hook, rule, recipe or script an
