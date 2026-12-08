@@ -57,14 +57,15 @@ Impact check (grep, no CodeGraph index): `rg -n "listItems|formatItems"` → `sd
   refused and a missing folder exiting 2.
   Evidence: `node --test tests/sdlc-kit.test.mjs` → 19/19 pass (raw `../`, `..%2f` and an
   outward link answer 403).
-- [ ] 3. Workflow: section 4 mock-gate bullet and field values; Extension points row (O1–O4).
+- [x] 3. Workflow: section 4 mock-gate bullet and field values; Extension points row (O1–O4).
   Files: `workflow.md`. Check: with step 6.
-- [ ] 4. Intent skill and template: UI-heavy decision, Mock section, Finalize gate (O1–O4, C1–C5).
+- [x] 4. Intent skill and template: UI-heavy decision, Mock section, Finalize gate (O1–O4, C1–C5).
   Files: `intent/SKILL.md`, `intent/assets/template.md`. Check: with step 6.
-- [ ] 5. Plan refuses `mock: pending`; status routes it back to intent (O5).
+- [x] 5. Plan refuses `mock: pending`; status routes it back to intent (O5).
   Files: `plan/SKILL.md`, `status/SKILL.md`. Check: with step 6.
-- [ ] 6. Wording tests for O1–O5 and the template field.
+- [x] 6. Wording tests for O1–O5 and the template field.
   Files: `tests/sdlc-kit.test.mjs`. Check: `node --test tests/sdlc-kit.test.mjs` → all pass.
+  Evidence: `node --test tests/sdlc-kit.test.mjs` → 20/20 pass.
 - [ ] 7. READMEs (English and Ukrainian, one commit) and the CHANGELOG line (constraint 4).
   Files: `README.md`, `README.uk.md`, `CHANGELOG.md`. Check: `npm run check` → green.
 - [ ] 8. Gate dry run on real input: a two-screen sample mock in the scratch folder, served by

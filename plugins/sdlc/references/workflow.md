@@ -101,6 +101,14 @@ when it is enabled, and extension skills an overlay kit or the project supplies.
   deleted.
 - Preserve material user choices. Distinguish a proposal or assumption from an agreed
   requirement in the relevant sentence; no separate registers are required.
+- **Mock gate for a UI-heavy item.** An item is UI-heavy when it adds a screen or changes the
+  layout or interaction of an existing one; copy, colour and fixes that keep the layout are not.
+  The intent's `mock:` field records the gate: `none` (not UI-heavy), `pending` (UI-heavy, not
+  yet clicked through), `reviewed` or `skipped`. A UI-heavy intent is accepted only after the
+  user has clicked through a throwaway mock of every screen it changes and said it matches;
+  only the user skips the mock, with the reason in one clause in the intent. The mock is never
+  committed: what it settled lives in the intent's `O` and `C` lines. Plan refuses an intent
+  with `mock: pending`; an intent without the field reads as `none`.
 - Approval covers the document, its linked item artifacts and their commit. Resolve material
   open choices first. Save accepted decisions once; later stages do not request the same
   approval again.
@@ -193,6 +201,7 @@ as usual. A per-commit audit (`commands.commitAudit`) stays in every session.
 | Point | Stage | Fills in | Examples |
 | --- | --- | --- | --- |
 | `sdlc-ext-intent` | Intent, Discover | Checks against systems outside the repository before the intent commits to a behavior; the intent records any gap and what the project does until it closes | An external API's published contract lacks a field; a request filed with another team's service |
+| `sdlc-ext-mock` | Intent, Mock | Builds the clickable mock of the screens a UI-heavy item changes, in place of the default static page served by `sdlc-kit serve`; returns the URL to open | A route in the project's UI harness behind a mock flag; a component story with fixture data |
 | `sdlc-ext-plan` | Plan, Draft | Project gates and environments Proof must include, and design checklists | A browser-extension build and reload, a manual smoke on a staging page, an end-to-end suite |
 | `sdlc-ext-preflight` | Finish, preflight | Static analysis against the comparison base; introduced findings are fixed, inherited ones recorded | Dead-code and complexity audit with a health baseline (often main session only) |
 | `sdlc-ext-docs` | Finish, preflight | The documentation review against the comparison base | A docs-review skill limited to the domains the diff touches (often main session only); a guide whose PDF is re-printed |

@@ -27,7 +27,9 @@ repeating them.
 
 ## Start
 
-Require an accepted intent; read a `spec.md` and linked use cases if the item has them. Resume
+Require an accepted intent; read a `spec.md` and linked use cases if the item has them. Refuse
+an intent with `mock: pending` (workflow section 4, Mock gate): the user has not clicked through
+its mock yet, so stop and name `/sdlc:intent <slug>` as the way back. Resume
 an existing draft; an approved plan normally proceeds to build. Apply requested corrections
 through the shared workflow.
 

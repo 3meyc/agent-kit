@@ -323,6 +323,33 @@ test("O5: a split past five outcomes, and a new outcome offered as its own item 
   has(flat(show("workflow")), /offers it as a follow-up item first/);
 });
 
+test("mock gate: a UI-heavy intent is accepted after the user clicks through a mock", () => {
+  const workflow = flat(show("workflow"));
+  const intent = skill("intent");
+  // O1: who decides UI-heavy, and what is not.
+  has(workflow, /adds a screen or changes the layout or interaction of an existing one; copy, colour and fixes that keep the layout are not/);
+  has(intent, /Set `mock: pending` or `mock: none`, say which in the draft, and follow the user when they overrule it/);
+  // O2: accept only after the click-through; rounds rewrite O and C lines.
+  has(workflow, /accepted only after the user has clicked through a throwaway mock of every screen it changes/);
+  has(intent, /With `mock: pending`, run Mock first/);
+  has(intent, /each state the Important cases name/);
+  has(intent, /rewrites the affected `O` and `C` lines in the draft and the mock together; there is no mock notes file/);
+  // O3: only the user skips.
+  has(workflow, /only the user skips the mock, with the reason in one clause/);
+  has(intent, /never skip it on your own/);
+  // O4: extension point, default served page, never committed, the field's values.
+  has(workflow, /\| `sdlc-ext-mock` \| Intent, Mock \|/);
+  has(intent, /`sdlc-kit serve <folder>`/);
+  has(intent, /outside the repository/);
+  has(intent, /The mock and its folder are never committed/);
+  has(workflow, /`none` \(not UI-heavy\), `pending` \(UI-heavy, not yet clicked through\), `reviewed` or `skipped`/);
+  has(workflow, /an intent without the field reads as `none`/);
+  assert.match(show("intent-template"), /^mock: none$/m);
+  // O5: plan refuses a pending mock; status routes it back.
+  has(skill("plan"), /Refuse an intent with `mock: pending`/);
+  has(skill("status"), /Intent accepted with `mock: pending` \| Mock gate open; `\/sdlc:intent <slug>`/);
+});
+
 test("the gates keep their wording", () => {
   const finish = skill("finish");
   has(finish, /Give a fresh read-only sub-agent/);

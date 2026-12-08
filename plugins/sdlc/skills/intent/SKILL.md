@@ -45,6 +45,10 @@ extension skills listed in this session (workflow: Extension points) and record 
 report and what the project does until each closes. None listed: check what evidence you can
 reach and label the rest as unverified assumptions.
 
+Decide whether the item is UI-heavy (workflow section 4, Mock gate): it adds a screen or changes
+the layout or interaction of an existing one. Set `mock: pending` or `mock: none`, say which in
+the draft, and follow the user when they overrule it either way.
+
 Resolve what evidence answers. For a material user decision, explain the impact, recommend an
 answer, and ask only what remains missing. Preserve explicit choices; distinguish proposals and
 unverified assumptions beside the affected statement. Technical design questions can carry into
@@ -71,9 +75,31 @@ constraints plain numbers (workflow: Numbering). Detailed flows, diagrams and ar
 belong to the plan or a linked document, not here. Use the glossary's terms; note a missing or
 conflicting term in References.
 
+## Mock
+
+With `mock: pending`, the user clicks through a mock before Finalize asks to accept:
+
+1. Build it. Invoke the `sdlc-ext-mock` skills listed in this session (workflow: Extension
+   points) with the item path; each returns a URL. None listed: write a static page (plain HTML,
+   CSS and a little script, no build step, nothing from the network) in the session's scratch
+   folder, outside the repository, and serve that folder with `sdlc-kit serve <folder>` as a
+   background command. Cover every screen the item changes, and make each state the Important
+   cases name (empty, error, long content, a missing permission) reachable by clicking.
+2. Show it. In the desktop app open the URL in the browser pane; elsewhere give the user the URL.
+   Ask them to click through and say what to change.
+3. Each round rewrites the affected `O` and `C` lines in the draft and the mock together; there is
+   no mock notes file. Repeat until the user says the mock matches, then set `mock: reviewed` and
+   stop the server.
+4. Only the user skips the mock. On their word set `mock: skipped` and add the reason in one
+   clause under Scope; never skip it on your own.
+5. An `sdlc-ext-mock` skill that fails or cannot run: say so and offer the static page instead;
+   acceptance waits for a mock either way.
+
+The mock and its folder are never committed.
+
 ## Finalize
 
-The brief is ready when another reader can explain what must be delivered, why, and within
+With `mock: pending`, run Mock first. The brief is ready when another reader can explain what must be delivered, why, and within
 which boundaries. Include observable outcomes and significant success/failure cases. For each
 remaining question, state its impact, recommended next action, and whether it blocks the plan.
 Do not imply that all possible problems have been discovered.
