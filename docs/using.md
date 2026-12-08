@@ -104,12 +104,15 @@ Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `pytho
 Then the machine tools the kit's hooks use, each optional: rtk (compressed shell output), CodeGraph
 (a code graph), Fallow (dead-code and duplication audits) and ripgrep (`rg`, the search rtk and
 the core rules call). In a Claude session run
-`/core:kit-tools`, or in a terminal (it asks before each install, Y by default; `--yes` for all)
-_(unverified: `npx` with a GitHub spec runs the package's `agent-kit` command)_:
+`/core:kit-tools`, or in a terminal (it asks before each install, Y by default; `--yes` for all):
 
 ```bash
-npx github:3meyc/agent-kit#stable tools
+npx --yes npm@11 exec --yes -- github:3meyc/agent-kit#stable tools
 ```
+
+The command runs npm 11 for the fetch: npm 10, which Node 20 and 22 ship, fails on a GitHub spec
+with `GitFetcher requires an Arborist constructor`. The `tools` CI workflow runs this command on
+clean Linux, macOS and Windows runners.
 
 It installs the pins in [tools.json](../plugins/core/tools.json) on Windows, macOS and Linux (rtk
 and ripgrep from their GitHub releases, sha256-checked; CodeGraph and Fallow with `npm install

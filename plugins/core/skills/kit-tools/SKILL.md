@@ -45,5 +45,5 @@ description: Install and set up the machine tools the kit's hooks use — rtk, C
    the user core runs both now and the entries can go (editing that file is the user's step).
 
 (`kit` is on the Bash PATH while the plugin is enabled; outside a session the same command is
-`node "${CLAUDE_PLUGIN_ROOT}/src/kit-cli.mjs" tools`, or `npx github:3meyc/agent-kit#stable tools` in a
+`node "${CLAUDE_PLUGIN_ROOT}/src/kit-cli.mjs" tools`, or `npx --yes npm@11 exec --yes -- github:3meyc/agent-kit#stable tools` in a
 plain terminal, where it asks before each install itself.)

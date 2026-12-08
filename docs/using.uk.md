@@ -105,12 +105,15 @@ claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core
 вивід оболонки), CodeGraph (граф коду), Fallow (аудит мертвого коду й дублікатів) і ripgrep (`rg`,
 пошук, який викликають rtk і правила core). У сесії Claude
 запустіть `/core:kit-tools`, або в терміналі (питає перед кожним встановленням, типово «так»;
-`--yes` — для всіх) _(не перевірено: `npx` зі специфікацією GitHub запускає команду пакета
-`agent-kit`)_:
+`--yes` — для всіх):
 
 ```bash
-npx github:3meyc/agent-kit#stable tools
+npx --yes npm@11 exec --yes -- github:3meyc/agent-kit#stable tools
 ```
+
+Команда бере npm 11 для завантаження: npm 10, який постачають Node 20 і 22, падає на специфікації
+GitHub з `GitFetcher requires an Arborist constructor`. CI-процес `tools` запускає цю команду на
+чистих раннерах Linux, macOS і Windows.
 
 Він ставить версії з [tools.json](../plugins/core/tools.json) на Windows, macOS і Linux (rtk і
 ripgrep — із релізів на GitHub зі звіркою sha256; CodeGraph і Fallow — через `npm install -g`),

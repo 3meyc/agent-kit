@@ -1,7 +1,7 @@
 name: tools
 
 # `kit tools` on clean machines: install every pinned tool through the documented terminal command
-# (`npx github:<repo>#<ref> tools`) on Linux, macOS and Windows, then confirm the shell runs each
+# (`npx --yes npm@11 exec --yes -- github:<repo>#<ref> tools`) on Linux, macOS and Windows, then confirm the shell runs each
 # pinned copy. Runs when the installer or its pins change, and by hand.
 on:
   workflow_dispatch:
@@ -42,10 +42,10 @@ jobs:
       # Release assets (rtk, ripgrep) go to ~/.local/bin when no copy is on PATH yet.
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install through npx, as docs/using.md gives it
-        run: npx --yes "github:${{ github.repository }}#${{ github.sha }}" tools --yes --no-index
+        run: npx --yes npm@11 exec --yes -- "github:${{ github.repository }}#${{ github.sha }}" tools --yes --no-index
       - name: Every tool is at its pin
         run: |
-          off="$(npx --yes "github:${{ github.repository }}#${{ github.sha }}" tools --check)"
+          off="$(npx --yes npm@11 exec --yes -- "github:${{ github.repository }}#${{ github.sha }}" tools --check)"
           if [ -n "$off" ]; then echo "$off"; exit 1; fi
           rtk --version
           codegraph --version
