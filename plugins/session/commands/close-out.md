@@ -52,6 +52,12 @@ exactly one bucket and show the three as numbered lists, empty ones as "None":
 3. **Not done** — asked for but missed, failed, or with a gate still open, each with why and its
    entry point (`/sdlc:build <slug>` …). Anything here blocks landing unless the user overrides.
 
+**Checks only the user can make** (a live system behind their sign-in, a fetch only their VPN
+reaches, hand testing in a built app) are in no bucket and no triage row: one line after the
+three lists names them, `Not run, yours to check: <check>; <check>`, and nothing writes them to
+`## Next` (`/handoff`). An SDLC gate still `PENDING` on such a check is the item's, under Not
+done, as before.
+
 **Children's follow-ups.** A child with an open parent leaves its follow-ups to that parent (§ 3),
 so the parent reads them. In the desktop app, `mcp__ccd_session_mgmt__list_sessions` with
 `linked: true`, `include_archived: true` lists the sessions this one started, and the record of

@@ -345,10 +345,11 @@ item on its own when one of these rules says it is settled:
    one table (What, Why, Source, a proposed verdict) and carries out your answer
    (`F1 keep, F5–F7 drop`): a Keep becomes a session whose charter is that item, a Defer becomes a
    row of `<paths.sdlc>/backlog.md` with an Until date 14 days out, a Drop is only marked done.
-   Each of these leaves the list. **Open** is for a check only you can make by hand (on screen,
-   behind a sign-in, on a live system): its item stays in `## Next` for you. The rows come in
-   verdict order, Keep and Open first, then Defer, then Drop, each keeping its id, and each verdict
-   carries a text marker: `☑︎ Keep`, `□ Open`, `↓ Defer`, `☒︎ Drop`. `/close-out` and `/close-siblings` run the same triage on
+   Each of these leaves the list. A check only you can make (a live system behind your sign-in,
+   a fetch only your VPN reaches, hand testing in a built app) is never an item: the recap says it
+   once as not run, and an old one still in `## Next` is proposed Drop. The rows come in
+   verdict order, Keep first, then Defer, then Drop, each keeping its id, and each verdict
+   carries a text marker: `☑︎ Keep`, `↓ Defer`, `☒︎ Drop`. `/close-out` and `/close-siblings` run the same triage on
    the follow-ups of the work they land, so `## Next` stays an inbox, not a backlog. `/backlog`
    shows the backlog, `/backlog pick B3 B7` starts a session with those rows as its charter, and
    `/backlog expire` removes rows past their date. Each `## Next` item ends with `— why: <who is
@@ -541,8 +542,7 @@ same brief, filled from the project's scope map.
    their own palette for diagrams in files.
 2. **Markers.** Status and verdict markers are text symbols, not emoji, each followed by U+FE0E
    where a system would draw it as emoji. Each has one meaning and appears only where it lives:
-   check results ✓ passed, ✗ failed, ● running; triage verdicts ☑︎ Keep, □ Open, ↓ Defer,
-   ☒︎ Drop, in the Verdict cell of the triage table (§ 6) only; ⚠︎ for a warning that matters.
+   check results ✓ passed, ✗ failed, ● running; triage verdicts ☑︎ Keep, ↓ Defer, ☒︎ Drop, in the Verdict cell of the triage table (§ 6) only; ⚠︎ for a warning that matters.
    None of them is a list bullet or decoration.
 3. **Report voice.** A skill's report template (the close-out buckets and resume, the triage
    table, the finish report) sets the structure; tone, wording and formatting follow your output

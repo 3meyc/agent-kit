@@ -37,6 +37,11 @@ plus an optional fourth at close-out:
   file to open. After the entry point comes the **What** (the change), then `— why:` and the
   **Why** (who or what is hurt if it is left undone). The triage (`/backlog` § triage) reads the
   Why to keep, defer or drop the item; an item without one is proposed for Drop.
+  Two things are never Next items. A **check only the user can make** (a live system behind
+  their sign-in, a fetch only their VPN reaches, hand testing in a built app) is said once, in the
+  recap or report, as not run; from there it is theirs, not owed work. A **kit gap** is an issue
+  in the kit's repo (`/close-out` § 1, Kit gaps); Next holds one only as
+  ``kit gap, not opened (<reason>): <title>`` when it could not be opened.
 - In a session that starts sub-sessions, `## Intent` opens with its **charter**:
   `Charter: T1 …, T2 …`, the items it set out to do, in the user's ids (`/close-out` § 1, Charter).
 - `## Working together` — optional, after `## Next`, written only at close-out (`/close-out`

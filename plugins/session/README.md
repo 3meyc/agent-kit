@@ -17,7 +17,7 @@ claude plugin install session@agent-kit
 | 1 | Session ledger | At every Stop, writes one Markdown record per session (intent, decisions, next, files touched) into the ledger folder and rebuilds its `INDEX.md`. At session start, puts a short brief of recent records and owed work into context, leaving out owed items that an auto-close rule settled ([using § 6](../../docs/using.md#6-keep-the-ledgers-next-list-short)) |
 | 2 | Commit script | `git-commit-session` commits only this session's paths with `git commit --only`, stops when another session claims a path, adds a `Session-Id` trailer, runs the project's commit audit on the committed paths, and counts the project's skipped optional steps (`preflight`) |
 | 3 | Worktree flow | `worktree-flow` shows every worktree's base and verdict, predicts conflicts, lands a branch on its base by fast-forward only, merges into a branch no worktree has checked out (`merge <from> into <branch>`, refused on any predicted conflict), removes merged worktrees, and lists the branches on origin that the base already holds (`stale-remote`, read-only). A SessionStart hook prepares each new linked worktree |
-| 4 | Commands | `/handoff` writes the record mid-task; `/close-out` sorts the work, lands it and writes the session resume; `/close-siblings` lands the side sessions' work and deletes their merged branches, locally and on origin, on the user's word; `/backlog` triages follow-ups (Keep, Open, Defer, Drop, each with its What and Why) into `<sdlc>/backlog.md`, picks rows into a new session's charter and expires old rows; `/git` runs git chores in the `git-ops` agent, `/git commit --review` reviews the diff before committing, and `/git merge <from> into <branch>` merges into a branch checked out nowhere; `/ui-fixes <scope>` starts a child session for UI fixes and enhancements of one area from one brief, filled from the project's scope map (`paths.uiScopes`) |
+| 4 | Commands | `/handoff` writes the record mid-task; `/close-out` sorts the work, lands it and writes the session resume; `/close-siblings` lands the side sessions' work and deletes their merged branches, locally and on origin, on the user's word; `/backlog` triages follow-ups (Keep, Defer, Drop, each with its What and Why) into `<sdlc>/backlog.md`, picks rows into a new session's charter and expires old rows; `/git` runs git chores in the `git-ops` agent, `/git commit --review` reviews the diff before committing, and `/git merge <from> into <branch>` merges into a branch checked out nowhere; `/ui-fixes <scope>` starts a child session for UI fixes and enhancements of one area from one brief, filled from the project's scope map (`paths.uiScopes`) |
 | 5 | Evolution pages | `process-evolution.md` and `features-evolution.md` in `paths.evolution`: one Mermaid flowchart each of how the way of working and the features grew, with a Sources table. `evolution` starts, lists what is missing, bumps and checks them. They are brought up to date once per release, from the changelog's `## Unreleased` lines and the process commits since the last release tag, through the `evolution` skill; core's `kit release` dry run names a page the release has not updated |
 
 Commands are namespaced by Claude Code as `/session:handoff`, `/session:close-out`,
@@ -66,7 +66,6 @@ flowchart TD
   T -- "Keep" --> K["New session<br/>charter: that item"]
   T -- "Defer" --> B["backlog.md row<br/>Until: 14 days"]
   T -- "Drop" --> D["Marked done<br/>reason in ## Decisions"]
-  T -- "Open" --> O["Stays in ## Next<br/>the user checks by hand"]
   K --> CO["/close-out<br/>own triage, lands itself"]
   B --> P["/backlog pick B3 B7<br/>rows become a charter"]
   B --> E["/backlog expire<br/>rows past Until"]
@@ -76,7 +75,7 @@ flowchart TD
   classDef record fill:#adb5bd26,stroke:#adb5bd,stroke-width:2px
   class R,C1,C2,C3,K,R2 session
   class CS,I,CO,P,E command
-  class T,B,D,O record
+  class T,B,D record
 ```
 
 - <small>navy — sessions</small>
@@ -84,12 +83,16 @@ flowchart TD
 - <small>gray — the triage table, the backlog and ledger marks</small>
 
 1. **Keep** only when leaving the item undone hurts: a defect a user sees, a release blocker, a
-   failing or missing check, an unfinished charter item. **Open** a check only the user can make
-   by hand (on screen, behind a sign-in, on a live system). **Defer** polish, wording, refactors
-   and process tweaks. **Drop** an item whose Why does not hold up. The table lists Keep and Open
-   first, then Defer, then Drop, each verdict marked `☑︎`, `□`, `↓` or `☒︎`.
-2. The user answers the table by ids (`F1 keep, F5–F7 drop`); unnamed rows keep the proposal.
-3. `<paths.sdlc>/backlog.md` is written by main sessions only; one session at a time picks and
+   failing or missing check, an unfinished charter item. **Defer** polish, wording, refactors
+   and process tweaks. **Drop** an item whose Why does not hold up. The table lists Keep first,
+   then Defer, then Drop, each verdict marked `☑︎`, `↓` or `☒︎`.
+2. A check only the user can make (a live system behind their sign-in, a fetch only their VPN
+   reaches, hand testing in a built app) is never a `## Next` item, a `/handoff` item or a triage
+   row: the recap or report says it once as not run, and it is theirs from there. One already open
+   in an older record is proposed Drop, so it leaves the inbox. A kit gap is an issue in the
+   kit's repo, never a `## Next` item unless it could not be opened.
+3. The user answers the table by ids (`F1 keep, F5–F7 drop`); unnamed rows keep the proposal.
+4. `<paths.sdlc>/backlog.md` is written by main sessions only; one session at a time picks and
    expires rows, normally a daily one. It merges as text: two sessions that change it at once
    conflict, and `worktree-flow regenerate` settles the conflict by the rows' Source, so a row
    either side removed stays removed and a row either side added lands once. The clone's
