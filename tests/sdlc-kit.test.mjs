@@ -301,6 +301,11 @@ test("O1: the intent states the current agreement and a decision's why has one h
   has(closeOut, /A one-line Deviation that names a label takes its _why_ from that label/);
 });
 
+test("close-out: a started child that has not landed holds the archive", () => {
+  const closeOut = flat(readFileSync(new URL("../plugins/session/commands/close-out.md", import.meta.url), "utf8"));
+  has(closeOut, /a child the user started that has not landed, working or waiting on the user/);
+});
+
 test("O2: one line per Deviation and per step's evidence", () => {
   const workflow = flat(show("workflow"));
   has(workflow, /under Deviations, one line each/);

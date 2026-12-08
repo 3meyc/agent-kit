@@ -272,8 +272,9 @@ a file a neighbour touched there is flagged here too.
    reaps), and nothing is lost because the base holds every commit. After a push from a top-level
    session, the archive also waits for step 6's run to finish green. **Children hold it too**:
    `mcp__ccd_session_mgmt__list_sessions` with `linked: true` lists the sessions this one started,
-   and one still working, or one that landed on the base after this session's push
-   (`git log origin/<base>..<base>` lists commits), is owed this session's push and CI wait.
+   and a child the user started that has not landed, working or waiting on the user, or one that
+   landed on the base after this session's push (`git log origin/<base>..<base>` lists commits),
+   is owed this session's push and CI wait.
    Name it in the resume and let the user decide; a click on "Land, push, archive" covers this
    session's own push, not the children's. A § 3 card the user has not started does not hold the
    archive: started later, it finds its parent archived and pushes itself (step 6). It ends this
