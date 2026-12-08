@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-08 — twenty-sixth `stable`
+
+`stable` points at the commit that adds this entry. kit adopt gives the commit flow's allow rules to projects that already enable session and sdlc
+
 - core: `kit adopt` adds the commit flow's allow rules for the base plugins the project's `.claude/settings.json` already enables, not only those passed with `--plugins`. Before, a plain `kit adopt` in a project that enabled `session` and `sdlc` earlier said it "already declares" everything and added none, so build commits could still prompt outside auto mode.
 
 ## 2026-12-08 — twenty-fifth `stable`
