@@ -42,7 +42,7 @@ flowchart LR
 | 4 | `/sdlc:finish` | Preflight, recipe and glossary check, independent review, verifier gate (a later pass reads only the diff since the last verdict and still reruns every check; no rerun when only nits remain), archive | `<sdlc>/archive/<date>-<slug>/` |
 | 5 | `/sdlc:status` | Reports each item's stage and next command; changes nothing | — |
 | 6 | `sdlc:simplifier` agent | Simplifies the finished change without changing behavior | a commit, or nothing |
-| 7 | `sdlc:verifier` agent | Checks the item against intent and plan, read-only | `PASS`, `FAIL` or `PENDING` |
+| 7 | `sdlc:verifier` agent | Checks the item against intent and plan, read-only; from git history, also that a test committed red first was not changed later in its step without a `FORCED` deviation naming it | `PASS`, `FAIL` or `PENDING` |
 
 Intents and plans label items so other documents can cite them: outcomes `O1.`, important cases
 `C1.`, open questions `Q1.` (a settled one gains `(resolved <date>)`); constraints and plan steps

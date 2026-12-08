@@ -39,7 +39,9 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
    For a bug, first run a reproducing test and observe its expected failure.
 2. Run the step's check and applicable project checks (`kit.json` `commands`). Preserve
    behavioral assertions; explain any correction to an incorrect test. Never weaken a test to
-   pass.
+   pass. A test committed red first stays as committed for the rest of its step: a correction
+   to it needs a `FORCED` deviation naming the test and why, which the verifier checks
+   against git history.
 3. Retain concise evidence: one line in the plan per step (command → result). Put longer
    output and red-phase evidence in optional `evidence.md`, linked from the step. Existing
    red-phase evidence in commit bodies remains valid.

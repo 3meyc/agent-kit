@@ -50,6 +50,11 @@ documents.
    which neither passes nor holds the verdict: the parent runs them on the merged tree.
 7. For each bug fix, confirm recorded red-phase evidence for its reproducing test
    in linked evidence or existing commit bodies. Passing tests alone do not prove it.
+   When a build step committed a test before the code that makes it pass (red first), read the
+   test file's history with plain git (`git log -p <red commit>..<revision> -- <test file>`).
+   A later commit of the same step (up to the commit that ticks its checkbox) that changes that
+   test's body, its assertions or the fixtures it reads is a `defect`, unless a `FORCED`
+   deviation names the test and why. New tests added beside it are not edits of it.
 8. Check deviations, unresolved `BLOCKED` entries, and differences between planned
    affected paths and the actual diff. Confirm documented corrections match the
    authorized behavior and still satisfy Proof. Missing verification is not a pass.

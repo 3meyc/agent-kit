@@ -382,6 +382,9 @@ test("the gates keep their wording", () => {
   has(finish, /At most two verifier passes per finish, a third only on the user's word/);
   const contract = flat(show("verification"));
   has(contract, /confirm recorded red-phase evidence for its reproducing test/);
+  has(contract, /is a `defect`, unless a `FORCED` deviation names the test and why/);
+  has(contract, /`git log -p <red commit>\.\.<revision> -- <test file>`/);
+  has(flat(skill("build")), /A test committed red first stays as committed for the rest of its step/);
   has(contract, /A manual observation the user has not reported is pending, not passed/);
   has(flat(show("workflow")), /a manual check the user has not reported yet is a pending gate/);
 });
