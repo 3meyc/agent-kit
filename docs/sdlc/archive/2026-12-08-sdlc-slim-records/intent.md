@@ -1,10 +1,11 @@
 ---
 type: feature
-status: accepted
+status: done
 ticket: none
 branch: claude/peaceful-mahavira-f27ead
 base: dev
 created: 2026-12-08
+completed: 2026-12-08
 ---
 
 # Intent: SDLC records cost less, gates stay

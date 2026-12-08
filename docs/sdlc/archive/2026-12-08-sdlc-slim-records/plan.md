@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 ---
 
 # Plan: SDLC records cost less, gates stay
