@@ -80,10 +80,10 @@ conflicting term in References.
 With `mock: pending`, the user clicks through a mock before Finalize asks to accept:
 
 1. Build it. Invoke the first `sdlc-ext-mock` skill listed in this session, in name order
-   (workflow: Extension points), with the item path; it returns a URL. None listed: write a static page (plain HTML,
-   CSS and a little script, no build step, nothing from the network) in the session's scratch
-   folder, outside the repository, and serve that folder with `sdlc-kit serve <folder>` as a
-   background command. Cover every screen the item changes, and make each state the Important
+   (workflow: Extension points), with the item path; it returns a URL. None listed: write a
+   static page (plain HTML, CSS and a little script, no build step, nothing from the network) in
+   the session's scratch folder, outside the repository, and serve that folder with
+   `sdlc-kit serve <folder>` as a background command. Cover every screen the item changes, and make each state the Important
    cases name (empty, error, long content, a missing permission) reachable by clicking.
 2. Show it. In the desktop app open the URL in the browser pane; elsewhere give the user the URL.
    Ask them to click through and say what to change.

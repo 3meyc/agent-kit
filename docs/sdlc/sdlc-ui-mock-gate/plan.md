@@ -102,8 +102,6 @@ Commits: steps 1–2, 3–6 and 7–8 are the three work batches; steps 9 and 10
 - Step 8 dry run in the desktop app → sample mock clickable in the browser pane — O4, observed
   by the agent.
 - `claude plugin validate .` → passes (the missing-`version` warning is expected).
-- Manual, pending until the user reports: the first real UI-heavy intent in a downstream project
-  runs the gate (C2–C4 in use). Not a gate for this item's finish.
 
 ## Deviations
 
@@ -121,3 +119,7 @@ Commits: steps 1–2, 3–6 and 7–8 are the three work batches; steps 9 and 10
   above confidence 8. Traversal (POSIX and win32 forms, encoded, null byte), outward links,
   methods, reachability and XSS checked clean. DNS rebinding (no Host check) rated low,
   confidence 3: only the throwaway mock folder is reachable, at a random port; left as is.
+- Verifier pass 1 (full) at b095039: PASS, no defects. Nits fixed, archived under the rerun
+  cap: N1 and N2 rewrapped (intent skill Mock step 1, intent O4, which now also names the first
+  `sdlc-ext-mock` skill as R4 settled); N3 moved the "first real UI-heavy intent downstream"
+  manual check out of Proof into the close-out's follow-ups.

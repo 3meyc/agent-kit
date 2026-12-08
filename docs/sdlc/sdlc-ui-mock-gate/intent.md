@@ -32,11 +32,12 @@ Split out of `sdlc-slim-records` (its Scope, item 2).
   affected `O`/`C` lines in the draft and the mock together; no mock notes file.
 - O3. Only the user can skip the mock; the agent never skips it on its own. A skip is recorded
   with its reason in one clause.
-- O4. The mock is built by the `sdlc-ext-mock` skills listed in the session (a new extension
-  point, stage Intent), else as a static HTML page in the session's scratch folder, outside the
-  repository, served on `127.0.0.1` (why: the browser pane shows a local file outside the
-  project only as a static snapshot, which cannot be clicked). In the desktop app the agent
-  opens the URL in the browser pane; elsewhere it gives the URL. The mock is never committed; the intent records the gate as `mock: none` (not
+- O4. The mock is built by the first `sdlc-ext-mock` skill listed in the session, in name order
+  (a new extension point, stage Intent; why: one mock per item), else as a static HTML page in
+  the session's scratch folder, outside the repository, served on `127.0.0.1` (why: the browser
+  pane shows a local file outside the project only as a static snapshot, which cannot be
+  clicked). In the desktop app the agent opens the URL in the browser pane; elsewhere it gives
+  the URL. The mock is never committed; the intent records the gate as `mock: none` (not
   UI-heavy), `pending` (UI-heavy, not yet clicked through), `reviewed` or `skipped`.
 - O5. Plan refuses to start on an intent with `mock: pending` and names the intent stage as the
   way back.
