@@ -15,7 +15,8 @@ import { dispatch } from "../plugins/core/hooks/shell-pre.mjs";
 import { OWN_HOOK as RTK_OWN_HOOK, run as runRtk } from "../plugins/core/hooks/rtk-rewrite.mjs";
 import { OWN_HOOK as CODEGRAPH_OWN_HOOK, indexedRoot, run as runCodegraphPrompt } from "../plugins/core/hooks/codegraph-prompt.mjs";
 import { hookCommands, ownHookPresent, settingsFiles } from "../plugins/core/hooks/own-hooks.mjs";
-import { PLUGIN_ALLOW, allowRules, baseBranch, enabledBasePlugins, mergeSettings, otherCommands, parseAdoptArgs, repoName, runAdopt, sdlcPath, starterKitJson } from "../plugins/core/src/adopt.mjs";
+import { PLUGIN_ALLOW, allowRules, baseBranch, enabledBasePlugins, mergeSettings, otherCommands, parseAdoptArgs, repoName, runAdopt, sdlcPath, settingsText, starterKitJson } from "../plugins/core/src/adopt.mjs";
+import { applyJsonEdits } from "../plugins/core/src/json-text.mjs";
 import { compare, ignoreMatcher, outline, parseArgs } from "../plugins/core/src/docs-parity.mjs";
 import { checkKitJson, checkLoadedPlugins, checkMarketplaceRefs, checkSettings, checkVersions } from "../plugins/core/src/doctor.mjs";
 import { collectInventory, groupOf, measureDrift, summarize } from "../plugins/core/src/inventory.mjs";
@@ -1104,6 +1105,70 @@ describe("adopt", () => {
     } finally {
       rmSync(project, { recursive: true, force: true });
     }
+  });
+
+  it("writes only the keys it adds and leaves the file's own lines as they were (#77)", () => {
+    const original = [
+      "{",
+      '  "extraKnownMarketplaces": {',
+      '    "my-overlay": { "source": { "source": "github", "repo": "owner/my-overlay" } }',
+      "  },",
+      '  "permissions": {',
+      '    "allow": ["Bash(ls)"],',
+      '    "deny": []',
+      "  },",
+      '  "enabledPlugins": {',
+      '    "core@agent-kit": true',
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+    const project = mkdtempSync(join(tmpdir(), "kit-adopt-layout-"));
+    try {
+      mkdirSync(join(project, ".claude"));
+      writeFileSync(join(project, "kit.json"), "{}\n");
+      writeFileSync(join(project, ".claude", "settings.json"), original);
+      runAdopt(project, ["--write", "--plugins", "sdlc"], () => {});
+      const written = readFileSync(join(project, ".claude", "settings.json"), "utf8");
+      assert.equal(
+        written,
+        [
+          "{",
+          '  "extraKnownMarketplaces": {',
+          '    "my-overlay": { "source": { "source": "github", "repo": "owner/my-overlay" } },',
+          '    "agent-kit": {',
+          '      "source": {',
+          '        "source": "github",',
+          '        "repo": "3meyc/agent-kit",',
+          '        "ref": "stable"',
+          "      }",
+          "    }",
+          "  },",
+          '  "permissions": {',
+          '    "allow": ["Bash(ls)", "Bash(sdlc-kit:*)"],',
+          '    "deny": []',
+          "  },",
+          '  "enabledPlugins": {',
+          '    "core@agent-kit": true,',
+          '    "sdlc@agent-kit": true',
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+      );
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("edits JSON text in place: empty containers open, missing parents appear, CRLF and tabs stay", () => {
+    assert.equal(applyJsonEdits("{}\n", [{ op: "push", path: ["permissions", "allow"], value: "a" }]), '{\n  "permissions": {\n    "allow": [\n      "a"\n    ]\n  }\n}\n');
+    assert.equal(applyJsonEdits('{\r\n\t"a": {}\r\n}\r\n', [{ op: "set", path: ["a", "b"], value: true }]), '{\r\n\t"a": {\r\n\t\t"b": true\r\n\t}\r\n}\r\n');
+    assert.equal(applyJsonEdits('{ "a": 1 }', [{ op: "set", path: ["b"], value: { c: [1] } }]), '{ "a": 1, "b": { "c": [1] } }');
+    assert.throws(() => applyJsonEdits('{ "a": 1 }', [{ op: "set", path: ["a"], value: 2 }]), /exists/);
+    assert.throws(() => applyJsonEdits('{ "a": 1 }', [{ op: "push", path: ["a", "b"], value: 2 }]), /not an object/);
+    // A layout the edit cannot keep falls back to a full write, and says so.
+    assert.deepEqual(settingsText('{ "a": 1 }', { a: 1, b: 2 }, [{ op: "set", path: ["a"], value: 2 }]), { text: '{\n  "a": 1,\n  "b": 2\n}\n', rewritten: true });
   });
 
   it("always includes core and parses overlays", () => {

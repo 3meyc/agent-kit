@@ -13,7 +13,9 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { BASE_MARKETPLACE } from "./doctor.mjs";
+import { applyJsonEdits } from "./json-text.mjs";
 import { KIT_FILE } from "../lib/kit-config.mjs";
 import { findKitCopies } from "./kit-owned.mjs";
 
@@ -161,29 +163,54 @@ export function starterKitJson(projectDir) {
 export function mergeSettings(settings, wanted) {
   const next = structuredClone(settings);
   const changes = [];
+  // The same additions as text edits, so the write leaves the file's own layout alone (#77).
+  const edits = [];
   for (const rule of wanted.allow ?? []) {
     next.permissions ??= {};
     next.permissions.allow ??= [];
     if (!Array.isArray(next.permissions.allow) || next.permissions.allow.includes(rule)) continue;
     next.permissions.allow.push(rule);
     changes.push(`permissions.allow += ${rule}`);
+    edits.push({ op: "push", path: ["permissions", "allow"], value: rule });
   }
-  next.extraKnownMarketplaces ??= {};
   for (const [name, source] of Object.entries(wanted.marketplaces)) {
-    if (next.extraKnownMarketplaces[name]) continue;
+    if (next.extraKnownMarketplaces?.[name]) continue;
+    next.extraKnownMarketplaces ??= {};
     next.extraKnownMarketplaces[name] = { source };
     changes.push(`extraKnownMarketplaces.${name} = ${source.repo}${source.ref ? `#${source.ref}` : ""}`);
+    edits.push({ op: "set", path: ["extraKnownMarketplaces", name], value: { source } });
   }
-  next.enabledPlugins ??= {};
   for (const id of wanted.plugins) {
-    if (id in next.enabledPlugins) {
+    if (next.enabledPlugins && id in next.enabledPlugins) {
       if (next.enabledPlugins[id] !== true) changes.push(`left as is: enabledPlugins.${id} = ${JSON.stringify(next.enabledPlugins[id])}`);
       continue;
     }
+    next.enabledPlugins ??= {};
     next.enabledPlugins[id] = true;
     changes.push(`enabledPlugins.${id} = true`);
+    edits.push({ op: "set", path: ["enabledPlugins", id], value: true });
   }
-  return { settings: next, changes };
+  return { settings: next, changes, edits };
+}
+
+/**
+ * The settings file's new text: the original with only adopt's additions put in (#77), so
+ * compact objects and formatter output survive. Falls back to a full re-serialisation, said in
+ * `rewritten`, when the text edit would not read back as the merged settings.
+ * @param {string | null} original the file's text, null when there is none
+ * @param {Record<string, any>} settings the merged settings
+ * @param {{ op: "set" | "push", path: string[], value: unknown }[]} edits
+ */
+export function settingsText(original, settings, edits) {
+  const full = `${JSON.stringify(settings, null, 2)}\n`;
+  if (original === null) return { text: full, rewritten: false };
+  try {
+    const text = applyJsonEdits(original, edits);
+    if (isDeepStrictEqual(JSON.parse(text), settings)) return { text, rewritten: false };
+  } catch {
+    // Falls through to the full write below.
+  }
+  return { text: full, rewritten: true };
 }
 
 /**
@@ -259,7 +286,8 @@ export function runAdopt(projectDir, args, print = console.log) {
 
   heading(".claude/settings.json");
   const settingsPath = join(projectDir, ".claude", "settings.json");
-  const current = existsSync(settingsPath) ? readJson(settingsPath) : {};
+  const original = existsSync(settingsPath) ? readFileSync(settingsPath, "utf8") : null;
+  const current = original === null ? {} : readJson(settingsPath);
   if (current === null) {
     print("   FAIL .claude/settings.json does not parse; fix it, then run adopt again");
     return 1;
@@ -268,13 +296,17 @@ export function runAdopt(projectDir, args, print = console.log) {
   for (const [name, spec] of Object.entries(options.overlays)) marketplaces[name] = githubSource(spec);
   const plugins = [...options.plugins.map((name) => (name.includes("@") ? name : `${name}@${BASE_MARKETPLACE}`)), ...options.overlayPlugins];
   const allow = allowRules([...options.plugins.filter((name) => !name.includes("@")), ...enabledBasePlugins(current)]);
-  const { settings, changes } = mergeSettings(current, { marketplaces, plugins, allow });
-  if (changes.length === 0) print("   kept: already declares these marketplaces, plugins and allow rules");
-  else {
+  const { settings, changes, edits } = mergeSettings(current, { marketplaces, plugins, allow });
+  if (edits.length === 0) {
+    if (changes.length === 0) print("   kept: already declares these marketplaces, plugins and allow rules");
+    for (const change of changes) print(`   ${change}`);
+  } else {
     for (const change of changes) print(`   ${change.startsWith("left") ? "" : verb}${change}`);
+    const { text, rewritten } = settingsText(original, settings, edits);
+    if (rewritten) print(`   ${verb}rewrite the whole file: its layout could not be kept`);
     if (options.write) {
       mkdirSync(join(projectDir, ".claude"), { recursive: true });
-      writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+      writeFileSync(settingsPath, text);
     }
   }
 

@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- core: `kit adopt --write` changes only the keys it adds in `.claude/settings.json`: it puts each allow rule, marketplace and plugin into the file's text where it belongs, in that object's own layout, indent and line ending, and leaves every other line byte for byte. Before, it re-serialised the whole file, so a compact `{ "source": … }` object or a one-line array came back expanded, and every adopt left a formatting diff to undo by hand (#77). When the edit cannot keep the layout (a value it cannot place), adopt says so and writes the whole file as before. `kit.json` is only written when missing, so it had no layout to keep.
+
 ## 2026-12-08 — twenty-sixth `stable`
 
 `stable` points at the commit that adds this entry. kit adopt gives the commit flow's allow rules to projects that already enable session and sdlc
