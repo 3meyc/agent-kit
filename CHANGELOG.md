@@ -5,6 +5,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 ## Unreleased
 
 - core: `kit adopt --write` changes only the keys it adds in `.claude/settings.json`: it puts each allow rule, marketplace and plugin into the file's text where it belongs, in that object's own layout, indent and line ending, and leaves every other line byte for byte. Before, it re-serialised the whole file, so a compact `{ "source": … }` object or a one-line array came back expanded, and every adopt left a formatting diff to undo by hand (#77). When the edit cannot keep the layout (a value it cannot place), adopt says so and writes the whole file as before. `kit.json` is only written when missing, so it had no layout to keep.
+- session: `worktree-flow regenerate` leaves a merged `<sdlc>/backlog.md` table padded the way Prettier pads a Markdown table (column widths from the widest cell, alignment colons kept), whenever either side's table was already padded that way. Before, rows from the other side kept their own padding and the columns no longer lined up, so a `prettier --check` pre-commit hook refused the merge commit until someone ran `prettier --write` by hand (#78). Rows and the header now compare without their padding, so a merge where both sides re-padded the table (a longer cell on one side, a removed one on the other) no longer refuses as "both sides changed the text outside the table". A table neither side padded stays as it was.
 
 ## 2026-12-08 — twenty-sixth `stable`
 

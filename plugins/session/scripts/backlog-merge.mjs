@@ -26,23 +26,85 @@ function lines(text) {
 const SEPARATOR = /^\|\s*:?-{3,}/;
 
 /**
- * The text before and after the table, and its rows; null when there is no table. An empty text
- * (a side git has no copy of) is an empty file.
+ * The text before the table, its header and separator lines, its rows and the text after it;
+ * null when there is no table. An empty text (a side git has no copy of) is an empty file.
  * @param {string} text
- * @returns {{ head: string, rows: string[], tail: string } | null}
+ * @returns {{ pre: string, header: string, separator: string, rows: string[], tail: string } | null}
  */
 function parse(text) {
-  if (text === "") return { head: "", rows: [], tail: "" };
+  if (text === "") return { pre: "", header: "", separator: "", rows: [], tail: "" };
   const all = lines(text);
   const sep = all.findIndex((line) => SEPARATOR.test(line));
-  if (sep < 0) return null;
+  if (sep < 1) return null;
   let end = sep + 1;
   while (end < all.length && all[end].startsWith("|")) end += 1;
-  return { head: all.slice(0, sep + 1).join(""), rows: all.slice(sep + 1, end), tail: all.slice(end).join("") };
+  return { pre: all.slice(0, sep - 1).join(""), header: all[sep - 1], separator: all[sep], rows: all.slice(sep + 1, end), tail: all.slice(end).join("") };
 }
 
+/** A table line's cells, trimmed; `\|` stays inside its cell. @param {string} line */
+const cellsOf = (line) =>
+  line
+    .replace(/\r?\n$/, "")
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim());
+
+/** A separator cell's alignment: `l`, `r`, `c` or `` (none). @param {string} cell */
+const alignOf = (cell) => (cell.startsWith(":") ? (cell.endsWith(":") ? "c" : "l") : cell.endsWith(":") ? "r" : "");
+
+/**
+ * A table line without its padding, so a row Prettier re-padded is still the same row. Pure.
+ * @param {string} line @param {boolean} [separator]
+ */
+const bare = (line, separator = false) => (line === "" ? "" : cellsOf(line).map((cell) => (separator ? alignOf(cell) : cell)).join("|"));
+
 /** A row's Source, its first cell. @param {string} row */
-const sourceOf = (row) => row.split("|")[1].trim();
+const sourceOf = (row) => cellsOf(row)[0];
+
+/** Columns a text takes in a monospace editor: wide East Asian and emoji count two, marks none. */
+function widthOf(text) {
+  let width = 0;
+  for (const ch of text) {
+    if (/[\p{M}​-‏︀-️]/u.test(ch)) continue;
+    width += /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|\p{Emoji_Presentation}/u.test(ch) ? 2 : 1;
+  }
+  return width;
+}
+
+/**
+ * The table laid out as Prettier pads a Markdown table: each column as wide as its widest cell
+ * (at least 3), cells padded by the separator's alignment, the separator's dashes filling the
+ * width. Null when a row's cell count differs from the header's, which Prettier would change. Pure.
+ * @param {string} header @param {string} separator @param {string[]} rows @param {string} eol
+ */
+export function alignTable(header, separator, rows, eol = "\n") {
+  const table = [cellsOf(header), ...rows.map(cellsOf)];
+  const aligns = cellsOf(separator).map(alignOf);
+  if (table.some((cells) => cells.length !== aligns.length)) return null;
+  const widths = aligns.map((_, column) => Math.max(3, ...table.map((cells) => widthOf(cells[column]))));
+  const pad = (cell, column) => {
+    const spare = widths[column] - widthOf(cell);
+    const left = aligns[column] === "r" ? spare : aligns[column] === "c" ? Math.floor(spare / 2) : 0;
+    return " ".repeat(left) + cell + " ".repeat(spare - left);
+  };
+  const line = (cells) => `| ${cells.join(" | ")} |${eol}`;
+  const dashes = widths.map((width, column) => {
+    const align = aligns[column];
+    return `${align === "l" || align === "c" ? ":" : "-"}${"-".repeat(width - 2)}${align === "r" || align === "c" ? ":" : "-"}`;
+  });
+  return [line(table[0].map(pad)), line(dashes), ...table.slice(1).map((cells) => line(cells.map(pad)))];
+}
+
+/** Whether a side's table is already laid out the way `alignTable` lays it out. */
+function aligned(side) {
+  if (side.header === "") return false;
+  const eol = side.header.endsWith("\r\n") ? "\r\n" : "\n";
+  const laid = alignTable(side.header, side.separator, side.rows, eol);
+  const ended = (row) => (row.endsWith("\n") ? row : `${row}${eol}`);
+  return laid !== null && laid.join("") === [side.header, side.separator, ...side.rows].map(ended).join("");
+}
 
 /** One block three ways: the side that changed it, or null when both changed it differently. */
 function threeWay(base, ours, theirs) {
@@ -51,12 +113,21 @@ function threeWay(base, ours, theirs) {
   return null;
 }
 
+/** One table line three ways, compared without padding; the chosen side's own text. */
+function threeWayLine(base, ours, theirs, separator = false) {
+  const [b, o, t] = [bare(base, separator), bare(ours, separator), bare(theirs, separator)];
+  const chosen = threeWay(b, o, t);
+  return chosen === null ? null : chosen === o ? ours : theirs;
+}
+
 /**
  * Merge three copies of the backlog; null is a copy git does not have. A row either side removed
  * stays removed (a removal wins over an edit of the same row); a row either side added is added
- * once, ours first; a row only theirs edited takes theirs' text. The text around the table merges
- * as whole blocks and is refused when both sides changed it differently. A missing base (add/add)
- * is an empty file; a missing ours or theirs is a deletion, refused. Pure.
+ * once, ours first; a row only theirs edited takes theirs' text. Rows and the header compare
+ * without their padding. The text around the table merges as whole blocks and is refused when
+ * both sides changed it differently. When either side's table was padded the way Prettier pads
+ * one, the merged table is padded again, so a formatter check passes on the merge commit (#78).
+ * A missing base (add/add) is an empty file; a missing ours or theirs is a deletion, refused. Pure.
  * @param {{ base: string | null, ours: string | null, theirs: string | null }} sides
  * @returns {{ text: string } | { refused: string }}
  */
@@ -64,18 +135,26 @@ export function mergeBacklog({ base, ours, theirs }) {
   if (ours === null || theirs === null) return { refused: "one side deleted the file; resolve it by hand" };
   const [b, o, t] = [parse(base ?? ""), parse(ours), parse(theirs)];
   if (!b || !o || !t) return { refused: "a side has no table; resolve it by hand" };
-  const head = threeWay(b.head, o.head, t.head);
+  const pre = threeWay(b.pre, o.pre, t.pre);
+  const header = threeWayLine(b.header, o.header, t.header);
+  const separator = threeWayLine(b.separator, o.separator, t.separator, true);
   const tail = threeWay(b.tail, o.tail, t.tail);
-  if (head === null || tail === null) return { refused: "both sides changed the text outside the table; resolve it by hand" };
+  if (pre === null || header === null || separator === null || tail === null) {
+    return { refused: "both sides changed the text outside the table; resolve it by hand" };
+  }
   const bySource = (rows) => new Map(rows.map((row) => [sourceOf(row), row]));
   const [inBase, inOurs, inTheirs] = [bySource(b.rows), bySource(o.rows), bySource(t.rows)];
+  const unchanged = (row) => inBase.has(sourceOf(row)) && bare(inBase.get(sourceOf(row))) === bare(row);
   const kept = o.rows
     .filter((row) => !(inBase.has(sourceOf(row)) && !inTheirs.has(sourceOf(row))))
-    .map((row) => (inBase.get(sourceOf(row)) === row ? (inTheirs.get(sourceOf(row)) ?? row) : row));
+    .map((row) => (unchanged(row) ? (inTheirs.get(sourceOf(row)) ?? row) : row));
   const added = t.rows.filter((row) => !inBase.has(sourceOf(row)) && !inOurs.has(sourceOf(row)));
+  const rows = [...kept, ...added];
+  const eol = o.header.endsWith("\r\n") ? "\r\n" : "\n";
+  const padded = aligned(o) || aligned(t) ? alignTable(header, separator, rows, eol) : null;
   // A last row without its newline would run into the next one.
-  const ended = (row) => (row.endsWith("\n") ? row : `${row}\n`);
-  return { text: head + [...kept, ...added].map(ended).join("") + tail };
+  const ended = (line) => (line.endsWith("\n") ? line : `${line}\n`);
+  return { text: pre + (padded ?? [header, separator, ...rows].map(ended)).join("") + tail };
 }
 
 /** The backlog's path as git prints it, from `paths.sdlc`. Pure. @param {string} sdlc */

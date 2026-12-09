@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "./session/vitest-compat.mjs";
-import { backlogPath, ensureBacklogMerge, hasUnionLine, mergeBacklog, withTextMerge } from "../plugins/session/scripts/backlog-merge.mjs";
+import { alignTable, backlogPath, ensureBacklogMerge, hasUnionLine, mergeBacklog, withTextMerge } from "../plugins/session/scripts/backlog-merge.mjs";
 
 describe("ensureBacklogMerge", () => {
   it("reports a paths.sdlc it cannot write as one line and writes nothing (finish review nit 5)", () => {
@@ -90,6 +90,32 @@ describe("mergeBacklog", () => {
     expect(mergeBacklog({ base: file(row("a 1")), ours: null, theirs: file(row("a 1"), row("b 1")) }).refused).toMatch(/deleted/);
     expect(mergeBacklog({ base: file(row("a 1")), ours: file(row("a 1"), row("b 1")), theirs: null }).refused).toMatch(/deleted/);
     expect(mergeBacklog({ base: null, ours: file(row("b 1")), theirs: file(row("c 1")) })).toEqual({ text: file(row("b 1"), row("c 1")) });
+  });
+
+  it("pads the merged table as Prettier does when the sides were padded, even when both re-padded it (#78)", () => {
+    // Each side as Prettier left it: column widths follow the longest cell on that side.
+    const prettier = (...rows) => alignTable("| Source | What | Why |\n", "| --- | --- | --- |\n", rows.map(([s, w]) => `| ${s} | ${w} | why |\n`)).join("");
+    const doc = (table) => `# Backlog\n\n${table}\nNotes.\n`;
+    const base = doc(prettier(["a 1", "do a 1"], ["a long source", "do a 2"]));
+    const ours = doc(prettier(["a 1", "do a 1"])); // picked the long row: columns shrink
+    const theirs = doc(prettier(["a 1", "do a 1"], ["a long source", "do a 2"], ["t 1", "a much longer what cell"]));
+    const merged = doc(
+      [
+        "| Source | What                    | Why |\n",
+        "| ------ | ----------------------- | --- |\n",
+        "| a 1    | do a 1                  | why |\n",
+        "| t 1    | a much longer what cell | why |\n",
+      ].join(""),
+    );
+    expect(mergeBacklog({ base, ours, theirs })).toEqual({ text: merged });
+    expect(mergeBacklog({ base, ours: theirs, theirs: ours })).toEqual({ text: merged });
+  });
+
+  it("lays a table out as Prettier does: alignment, wide characters, escaped pipes (#78)", () => {
+    expect(alignTable("| Source | What | Why | Added |\n", "| --- | :-- | :-: | --: |\n", ["| c \\| d | `a` | 漢字 | x |\n"]).join("")).toBe(
+      "| Source | What | Why  | Added |\n| ------ | :--- | :--: | ----: |\n| c \\| d | `a`  | 漢字 |     x |\n",
+    );
+    expect(alignTable("| A | B |\n", "| --- | --- |\n", ["| 1 |\n"])).toBe(null);
   });
 
   it("takes theirs' edit of a row ours left as in base (review 4)", () => {

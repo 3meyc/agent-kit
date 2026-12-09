@@ -97,7 +97,9 @@ flowchart TD
 4. `<paths.sdlc>/backlog.md` is written by main sessions only; one session at a time picks and
    expires rows, normally a daily one. It merges as text: two sessions that change it at once
    conflict, and `worktree-flow regenerate` settles the conflict by the rows' Source, so a row
-   either side removed stays removed and a row either side added lands once. The clone's
+   either side removed stays removed and a row either side added lands once. Rows compare
+   without their padding, and a table either side kept padded the way Prettier pads one comes
+   out padded again, so a formatter check passes on the merge commit (#78). The clone's
    `.git/info/attributes` sets `merge=text` for it (written by the `worktree-setup` hook and by
    `worktree-flow conflicts`), since a branch cut while `.gitattributes` still said
    `merge=union` would otherwise bring picked rows back (#56); `conflicts` names such a line
