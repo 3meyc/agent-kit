@@ -60,10 +60,12 @@ relay those lines. `preflight run <id>` runs a step's command and clears its cou
 scoped to the main session (`[main session]` in the status above) prints no line in a sub-session:
 its parent runs it on the merged tree (`/close-siblings` § 3).
 
-In a sub-session, a commit that holds a `kit.json` `parentFiles` path or a top-level
-`<paths.sdlc>/*.md` file prints a `parent-files:` line; relay it. Those files (a changelog,
-roadmaps, backlog ticks) are the parent's to write: the session undoes the edit and lists it in its
-record's `## Next` (`/close-out` § 1, Main-session steps).
+In a sub-session, a commit that holds a top-level `<paths.sdlc>/*.md` file (the backlog, an index)
+is refused with exit 10 and commits nothing, unless `--allow-parent-file <path>` names it on the
+user's word; a commit that holds a `kit.json` `parentFiles` path prints a `parent-files:` line;
+relay either. Those files (a changelog, roadmaps, backlog rows) are the parent's to write: the
+session undoes the edit and lists it in its record's `## Next` (`/close-out` § 1, Main-session
+steps).
 
 `merge <from> into <branch>` merges into a local branch no worktree has checked out, through
 `worktree-flow merge <from> into <branch> --trailer "<Co-Authored-By line>"`: it predicts conflicts

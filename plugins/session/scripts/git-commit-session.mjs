@@ -8,7 +8,7 @@ import { isDirectRun } from "../lib/hook-utils.mjs";
 import { escapeRegExp, readKit } from "../lib/kit-config.mjs";
 import { doneMarks } from "./ledger-record.mjs";
 import { recordCommit } from "./preflight.mjs";
-import { isChildSession, parentFilesLine, parentOwned } from "./session-role.mjs";
+import { isChildSession, parentFilesLine, parentOwned, topLevelSdlc } from "./session-role.mjs";
 
 /**
  * Commit one session's paths in a working tree other sessions share (`git-commit-session` on the
@@ -41,6 +41,9 @@ import { isChildSession, parentFilesLine, parentOwned } from "./session-role.mjs
  * 4. a path staged as deleted (`git rm --cached`) whose file is still on disk is refused (exit 8):
  *    `--only` takes the path from disk, so the deletion would silently drop out of the commit (or,
  *    alone, end in "nothing to commit").
+ * 5. in a sub-session (`session-role.mjs`), a top-level `<paths.sdlc>/*.md` file (the backlog, an
+ *    index) is refused (exit 10) unless `--allow-parent-file` names it: the parent writes those.
+ *    Other `kit.json` `parentFiles` paths only print the `parent-files:` line after the commit.
  *
  * In a linked worktree the session owns, `--worktree` commits everything changed there; this
  * session's `--files` list turns into a check, and a file it did not write stops the commit. A
@@ -108,6 +111,7 @@ const EXIT_CODES = [
   [7, "a merge still has an unmerged path or a conflict marker"],
   [8, "a path is staged as deleted but its file is still on disk: delete it from disk first"],
   [9, "kit.json commands.commitMessage refused the commit message"],
+  [10, "a sub-session's commit holds a top-level <paths.sdlc>/*.md file, which only the main session writes"],
 ];
 
 const USAGE = `Commit one session's paths in a working tree other sessions share.
@@ -125,13 +129,15 @@ Flags:
                           session keeps its id; a fork (--fork-session, a side chat) has its
                           own. Repeat it only to take another session's files as well
   --allow-shared <path>   commit a path another session also claims (the user agreed)
+  --allow-parent-file <path>
+                          in a sub-session: commit this top-level <paths.sdlc>/*.md file (the user agreed)
   --no-claims             skip the claims check (a --session still gets its trailer)
   --worktree              in a linked worktree: commit everything changed there, or conclude a merge
   --amend                 fold the paths into HEAD (this session's own unpushed, non-merge commit)
   --message-file <file>   the commit message; without it, piped on stdin (a terminal is refused,
                           stdin still open after 10 s stops the run)
   --body-file <file>      when concluding a merge: keep git's merge subject and add this body under it
-  --trailer <text>       add a trailer to the message, a merge's kept one included (not a kept amend, not --close-ledger)
+  --trailer <text>        add a trailer to the message, a merge's kept one included (not a kept amend, not --close-ledger)
   --close-ledger          commit the main checkout's dirty ledger records (kit.json paths.ledger)
   --push                  after --close-ledger, push that checkout's branch
   --help, -h              print this and exit 0
@@ -174,7 +180,7 @@ function fail(code, message) {
 const gitError = (result) =>
   (result.stderr || result.stdout).trim() || `git exited with ${result.status} (a pre-commit hook?)`;
 
-const VALUE_FLAGS = ["--session", "--allow-shared", "--message-file", "--body-file", "--trailer"];
+const VALUE_FLAGS = ["--session", "--allow-shared", "--allow-parent-file", "--message-file", "--body-file", "--trailer"];
 const SWITCHES = ["--no-claims", "--worktree", "--amend", "--close-ledger", "--push", "--help", "-h"];
 
 /** Why an argument before `--` is refused: the reader would otherwise guess the caller's intent. */
@@ -215,6 +221,7 @@ function parseArgs(argv) {
     // a desktop side chat) has its own id and record; the ledger's fork rules attribute its edits.
     sessions: sessions.length ? sessions : [process.env.CLAUDE_CODE_SESSION_ID].filter(Boolean),
     allowShared: valuesOf("--allow-shared"),
+    allowParentFile: valuesOf("--allow-parent-file"),
     noClaims: options.includes("--no-claims"),
     worktree: options.includes("--worktree"),
     amend: options.includes("--amend"),
@@ -955,6 +962,8 @@ function main() {
   if (mergeInProgress()) return concludeMerge(options);
   if (options.amend) checkAmendableHead();
   const changed = collectPaths(options, reword);
+  const child = isChildSession(top);
+  if (child) checkParentSdlc(changed, normalizePaths(options.allowParentFile));
   const message = readMessage(options);
   checkMessage(message);
   const sessions = prepareSessions(options, changed);
@@ -971,8 +980,25 @@ function main() {
   auditCommit(paths);
   // An amend makes no new commit, so it skips no optional step.
   if (!options.amend) for (const line of recordCommit(top, paths)) console.log(line);
-  const owned = isChildSession(top) ? parentFilesLine(parentOwned(paths, kit)) : null;
+  const owned = child ? parentFilesLine(parentOwned(paths, kit)) : null;
   if (owned) console.log(owned);
+}
+
+/**
+ * A sub-session may not commit a top-level `<paths.sdlc>/*.md` file (the backlog, an index): the
+ * parent writes those at `/close-siblings`. Refused before anything is committed, unless the user
+ * let that path through. A concluded merge is not checked: the base brings those files in.
+ * @param {string[]} paths @param {string[]} allowed
+ */
+function checkParentSdlc(paths, allowed) {
+  const refused = topLevelSdlc(paths, kit).filter((path) => !allowed.includes(path));
+  if (refused.length === 0) return;
+  fail(
+    10,
+    `${refused.join(", ")} belong to the main session; nothing committed. Undo the edit, list it in this ` +
+      "record's ## Next as `for the parent: <file>: <edit>`, and commit again; or, if the user agrees, pass " +
+      "--allow-parent-file <path>",
+  );
 }
 
 if (isDirectRun(import.meta.url)) main();

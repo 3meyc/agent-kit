@@ -15,7 +15,7 @@ ledger off there are no records to triage: `triage` says so, the other forms sti
 `<sdlc>/backlog.md` holds every follow-up a triage deferred, and nothing else. A row enters only
 through a triage (below) and leaves only by `pick` or `expire`. It is a top-level `<sdlc>/*.md`
 file, so only a main session writes it: a sub-session lists the edit for its parent
-(`for the parent: <sdlc>/backlog.md: <row>`) and its commit of the file prints `parent-files:`.
+(`for the parent: <sdlc>/backlog.md: <row>`), and its commit of the file is refused (exit 10).
 
 ```markdown
 # Backlog

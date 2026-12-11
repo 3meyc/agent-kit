@@ -62,10 +62,20 @@ export function isChildSession(cwd) {
  * @param {string[]} paths @param {{ parentFiles: string[], paths: { sdlc: string } }} kit
  */
 export function parentOwned(paths, kit) {
-  const sdlc = `${kit.paths.sdlc}/`;
-  const topLevelSdlc = (path) => path.startsWith(sdlc) && path.endsWith(".md") && !path.slice(sdlc.length).includes("/");
+  const top = new Set(topLevelSdlc(paths, kit));
   const listed = (path) => kit.parentFiles.length > 0 && matchesAny(path, kit.parentFiles);
-  return paths.filter((path) => topLevelSdlc(path) || listed(path));
+  return paths.filter((path) => top.has(path) || listed(path));
+}
+
+/**
+ * The top-level `<paths.sdlc>/*.md` files among `paths` (the backlog, an index beside the item
+ * folders): a sub-session's commit of one is refused, not only flagged, since a child that ignored
+ * the `parent-files:` line still wrote the backlog. Pure.
+ * @param {string[]} paths @param {{ paths: { sdlc: string } }} kit
+ */
+export function topLevelSdlc(paths, kit) {
+  const sdlc = `${kit.paths.sdlc}/`;
+  return paths.filter((path) => path.startsWith(sdlc) && path.endsWith(".md") && !path.slice(sdlc.length).includes("/"));
 }
 
 /**
@@ -75,7 +85,7 @@ export function parentOwned(paths, kit) {
 export function parentFilesLine(owned) {
   if (owned.length === 0) return null;
   return (
-    `parent-files: ${owned.join(", ")} belong to the main session; this sub-session undoes those edits in its ` +
+    `parent-files: ${owned.join(", ")} belong to the main session; unless the user let them through, this sub-session undoes those edits in its ` +
     "next commit and lists each in its record's ## Next for the parent, which writes it at /close-siblings"
   );
 }

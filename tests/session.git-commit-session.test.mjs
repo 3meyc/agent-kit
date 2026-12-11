@@ -723,6 +723,41 @@ require("node:module").syncBuiltinESMExports();`,
       expect(inWorktree(wt, "rev-list", "--parents", "-n", "1", "HEAD").split(" ")).toHaveLength(2);
     });
 
+    it("refuses a sub-session's top-level <sdlc>/*.md (exit 10) unless --allow-parent-file names it", () => {
+      const wt = linkedWorktree();
+      git("config", "branch.wt.kitRole", "child");
+      mkdirSync(join(wt, "docs", "sdlc", "item"), { recursive: true });
+      writeFileSync(join(wt, "docs", "sdlc", "backlog.md"), "# Backlog\n");
+      writeFileSync(join(wt, "docs", "sdlc", "item", "plan.md"), "plan\n");
+      const files = ["docs/sdlc/backlog.md", "docs/sdlc/item/plan.md"];
+      const hooks = fakeLedger(0, "", { files });
+      const run = (extra = []) =>
+        commitSession([], "test: child", { cwd: wt, args: ["--worktree", "--session", "a", ...extra], env: hooks.env });
+
+      const refused = run();
+      expect(refused.status).toBe(10);
+      expect(refused.stderr).toContain("docs/sdlc/backlog.md belong to the main session; nothing committed");
+      expect(refused.stderr).not.toContain("plan.md");
+      expect(inWorktree(wt, "rev-list", "--count", "HEAD")).toBe("1");
+
+      const allowed = run(["--allow-parent-file", "docs/sdlc/backlog.md"]);
+      expect(allowed.status).toBe(0);
+      expect(allowed.stdout).toContain("parent-files: docs/sdlc/backlog.md");
+      expect(inWorktree(wt, "show", "--name-only", "--format=", "HEAD").split("\n").sort()).toEqual(files);
+    });
+
+    it("lets a main session commit a top-level <sdlc>/*.md", () => {
+      const wt = linkedWorktree();
+      mkdirSync(join(wt, "docs", "sdlc"), { recursive: true });
+      writeFileSync(join(wt, "docs", "sdlc", "backlog.md"), "# Backlog\n");
+      const hooks = fakeLedger(0, "", { files: ["docs/sdlc/backlog.md"] });
+
+      const result = commitSession([], "test: main", { cwd: wt, args: ["--worktree", "--session", "a"], env: hooks.env });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).not.toContain("parent-files:");
+    });
+
     it("names a file the session did not write and commits nothing (exit 4)", () => {
       const wt = linkedWorktree();
       writeFileSync(join(wt, "mine.txt"), "changed\n");

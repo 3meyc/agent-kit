@@ -176,8 +176,9 @@ in every sub-session (the sdlc workflow's Project bindings, Sub-session):
    changelog, roadmaps, release notes) and to top-level `<sdlc>/*.md` files. The child's record's
    `## Next` lists each edit it owes instead, as `mark done: <id8> <n> — <what finished it>` or
    `for the parent: <file>: <the edit>`; `session-ledger --done` refuses another record in a child
-   (`--in-child` only for its own sub-sessions' records), and a commit of a parent-owned file
-   prints a `parent-files:` line, so such an edit is undone in the next commit and listed.
+   (`--in-child` only for its own sub-sessions' records), a commit of a top-level `<sdlc>/*.md`
+   file is refused (exit 10), and a commit of another parent-owned file prints a `parent-files:`
+   line, so such an edit is undone before the commit, or in the next one, and listed.
 2. **In a session with no parent** they run here, before landing: each step
    `preflight status --scope main` shows with commits since its last run (`preflight run <id>`
    when it has a command, else what its description says, then `preflight done <id>`), against
