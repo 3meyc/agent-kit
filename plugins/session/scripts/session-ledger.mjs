@@ -951,19 +951,26 @@ function gitText(args, cwd = ROOT) {
 
 /**
  * `landedElsewhere` with this checkout's git facts: its branch, the sessions with a commit outside
- * `HEAD` (one log of the `Session-Id` trailers on every ref but not `HEAD`), the worktrees and
- * their branches, each session's tree from its transcript, and each tree's dirty files. Read on
- * the first record that gets that far; a git failure keeps every claim, since dropping one on a
- * missing fact would let a shared path through unasked.
+ * both `HEAD` and the base branch (one log of the `Session-Id` trailers on every ref but those),
+ * the worktrees and their branches, each session's tree from its transcript, and each tree's dirty
+ * files. Work that landed in the base branch after this branch was cut from it is landed too: its
+ * session's edits sit in another tree, which the dirty test still reads (#83). Read on the first
+ * record that gets that far; a git failure keeps every claim, since dropping one on a missing fact
+ * would let a shared path through unasked.
  */
 function landedTest() {
   let git;
   const load = () => {
+    // The base branch, local and as last fetched; a ref that does not exist would fail the log.
+    const bases = [`refs/heads/${KIT.baseBranch}`, `refs/remotes/origin/${KIT.baseBranch}`].filter(
+      (ref) => gitText(["rev-parse", "--verify", "--quiet", ref]) !== null,
+    );
     const outside = gitText([
       "log",
       "--all",
       "--not",
       "HEAD",
+      ...bases,
       "--format=%x00%h 0%x09%(trailers:key=Session-Id,valueonly,separator=%x2C)",
     ]);
     const porcelain = gitText(["worktree", "list", "--porcelain"]);

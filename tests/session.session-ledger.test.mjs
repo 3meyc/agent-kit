@@ -1489,6 +1489,38 @@ describe("session-ledger --conflicts on sessions whose work already landed", () 
     expect(result.stdout).toContain("dddddddd");
   });
 
+  // #83: a session whose branch landed in the base after this branch was cut from it, so `HEAD`
+  // lacks its commits; its worktree is gone and holds nothing, so its claim guards nothing.
+  it("drops the claim of a session whose work landed in the base branch, not in HEAD", () => {
+    const LANDED = "ffffffff-1111-2222-3333-444444444444";
+    const base = gitIn(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+    writeFileSync(join(repo, "kit.json"), JSON.stringify({ project: "t", ledger: true, baseBranch: base }));
+    writeFileSync(join(repo, "package.json"), "base\n");
+    git("add", ".");
+    git(...COMMIT, "-m", "set-up");
+    gitIn(repo, "checkout", "-q", "-b", "claude/mine");
+
+    const tree = join(repo, ".claude", "worktrees", "release");
+    gitIn(repo, "worktree", "add", "-q", "-b", "claude/release", tree, base);
+    commitAs(tree, LANDED, "package.json");
+    // The base branch takes the release; this checkout stays on its own branch, cut before it.
+    gitIn(repo, "fetch", "-q", ".", `claude/release:${base}`);
+    gitIn(repo, "worktree", "remove", "--force", tree);
+    gitIn(repo, "branch", "-D", "claude/release");
+    transcript(tree, LANDED);
+    record(LANDED, "claude/release", "package.json");
+
+    writeFileSync(join(repo, "package.json"), "this session's edit\n");
+    expect(conflicts("package.json").status).toBe(0);
+
+    // The same work outside the base branch still claims the path.
+    gitIn(repo, "branch", "-f", "claude/held", base);
+    gitIn(repo, "branch", "-f", base, `${base}~1`);
+    const held = conflicts("package.json");
+    expect(held.status).toBe(2);
+    expect(held.stdout).toContain("ffffffff");
+  });
+
   // `git-commit-session` fails closed on any exit but 0 or 2, so one hand-typed title in any record
   // used to stop every commit in the checkout with a raw JSON error.
   it("reads a record whose title was typed without quotes", () => {

@@ -82,7 +82,7 @@ export function latestEdits(sources) {
  *
  * Landed means: the session ran on another branch than this checkout's (the same branch may be
  * the same working tree, whose uncommitted edits the commit would take), at least one commit
- * carries its `Session-Id` and none of them is outside `HEAD`, and no tree that may still hold
+ * carries its `Session-Id` and each of them is in `HEAD` or the base branch, and no tree that may still hold
  * its edits has `path` dirty: the tree the session ran in, whatever branch that tree is on now (a
  * checkout that switched branches carries its dirty files along, and that checkout may be this
  * one), and the worktree now on the session's branch. A tree that is no longer a worktree holds
@@ -97,7 +97,8 @@ export function latestEdits(sources) {
  *   sessionTree: (id: string) => string | null,
  *   branchTree: (branch: string) => string | null,
  *   dirtyIn: (tree: string) => Set<string> | null,
- * }} git `unmerged`: session ids with a commit not reachable from `HEAD`; `sessionTree`: the tree
+ * }} git `unmerged`: session ids with a commit reachable neither from `HEAD` nor from the base
+ *   branch (work that landed in the base after this branch was cut is landed); `sessionTree`: the tree
  *   the session's transcript ran in, null when no transcript is found; `branchTree`: the worktree
  *   checked out on that branch, null when none is; `dirtyIn` is null when that tree's status could
  *   not be read, which keeps the claim.
