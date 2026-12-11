@@ -978,6 +978,45 @@ require("node:module").syncBuiltinESMExports();`,
         expect(inWorktree(wt, "rev-list", "--parents", "-n", "1", "HEAD").split(" ")).toHaveLength(3);
       });
 
+      // #79: the caller's reasoning for a resolved conflict lands in the merge commit itself.
+      it("keeps git's merge subject and adds a body file under it, above the trailers", () => {
+        const wt = conflictedMerge();
+        writeFileSync(join(wt, "mine.txt"), "both sides\n");
+        const bodyFile = join(`${repo}-hooks`, "body.txt");
+        const hooks = fakeLedger(0, "", { files: ["mine.txt"] });
+        writeFileSync(bodyFile, "mine.txt keeps both sides: each added a different line.\n\n# not a comment here\n");
+
+        const result = conclude(wt, hooks, ["--body-file", bodyFile, "--trailer", "Co-Authored-By: X <x@example.com>"]);
+
+        expect(result.status).toBe(0);
+        expect(inWorktree(wt, "log", "-1", "--format=%s")).toMatch(/^Merge branch /);
+        const text = inWorktree(wt, "log", "-1", "--format=%B");
+        expect(text).toContain("mine.txt keeps both sides: each added a different line.");
+        expect(text).toContain("# not a comment here");
+        expect(text).not.toContain("# Conflicts");
+        expect(text.indexOf("keeps both sides")).toBeLessThan(text.indexOf("Session-Id:"));
+        expect(inWorktree(wt, "log", "-1", "--format=%(trailers:key=Co-Authored-By,valueonly)")).toBe(
+          "X <x@example.com>",
+        );
+        expect(inWorktree(wt, "rev-list", "--parents", "-n", "1", "HEAD").split(" ")).toHaveLength(3);
+      });
+
+      it("refuses --body-file with --message-file, and outside --worktree", () => {
+        const wt = conflictedMerge();
+        writeFileSync(join(wt, "mine.txt"), "both sides\n");
+        const file = join(`${repo}-hooks`, "body.txt");
+        const hooks = fakeLedger(0, "", { files: ["mine.txt"] });
+        writeFileSync(file, "why\n");
+
+        const both = conclude(wt, hooks, ["--body-file", file, "--message-file", file]);
+        expect(both.status).toBe(1);
+        expect(both.stderr).toContain("--body-file is for concluding a merge");
+        const named = commitSession(["mine.txt"], "", { cwd: wt, args: ["--session", "a", "--body-file", file], env: hooks.env });
+        expect(named.status).toBe(1);
+        expect(named.stderr).toContain("--body-file is for concluding a merge");
+        expect(mergeHead(wt)).toBe(true);
+      });
+
       it("is refused without --worktree, and for --amend", () => {
         const wt = conflictedMerge();
         writeFileSync(join(wt, "mine.txt"), "both sides\n");

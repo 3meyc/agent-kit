@@ -16,7 +16,7 @@ import { isChildSession, parentFilesLine, parentOwned } from "./session-role.mjs
  *
  *   git-commit-session [--session <id-prefix>]... [--allow-shared <path>]...
  *     [--no-claims] [--message-file <file>] -- <path>...        # message on stdin without --message-file
- *   git-commit-session --worktree --session <id-prefix>... [--message-file <file>]
+ *   git-commit-session --worktree --session <id-prefix>... [--message-file <file> | --body-file <file>]
  *     [--trailer <text>]...                                     # during a merge: concludes it
  *   git-commit-session --amend --session <id-prefix>... [--worktree | -- <path>...]
  *     [--message-file <file>]                                   # keeps HEAD's message without one
@@ -53,7 +53,9 @@ import { isChildSession, parentFilesLine, parentOwned } from "./session-role.mjs
  * stages them and the session's record, and
  * commits the index as the merge. What the merge brought in is the base's committed work, so the
  * `--files` check does not apply to it; an unstaged edit outside the merge stays uncommitted and
- * is named. Git's merge message is kept unless `--message-file` gives one. Outside a linked
+ * is named. Git's merge message is kept unless `--message-file` gives one; `--body-file` keeps its
+ * subject and adds the caller's body under it (why a conflict went one way), above the trailers,
+ * so the reasoning needs no amend (#79). Outside a linked
  * worktree a merge is refused: the main checkout's index holds other sessions' staging.
  *
  * `--trailer <text>` adds a trailer, such as the calling session's `Co-Authored-By`, to a message
@@ -112,7 +114,7 @@ const USAGE = `Commit one session's paths in a working tree other sessions share
 
   git-commit-session [--session <id-prefix>]... [--allow-shared <path>]...
     [--no-claims] [--message-file <file>] -- <path>...        # message on stdin without --message-file
-  git-commit-session --worktree --session <id-prefix>... [--message-file <file>]
+  git-commit-session --worktree --session <id-prefix>... [--message-file <file> | --body-file <file>]
     [--trailer <text>]...                                     # during a merge: concludes it
   git-commit-session --amend --session <id-prefix>... [--worktree | -- <path>...]
     [--message-file <file>]                                   # keeps HEAD's message without one
@@ -128,7 +130,8 @@ Flags:
   --amend                 fold the paths into HEAD (this session's own unpushed, non-merge commit)
   --message-file <file>   the commit message; without it, piped on stdin (a terminal is refused,
                           stdin still open after 10 s stops the run)
-  --trailer <text>        add a trailer to the message, a merge's kept one included (not a kept amend, not --close-ledger)
+  --body-file <file>      when concluding a merge: keep git's merge subject and add this body under it
+  --trailer <text>       add a trailer to the message, a merge's kept one included (not a kept amend, not --close-ledger)
   --close-ledger          commit the main checkout's dirty ledger records (kit.json paths.ledger)
   --push                  after --close-ledger, push that checkout's branch
   --help, -h              print this and exit 0
@@ -171,7 +174,7 @@ function fail(code, message) {
 const gitError = (result) =>
   (result.stderr || result.stdout).trim() || `git exited with ${result.status} (a pre-commit hook?)`;
 
-const VALUE_FLAGS = ["--session", "--allow-shared", "--message-file", "--trailer"];
+const VALUE_FLAGS = ["--session", "--allow-shared", "--message-file", "--body-file", "--trailer"];
 const SWITCHES = ["--no-claims", "--worktree", "--amend", "--close-ledger", "--push", "--help", "-h"];
 
 /** Why an argument before `--` is refused: the reader would otherwise guess the caller's intent. */
@@ -218,6 +221,7 @@ function parseArgs(argv) {
     closeLedger: options.includes("--close-ledger"),
     push: options.includes("--push"),
     messageFile: valuesOf("--message-file")[0],
+    bodyFile: valuesOf("--body-file")[0],
     trailers: valuesOf("--trailer"),
     // Only before the separator: after it, `-h` is a path.
     help: options.includes("--help") || options.includes("-h"),
@@ -451,6 +455,26 @@ function attemptMerge(paths, message, trailers) {
   return git(["commit", ...text, ...trailerArgs(trailers)], message ?? undefined);
 }
 
+/** Where git keeps the message of the merge in progress. */
+function mergeMessagePath() {
+  return resolve(top, git(["rev-parse", "--git-path", "MERGE_MSG"]).stdout.trim());
+}
+
+/**
+ * Git's merge message without its comment lines (the `# Conflicts:` list), then the caller's body:
+ * the subject git wrote stays, the reasoning goes under it. Pure.
+ * @param {string} mergeMessage `MERGE_MSG` as git wrote it @param {string} body
+ */
+export function mergeMessageWithBody(mergeMessage, body) {
+  const kept = mergeMessage
+    .split("\n")
+    .filter((line) => !line.startsWith("#"))
+    .join("\n")
+    .trim();
+  const added = body.trim();
+  return added ? `${kept}\n\n${added}\n` : `${kept}\n`;
+}
+
 function concludeMerge(options) {
   if (options.amend) refuseAmend("a merge is in progress");
   if (!options.worktree) {
@@ -459,7 +483,11 @@ function concludeMerge(options) {
   const unmerged = git(["diff", "--name-only", "-z", "--diff-filter=U"]).stdout.split("\0").filter(Boolean);
   const unresolved = unresolvedReason(unmerged, sessionFiles(options.sessions));
   if (unresolved) fail(7, `${unresolved}; nothing committed. Resolve them, then run this again.`);
-  const message = options.messageFile ? readMessage(options) : null;
+  const message = options.messageFile
+    ? readMessage(options)
+    : options.bodyFile
+      ? mergeMessageWithBody(readFileSync(mergeMessagePath(), "utf8"), readFileSync(options.bodyFile, "utf8"))
+      : null;
   const sessions = prepareSessions(options, unmerged);
   const recordPaths = sessions.flatMap((s) => (s.record ? [s.record] : []));
   const records = recordPaths.length ? changedFiles(recordPaths) : [];
@@ -577,6 +605,10 @@ const USAGE_RULES = [
     "--trailer has nothing to add to: --close-ledger writes none, and a kept amend message keeps HEAD's",
   ],
   [(o) => o.worktree && !hasSession(o), "--worktree needs --session to check the files"],
+  [
+    (o) => o.bodyFile && (o.messageFile || !o.worktree),
+    "--body-file is for concluding a merge with --worktree, and not with --message-file, which replaces the whole message",
+  ],
 ];
 
 function checkUsage(options, reword) {
