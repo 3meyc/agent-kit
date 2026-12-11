@@ -128,12 +128,14 @@ export function uninstallCopy(copy, run = runClaude) {
  * `kit installs [--clean] [--offline]`: list the stale project- and local-scope copies (current
  * ones are only counted), and with `--clean` uninstall each one that is not blocked.
  * @param {string[]} args
- * @param {{ print?: (line: string) => void, state?: ReturnType<typeof readPluginState>, resolveSha?: (remote: {url: string, ref: string}) => string | null, run?: Parameters<typeof uninstallCopy>[1] }} [options]
+ * `cacheFile` is the update cache it refreshes (the hook's by default); null keeps none, as a test
+ * must, or its stand-in SHAs land in the machine's real cache.
+ * @param {{ print?: (line: string) => void, state?: ReturnType<typeof readPluginState>, resolveSha?: (remote: {url: string, ref: string}) => string | null, run?: Parameters<typeof uninstallCopy>[1], cacheFile?: string | null }} [options]
  */
-export function runInstalls(args, { print = console.log, state = readPluginState(), resolveSha, run } = {}) {
+export function runInstalls(args, { print = console.log, state = readPluginState(), resolveSha, run, cacheFile = defaultCacheFile() } = {}) {
   const offline = args.includes("--offline");
   const clean = args.includes("--clean");
-  const channels = channelResolver({ state, cacheFile: offline ? null : defaultCacheFile(), fresh: true, resolveSha: offline ? () => null : resolveSha });
+  const channels = channelResolver({ state, cacheFile: offline ? null : cacheFile, fresh: true, resolveSha: offline ? () => null : resolveSha });
   const copies = surveyInstalls({ state, channels });
   channels.save();
   print(`Project- and local-scope copies of kit plugins (${tilde(join(claudeDir(), "plugins", "installed_plugins.json"))}):`);

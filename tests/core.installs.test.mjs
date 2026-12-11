@@ -235,13 +235,14 @@ describe("kit installs", () => {
       calls.push(`${args[2]} ${cwd.slice(dirs.base.length + 1)}`);
       return { ok: true, output: "uninstalled" };
     };
-    assert.equal(runInstalls([], { print: (...l) => lines.push(...l), state, resolveSha: () => sha("b"), run }), 0);
+    // cacheFile: null, or the stand-in SHA lands in this machine's own update cache.
+    assert.equal(runInstalls([], { print: (...l) => lines.push(...l), state, resolveSha: () => sha("b"), run, cacheFile: null }), 0);
     assert.deepEqual(calls, [], "a dry run uninstalls nothing");
     const report = lines.join("\n");
     assert.match(report, /1\. core@agent-kit: user copy b{12}, stable is b{12}\n {3}1\.1\. project .*my-app-sibling: a{12} \(loaded instead of the user copy\)/);
     assert.match(report, /sdlc@agent-kit: user copy none.*\n.*left: no user-scope copy/);
     assert.match(report, /1 other copies match the user copy and the channel; left alone/);
-    assert.equal(runInstalls(["--clean"], { print: () => {}, state, resolveSha: () => sha("b"), run }), 0);
+    assert.equal(runInstalls(["--clean"], { print: () => {}, state, resolveSha: () => sha("b"), run, cacheFile: null }), 0);
     assert.deepEqual(calls, ["core@agent-kit my-app-sibling"]);
   });
 
