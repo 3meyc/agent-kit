@@ -18,7 +18,7 @@ export const SHARED_TARGETS = {
   "forge.mjs": ["session"],
   "globs.mjs": ["core", "session"],
   "kit-config.mjs": ["core", "sdlc", "session"],
-  "kit-repo.mjs": ["sdlc", "session"],
+  "kit-repo.mjs": ["core", "sdlc", "session"],
   "shell-edits.mjs": ["core", "session"],
 };
 

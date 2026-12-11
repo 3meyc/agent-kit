@@ -12,7 +12,7 @@ import { join, relative, resolve, sep } from "node:path";
 export const KIT_GAP_LABEL = "kit-gap";
 
 /** Claude Code's config folder: `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
-function configDir() {
+export function configDir() {
   return process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), ".claude");
 }
 

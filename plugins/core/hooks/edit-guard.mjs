@@ -9,15 +9,20 @@
  *    names one key in a file the project shares with the kit, so it never refuses the whole file.
  * 2. A file a `kit.json` `regenerate` rule matches: it is rebuilt by the rule's command, which the
  *    refusal names.
+ * 3. A file in Claude Code's own plugin folders (`<config>/plugins/cache/…`, `…/marketplaces/…`):
+ *    the installed copy of a plugin, replaced on the next update, so the edit would be lost
+ *    silently. The refusal names the plugin's repo (`kitRepo`), where the change goes.
  *
  * File-scoped and fast: one `git rev-parse` for the edited file's checkout, then reads of
  * `kit.json` and the plugins' `kit-owned.json`. Never spawns `ps`. Any failure lets the edit
- * through with one stderr line. `kit.json` `hooks.off: ["edit-guard"]` switches it off.
+ * through with one stderr line. `kit.json` `hooks.off: ["edit-guard"]` switches it off (for a
+ * plugin-folder file, the `kit.json` of the session's own checkout).
  */
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff, readKit } from "../lib/kit-config.mjs";
+import { configDir, kitRepo, marketplaceOfPath } from "../lib/kit-repo.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 import { enabledForProject, ownMarketplace, ownedBy, pluginRoots } from "../src/kit-owned.mjs";
 import { readPluginState } from "../src/update-check.mjs";
@@ -78,13 +83,41 @@ export function ownerOf(rel, plugins) {
 }
 
 /**
+ * The refusal for an edit inside Claude Code's plugin folders, or null when `file` is not there.
+ * @param {string} file @param {string} dir Claude Code's config folder
+ */
+export function pluginFolderRefusal(file, dir) {
+  let real = dir;
+  try {
+    real = realpathSync.native(dir);
+  } catch {
+    // A config folder that does not exist holds no plugins; compare as given.
+  }
+  const hit = marketplaceOfPath(realish(file), real);
+  if (!hit) return null;
+  const found = kitRepo(hit.plugin ? `${hit.plugin}@${hit.marketplace}` : `${file}`, { dir: real });
+  const what = hit.plugin ? `the plugin ${hit.plugin}@${hit.marketplace}` : `the marketplace ${hit.marketplace}`;
+  const where = found.repo ? `its repo, ${found.repo}` : `its own repo${hit.plugin ? ` (\`kit-repo ${hit.plugin}\` prints it)` : ""}`;
+  return deny(
+    `${HOOK_ID}: ${file} is Claude Code's installed copy of ${what}; the next plugin or marketplace update replaces it, ` +
+      `and this edit is lost without a word. Make the change in ${where}, try it here with \`kit dev\`, and land it there. ` +
+      `(kit.json hooks.off "${HOOK_ID}" switches this guard off.)`,
+  );
+}
+
+/**
  * The refusal for one edit payload, or null to let it through.
  * @param {Record<string, any>} input
- * @param {{ root?: string | null, config?: import("../lib/kit-config.mjs").Kit, plugins?: Array<{ root: string, name: string, id?: string, source?: string }> }} [deps]
+ * @param {{ root?: string | null, config?: import("../lib/kit-config.mjs").Kit, plugins?: Array<{ root: string, name: string, id?: string, source?: string }>, configDir?: string }} [deps]
  */
 export function run(input, deps = {}) {
   const file = editedPath(input);
   if (!file) return null;
+  const installed = pluginFolderRefusal(file, deps.configDir ?? configDir());
+  if (installed) {
+    const own = deps.config ?? readKit(checkoutRoot(input?.cwd ?? process.cwd()) ?? process.cwd());
+    return hookOff(HOOK_ID, own) ? null : installed;
+  }
   const root = deps.root !== undefined ? deps.root : checkoutRoot(existingDir(file));
   if (!root) return null;
   const config = deps.config ?? readKit(root);

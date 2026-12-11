@@ -82,6 +82,28 @@ describe("edit-guard", () => {
     assert.equal(editedPath({ tool_input: { file_path: "x/y.ts" }, cwd: "/repo" }), resolve("/repo", "x/y.ts"));
   });
 
+  it("refuses an edit in Claude Code's plugin cache or marketplace clone, naming the plugin's repo", () => {
+    const config = join(scratch, "config");
+    mkdirSync(join(config, "plugins", "cache", "my-kit", "flow", "abc123", "skills", "build"), { recursive: true });
+    mkdirSync(join(config, "plugins", "marketplaces", "my-kit"), { recursive: true });
+    writeFileSync(
+      join(config, "plugins", "known_marketplaces.json"),
+      JSON.stringify({ "my-kit": { source: { source: "github", repo: "owner/my-kit" } } }),
+    );
+    const cached = join(config, "plugins", "cache", "my-kit", "flow", "abc123", "skills", "build", "SKILL.md");
+    const out = reason(run(edit(cached), { config: kit, plugins, configDir: config }));
+    assert.match(out, /installed copy of the plugin flow@my-kit/);
+    assert.match(out, /this edit is lost/);
+    assert.match(out, /its repo, owner\/my-kit/);
+
+    const clone = join(config, "plugins", "marketplaces", "my-kit", "plugins", "flow", "x.md");
+    assert.match(reason(run(edit(clone, "Write"), { config: kit, plugins, configDir: config })), /the marketplace my-kit/);
+
+    const off = normalizeKit({ hooks: { off: ["edit-guard"] } });
+    assert.equal(run(edit(cached), { config: off, plugins, configDir: config }), null);
+    assert.equal(run(edit(join(config, "settings.json")), { config: kit, plugins, configDir: config }), null);
+  });
+
   it("matches an owned folder by whole segments only", () => {
     assert.equal(ownerOf(".claude/skills/buildx/a.md", plugins), null);
     assert.equal(ownerOf(".claude/skills/build", plugins)?.plugin, "flow");
