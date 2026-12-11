@@ -591,12 +591,63 @@ describe("update-check", () => {
     writeFileSync(cacheFile, JSON.stringify({ [cacheKey("stable")]: { sha: sha("a"), at: now - 60_000 } }));
     const state = kitState({ ref: "stable" });
     const cached = checkUpdates({ state, cacheFile, now, resolveSha: () => sha("b") });
-    assert.deepEqual(cached.lagging, [], "the session-start check trusts a cache younger than six hours");
+    assert.deepEqual(cached.lagging, [], "the session-start check trusts an agreeing cache younger than an hour");
     const fresh = checkUpdates({ state, cacheFile, now, fresh: true, resolveSha: () => sha("b") });
     assert.equal(fresh.lagging.length, 1);
     assert.equal(fresh.lagging[0].latest, sha("b"));
     assert.equal(fresh.lagging[0].from, "remote");
     assert.equal(JSON.parse(readFileSync(cacheFile, "utf8"))[cacheKey("stable")].sha, sha("b"));
+  });
+
+  // #75: right after a release the cache still names the previous one, and an updated plugin read
+  // as behind it, with the older commit named as the channel's.
+  it("reads the remote again before a cached SHA calls an installed plugin behind", () => {
+    const cacheFile = join(tempProject("update-recheck"), "update-check.json");
+    const now = 1_000_000_000;
+    writeFileSync(cacheFile, JSON.stringify({ [cacheKey("stable")]: { sha: sha("p"), at: now - 60_000 } }));
+    const state = kitState({ ref: "stable" });
+    const asked = [];
+    const resolveSha = (remote) => {
+      asked.push(remote.ref);
+      return sha("a");
+    };
+    const { lagging, checked } = checkUpdates({ state, cacheFile, now, resolveSha });
+    assert.deepEqual(lagging, [], "the install is the new release, which the remote names");
+    assert.equal(checked[0].from, "remote");
+    assert.deepEqual(asked, ["stable"]);
+    assert.equal(JSON.parse(readFileSync(cacheFile, "utf8"))[cacheKey("stable")].sha, sha("a"));
+    asked.length = 0;
+    checkUpdates({ state, cacheFile, now: now + 1, resolveSha });
+    assert.deepEqual(asked, [], "once the cache agrees, the next start reads nothing");
+  });
+
+  it("keeps the cached answer when that second read fails", () => {
+    const cacheFile = join(tempProject("update-recheck-offline"), "update-check.json");
+    const now = 1_000_000_000;
+    writeFileSync(cacheFile, JSON.stringify({ [cacheKey("stable")]: { sha: sha("b"), at: now - 60_000 } }));
+    const { lagging } = checkUpdates({ state: kitState({ ref: "stable" }), cacheFile, now, resolveSha: () => null });
+    assert.deepEqual(lagging.map(({ latest, from }) => ({ latest, from })), [{ latest: sha("b"), from: "cache" }]);
+    assert.equal(JSON.parse(readFileSync(cacheFile, "utf8"))[cacheKey("stable")].sha, sha("b"), "a failed recheck keeps the last good SHA");
+  });
+
+  it("reads an agreeing cache again after an hour, so a new release shows within the hour", () => {
+    const cacheFile = join(tempProject("update-hour"), "update-check.json");
+    const now = 1_000_000_000;
+    writeFileSync(cacheFile, JSON.stringify({ [cacheKey("stable")]: { sha: sha("a"), at: now - 61 * 60_000 } }));
+    const { lagging } = checkUpdates({ state: kitState({ ref: "stable" }), cacheFile, now, resolveSha: () => sha("b") });
+    assert.deepEqual(lagging.map((item) => item.latest), [sha("b")]);
+  });
+
+  it("reads one marketplace once, though one of its plugins agrees with the cache and another does not", () => {
+    const cacheFile = join(tempProject("update-recheck-shared"), "update-check.json");
+    const now = 1_000_000_000;
+    writeFileSync(cacheFile, JSON.stringify({ [cacheKey("stable")]: { sha: sha("a"), at: now - 60_000 } }));
+    const state = kitState({ ref: "stable" });
+    state.installed["sdlc@agent-kit"] = [{ scope: "user", version: sha("b").slice(0, 12), gitCommitSha: sha("b") }];
+    let reads = 0;
+    const { lagging } = checkUpdates({ state, cacheFile, now, resolveSha: () => (reads += 1, sha("b")) });
+    assert.equal(reads, 1);
+    assert.deepEqual(lagging.map((item) => item.plugin), ["core"], "core, asked first, still gets the answer sdlc's install had read");
   });
 
   it("fresh falls back to the cached SHA, marked as such, when the remote cannot be read", () => {

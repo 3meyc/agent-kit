@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- core: the session-start update notice no longer calls a plugin updated to a new release behind, naming the previous release as `stable`. The cause was the update cache, not the tag: a SHA read before a release was trusted for six hours, so after `stable` moved, an updated plugin read as behind the old commit while `kit doctor`, which reads fresh, called it current (#75; the tag was always read peeled). A cached SHA that differs from an installed commit is now read again before it is believed (a failed read keeps it, as before), every plugin of a marketplace sees that answer, and one that agrees is trusted for an hour instead of six, so a new release shows within the hour. `kit installs` takes the cache file as an option, and its tests no longer write their stand-in SHAs into the machine's own update cache.
+
 ## 2026-12-11 — twenty-seventh `stable`
 
 `stable` points at the commit that adds this entry. GitLab support and forge-ci, the target's-gate rule, fewer false shared-path stops, sub-sessions kept off the parent's pages, merges keep their reasons, edit-guard covers the plugin cache

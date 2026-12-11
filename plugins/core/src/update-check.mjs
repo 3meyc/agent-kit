@@ -14,7 +14,11 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+/**
+ * How long a cached SHA that agrees with the installs is trusted: the longest a new release can go
+ * unnoticed at session start. One that disagrees is read again at once (`channelResolver`, #75).
+ */
+const CACHE_TTL_MS = 60 * 60 * 1000;
 const MISS_TTL_MS = 30 * 60 * 1000;
 /** Below this, a remote read is not started: `git ls-remote` needs about this long even when fast. */
 const MIN_READ_MS = 250;
@@ -225,9 +229,12 @@ export function isCommitVersioned(entry) {
  * The channel is the project's declared ref (`declared`) when the project declares the
  * marketplace, else the ref the marketplace is registered at on this machine; `registeredRef` keeps
  * the latter, so a caller can say when the two differ (plugins install from the registered one).
- * Remote SHAs are cached in `cacheFile`: for six hours, a failed lookup for thirty minutes. With
- * `fresh`, the cache is not trusted: every remote is read again, and only when that read fails does
- * a cached SHA stand in, with `from: "cache"` and its age in `cachedAt`. Call `save()` once done.
+ * Remote SHAs are cached in `cacheFile`: for an hour, a failed lookup for thirty minutes. A cached
+ * SHA that differs from an installed commit the caller names is read again before it is believed:
+ * right after a release the cache still holds the previous one, and an updated plugin would read as
+ * behind it (#75). With `fresh`, the cache is not trusted: every remote is read again. Whenever such
+ * a read fails, the cached SHA stands in, with `from: "cache"` and its age in `cachedAt`. Call
+ * `save()` once done.
  * `timeoutMs` caps one remote read; `budgetMs`, when set, caps all of them together: each read gets
  * at most what is left, and once less than `MIN_READ_MS` is left the remaining remotes count as a
  * failed lookup (and are cached as one), so a run of slow remotes cannot outlast a hook's timeout.
@@ -237,30 +244,40 @@ export function channelResolver({ cacheFile = null, timeoutMs = 4000, budgetMs =
   const cache = cacheFile ? (readJson(cacheFile) ?? {}) : {};
   let cacheDirty = false;
   const looked = new Map();
+  /** Keys whose remote was read in this run, so a disagreeing install never reads one twice. */
+  const reread = new Set();
   const deadline = budgetMs === null ? null : clock() + budgetMs;
   const readSha = (remote) => {
     const limit = deadline === null ? timeoutMs : Math.min(timeoutMs, deadline - clock());
     if (limit < MIN_READ_MS) return null;
     return resolveSha ? resolveSha(remote, limit) : lsRemote(remote, limit);
   };
-  const shaFor = (name, remote) => {
+  /** @param {string} name @param {{url: string, ref: string}} remote @param {string[]} installed */
+  const shaFor = (name, remote, installed = []) => {
     const key = `${name} ${remote.url} ${remote.ref}`;
-    if (looked.has(key)) return looked.get(key);
+    const disagrees = (/** @type {string | null} */ sha) => Boolean(sha) && installed.some((commit) => commit !== sha);
+    const seen = looked.get(key);
+    // An answer already taken from the cache is read again once when this plugin's install disagrees.
+    if (seen && !(seen.from === "cache" && !reread.has(key) && disagrees(seen.sha))) return seen;
     const hit = cache[key];
-    let result;
     // A failed lookup (offline, private repo without access) is remembered briefly, so a machine
     // without network does not pay the timeout at every session start.
-    if (!fresh && hit && now - hit.at < (hit.sha ? CACHE_TTL_MS : MISS_TTL_MS)) {
+    const live = Boolean(hit) && now - hit.at < (hit.sha ? CACHE_TTL_MS : MISS_TTL_MS);
+    const recheck = live && disagrees(hit.sha);
+    let result;
+    if (!fresh && live && !recheck) {
       result = { sha: hit.sha, from: hit.sha ? "cache" : "none", cachedAt: hit.at };
     } else {
       const sha = readSha(remote);
-      // A fresh read that fails keeps the last good SHA, so it can still be shown as the cache's.
-      if (sha || !fresh || !hit?.sha) {
+      reread.add(key);
+      // A fresh read or a recheck that fails keeps the last good SHA, shown as the cache's.
+      const keep = fresh || recheck;
+      if (sha || !keep || !hit?.sha) {
         cache[key] = { sha: sha ?? null, at: now };
         cacheDirty = true;
       }
       if (sha) result = { sha, from: "remote", cachedAt: null };
-      else if (fresh && hit?.sha) result = { sha: hit.sha, from: "cache", cachedAt: hit.at };
+      else if (keep && hit?.sha) result = { sha: hit.sha, from: "cache", cachedAt: hit.at };
       else result = { sha: null, from: "none", cachedAt: null };
     }
     looked.set(key, result);
@@ -270,21 +287,22 @@ export function channelResolver({ cacheFile = null, timeoutMs = 4000, budgetMs =
     /**
      * The channel of `plugin` from `marketplace`: the plugin's own repository and ref when its
      * catalog entry names one (`pluginRemote`; a pinned `sha` is the answer, with `from: "pinned"`),
-     * else the marketplace's ref.
-     * @param {string} marketplace @param {string} [plugin]
+     * else the marketplace's ref. `installed`: the plugin's installed commits; a cached SHA that
+     * differs from one of them is read again before it is returned.
+     * @param {string} marketplace @param {string} [plugin] @param {string[]} [installed]
      * @returns {{ ref: string, registeredRef: string, latest: string | null, from: "remote" | "cache" | "none" | "pinned", cachedAt: number | null, source: string | null } | null}
      */
-    channel(marketplace, plugin) {
+    channel(marketplace, plugin, installed = []) {
       const own = plugin ? pluginRemote(catalogEntry(state, marketplace, plugin)?.source) : null;
       if (own?.pinned) return { ref: own.ref, registeredRef: own.ref, latest: own.pinned, from: "pinned", cachedAt: null, source: own.url };
       if (own) {
-        const { sha, from, cachedAt } = shaFor(`${marketplace}/${plugin}`, own);
+        const { sha, from, cachedAt } = shaFor(`${marketplace}/${plugin}`, own, installed);
         return { ref: own.ref, registeredRef: own.ref, latest: sha, from, cachedAt, source: own.url };
       }
       const registered = state.marketplaces[marketplace]?.source;
       const remote = marketplaceRemote(declared[marketplace]) ?? marketplaceRemote(registered);
       if (!remote) return null;
-      const { sha, from, cachedAt } = shaFor(marketplace, remote);
+      const { sha, from, cachedAt } = shaFor(marketplace, remote, installed);
       return { ref: remote.ref, registeredRef: registered ? sourceRef(registered) : remote.ref, latest: sha, from, cachedAt, source: null };
     },
     save() {
@@ -333,12 +351,19 @@ export function checkUpdates({
   const channels = channelResolver({ cacheFile, timeoutMs, budgetMs, state, declared, fresh, resolveSha, now, clock });
   const keys = new Map();
   const checked = [];
+  const plugins = [];
   for (const [id, entries] of Object.entries(state.installed)) {
     const name = splitId(id);
     if (!name || !Array.isArray(entries)) continue;
     if (include && !include(name.plugin, name.marketplace)) continue;
     const records = entries.filter((entry) => isCommitVersioned(entry) && recordApplies(entry, root, keys));
     if (records.length === 0) continue;
+    // Every plugin's installs get their say first: one that disagrees with a cached SHA has it read
+    // again, and a plugin of the same marketplace asked earlier must see that answer too.
+    channels.channel(name.marketplace, name.plugin, records.map((entry) => entry.gitCommitSha));
+    plugins.push({ name, entries, records });
+  }
+  for (const { name, entries, records } of plugins) {
     const channel = channels.channel(name.marketplace, name.plugin);
     if (!channel) continue;
     const loaded = loadedRecord(entries, root, keys);
