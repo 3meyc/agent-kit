@@ -122,13 +122,30 @@ export function landedElsewhere(
 }
 
 /**
+ * Which other sessions share the committing session's work rather than compete with it: the
+ * session that hosts it in a shared worktree, and the sessions it hosts there (`noteHost` in
+ * `ledger-utils.mjs`). A side session started in its parent's worktree edits files for the parent,
+ * which lands them, so neither one's edits are a rival claim on the other's commit. Two side
+ * sessions of one host are not linked: each may commit the other's half-done edit. Pure.
+ * @param {string[]} ownPrefixes the committing session's id prefixes
+ * @param {Map<string, string>} hosts hosted session id → host id, as `readHosts` gives them
+ * @returns {(id: string) => boolean}
+ */
+export function familyTest(ownPrefixes, hosts) {
+  const isOwn = (id) => ownPrefixes.some((prefix) => prefix && id.startsWith(prefix));
+  const ownHosts = new Set([...hosts].filter(([hosted]) => isOwn(hosted)).map(([, host]) => host));
+  return (id) => !isOwn(id) && (ownHosts.has(id) || isOwn(hosts.get(id) ?? ""));
+}
+
+/**
  * Other sessions' open claims on `own`. A live transcript is fresher than its record, so it wins
  * even when it claims nothing. An older session is judged by its record: a settled one by each
  * path's stored edit time, an older one only while flagged `uncommitted`, bounded by its last write.
  * A record whose work has landed in `HEAD` claims nothing (`landed`, see `landedElsewhere`).
  * A path a commit touched after the edit stays claimed while it is in `dirty` and no other session
  * read here edited it later (`pathStillOpen`); the own session's live transcripts count as edits
- * here, so the commit's own later edit closes the older claim.
+ * here, so the commit's own later edit closes the older claim. A session in the committing
+ * session's family (`familyTest`) claims nothing, though its edits still count as edits.
  * @param {{
  *   own: string[],
  *   ownPrefixes: string[],
@@ -138,7 +155,9 @@ export function landedElsewhere(
  *   lastCommitSec: (path: string) => number | null,
  *   landed?: (record: { id: string, branch?: string }, path: string) => boolean,
  *   dirty?: Set<string>,
- * }} input `dirty` defaults to none, which closes every claim a later commit touched.
+ *   family?: (id: string) => boolean,
+ * }} input `dirty` defaults to none, which closes every claim a later commit touched; `family`
+ *   defaults to no session.
  * @returns {SessionClaim[]}
  */
 export function collectClaims({
@@ -150,6 +169,7 @@ export function collectClaims({
   lastCommitSec,
   landed = () => false,
   dirty = new Set(),
+  family = () => false,
 }) {
   const wanted = new Set(own);
   const isOwn = (id) => ownPrefixes.some((prefix) => id.startsWith(prefix));
@@ -167,6 +187,7 @@ export function collectClaims({
     known.push(edits);
     if (isOwn(transcript.id)) continue;
     live.add(transcript.id);
+    if (family(transcript.id)) continue;
     candidates.push({ id: transcript.id, label: labels.get(transcript.id), edits, record: null });
   }
   for (const record of records) {
@@ -181,6 +202,7 @@ export function collectClaims({
       record.pending.filter((path) => wanted.has(path) && !Number.isNaN(editedAt(path))).map((path) => [path, editedAt(path)]),
     );
     known.push(edits);
+    if (family(record.id)) continue;
     candidates.push({ id: record.id, label: record.label, edits, record });
   }
   const latestEdit = (path) => {

@@ -890,6 +890,97 @@ describe("session-ledger for a side session sharing its parent's worktree (#47)"
     expect(record.stderr).toContain("for the parent:");
     expect(ledgerFiles()).toEqual([]);
   });
+
+  describe("--conflicts between the side session and its host", () => {
+    const SIBLING = "cccccccc-1111-2222-3333-444444444444";
+    const editBy = (sessionId, file, at, cwd = worktree()) => ({
+      type: "assistant",
+      timestamp: at,
+      cwd,
+      sessionId,
+      message: { content: [{ type: "tool_use", id: `edit-${sessionId}-${file}`, name: "Edit", input: { file_path: join(cwd, file) } }] },
+    });
+    /**
+     * The host started the side session and edited notes.md while it ran; the side session edits it
+     * too. Both edits come after the test's set-up commit, so neither claim is closed by it.
+     */
+    const hostEdited = () =>
+      writeJsonl(join(folder(), `${PARENT}.jsonl`), [
+        line(PARENT, later(-3600), "Lead the item"),
+        line(PARENT, later(-2), "Start a side session"),
+        editBy(PARENT, "notes.md", later(1.5)),
+      ]);
+    /** `--conflicts` as session `id` from `cwd`, with the test runner's own session facts removed. */
+    const conflictsAs = (id, extraEnv = {}, cwd = worktree(), path = "notes.md") => {
+      const env = { ...process.env, HOME: home, USERPROFILE: home, LEDGER_NO_SUMMARY: "1", CLAUDE_CODE_SESSION_ID: id };
+      delete env.CLAUDE_CODE_CHILD_SESSION;
+      Object.assign(env, extraEnv);
+      return spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), "--conflicts", id, "--", path], {
+        cwd,
+        encoding: "utf8",
+        env,
+      });
+    };
+    const hostNote = (id) => join(repo, ".git", "worktrees", "shared", "agent-kit", "hosted", id);
+
+    beforeEach(() => {
+      hostEdited();
+      writeFileSync(join(worktree(), "notes.md"), "edited by both sessions\n");
+    });
+
+    it("lets the side session commit a file its host also edited, and notes the host", () => {
+      const result = conflictsAs(ID, CHILD);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      expect(readFileSync(hostNote(ID), "utf8").trim()).toBe(PARENT);
+    });
+
+    it("lets the host commit a file its side session also edited, once the side session noted its host", () => {
+      expect(conflictsAs(PARENT).status).toBe(2);
+      // Any lookup of the side session's host leaves the note: its SessionStart, Stop or its own commit.
+      expect(run(["--refresh", ID], { ...CHILD, CLAUDE_CODE_SESSION_ID: ID }).status).toBe(0);
+      const result = conflictsAs(PARENT);
+      expect(result.stdout).toBe("");
+      expect(result.status).toBe(0);
+    });
+
+    it("still stops an unrelated session in the same worktree, either way round", () => {
+      // Not marked as started by another session: no host, no note.
+      const mine = conflictsAs(ID);
+      expect(mine.status).toBe(2);
+      expect(mine.stdout).toContain("bbbbbbbb");
+      const host = conflictsAs(PARENT);
+      expect(host.status).toBe(2);
+      expect(host.stdout).toContain("aaaaaaaa");
+      expect(existsSync(hostNote(ID))).toBe(false);
+    });
+
+    it("still stops a side session on its sibling's edit of the same file", () => {
+      writeJsonl(join(folder(), `${SIBLING}.jsonl`), [
+        line(SIBLING, later(3), "Another side issue in the lead's worktree"),
+        editBy(SIBLING, "notes.md", later(4)),
+      ]);
+      run(["--refresh", SIBLING], { ...CHILD, CLAUDE_CODE_SESSION_ID: SIBLING });
+      expect(readFileSync(hostNote(SIBLING), "utf8").trim()).toBe(PARENT);
+      const result = conflictsAs(ID, CHILD);
+      expect(result.status).toBe(2);
+      expect(result.stdout).toContain("cccccccc");
+      expect(result.stdout).not.toContain("bbbbbbbb");
+    });
+
+    it("does not carry a worktree's note into another checkout", () => {
+      conflictsAs(ID, CHILD);
+      expect(existsSync(hostNote(ID))).toBe(true);
+      // The host also edited mine.md in the main checkout, where this session commits it now.
+      writeJsonl(join(transcriptDir(), `${PARENT}.jsonl`), [
+        { ...line(PARENT, later(1), "Edit mine.md in the main checkout"), cwd: repo },
+        editBy(PARENT, "mine.md", later(1.5), repo),
+      ]);
+      const result = conflictsAs(ID, {}, repo, "mine.md");
+      expect(result.status).toBe(2);
+      expect(result.stdout).toContain("bbbbbbbb");
+    });
+  });
 });
 
 describe("session-ledger on a resumed session", () => {

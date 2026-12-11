@@ -29,7 +29,7 @@ import { branchSessions, gitCloseFacts, lastActive, splitItems } from "./ledger-
 import { UNCOMMITTED_RECORD_DAYS, latestEdits, openPaths } from "./ledger-claims.mjs";
 import { filePaths, frontMatterString, listRecords, parseFileLines, parseNextItems } from "./ledger-record.mjs";
 import { clip } from "./ledger-text.mjs";
-import { readCommitFacts, worktreeHost } from "./ledger-utils.mjs";
+import { noteHost, readCommitFacts, worktreeHost } from "./ledger-utils.mjs";
 import { mergedCleanWorktrees } from "./worktree-flow.mjs";
 
 /** This plugin's hook id, as `kit.json` `hooks.off` names it. */
@@ -411,7 +411,11 @@ export function hostedRules(host) {
   ];
 }
 
-/** The rules this session gets: the hosted ones when it shares another session's worktree. */
+/**
+ * The rules this session gets: the hosted ones when it shares another session's worktree. A host
+ * found is noted (`noteHost`) from the start, so the host's commits do not count this session's
+ * edits as a rival claim.
+ */
 function recordRules(payload) {
   if (typeof payload.transcript_path !== "string" || typeof payload.session_id !== "string") return RECORD_RULES;
   const now = Date.now();
@@ -422,7 +426,9 @@ function recordRules(payload) {
     startedAt: now,
     endedAt: now,
   });
-  return host ? hostedRules(host) : RECORD_RULES;
+  if (!host) return RECORD_RULES;
+  noteHost(ROOT, payload.session_id, host);
+  return hostedRules(host);
 }
 
 /** @param {{ cwd?: unknown, transcript_path?: unknown, session_id?: unknown }} payload */

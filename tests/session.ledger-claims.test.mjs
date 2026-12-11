@@ -2,6 +2,7 @@ import { describe, expect, it } from "./session/vitest-compat.mjs";
 import {
   claimStillOpen,
   collectClaims,
+  familyTest,
   formatShared,
   landedElsewhere,
   latestEdits,
@@ -143,6 +144,49 @@ describe("collectClaims", () => {
     expect(collectClaims({ ...base, records: [record("r", { flags: [] })] })).toEqual([]);
     expect(collectClaims({ ...base, records: [record("r", { day: "2026-09-10" })] })).toEqual([]);
     expect(collectClaims({ ...base, records: [record("r")], lastCommitSec: committedLater })).toEqual([]);
+  });
+
+  it("takes no claim from a family session, live or recorded, while its edit still counts as an edit", () => {
+    const family = (id) => id === "host";
+    const transcripts = [live("host", { "a.ts": "2026-09-27T11:30:00Z" }), live("other", { "a.ts": "2026-09-27T11:00:00Z" })];
+    // The family session's later edit is the latest one, so the other session's older edit of a
+    // path committed since no longer holds it: dirty again by the family's hand, not the other's.
+    const committed = () => Date.parse("2026-09-27T11:10:00Z") / 1000;
+    const input = { ...base, transcripts, family, dirty: new Set(["a.ts"]), lastCommitSec: committed };
+    expect(collectClaims(input)).toEqual([]);
+    expect(collectClaims({ ...base, records: [record("host")], family })).toEqual([]);
+    expect(collectClaims({ ...base, records: [record("other")], family })).toHaveLength(1);
+  });
+});
+
+describe("familyTest", () => {
+  const hosts = new Map([
+    ["child-1", "host"],
+    ["child-2", "host"],
+    ["stranger", "elsewhere"],
+  ]);
+
+  it("links a hosted session and its host, either way round", () => {
+    expect(familyTest(["child-1"], hosts)("host")).toBe(true);
+    expect(familyTest(["host"], hosts)("child-1")).toBe(true);
+    expect(familyTest(["host"], hosts)("child-2")).toBe(true);
+  });
+
+  it("matches the committing session by id prefix", () => {
+    expect(familyTest(["chi"], hosts)("host")).toBe(true);
+    expect(familyTest(["ho"], hosts)("child-1")).toBe(true);
+  });
+
+  it("does not link two sessions of one host, or sessions with no note", () => {
+    expect(familyTest(["child-1"], hosts)("child-2")).toBe(false);
+    expect(familyTest(["host"], hosts)("stranger")).toBe(false);
+    expect(familyTest(["unrelated"], hosts)("host")).toBe(false);
+    expect(familyTest(["host"], new Map())("child-1")).toBe(false);
+  });
+
+  it("never counts the committing session itself, nor an empty prefix", () => {
+    expect(familyTest(["host"], new Map([["host", "host"]]))("host")).toBe(false);
+    expect(familyTest([""], hosts)("host")).toBe(false);
   });
 });
 

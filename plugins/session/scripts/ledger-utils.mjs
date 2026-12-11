@@ -3,7 +3,7 @@
 // Moved here from the source projects' `hook-utils.mjs`; the generic helpers are in
 // `../lib/hook-utils.mjs` (vendored from `shared/`).
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   EDIT_TOOLS,
@@ -165,6 +165,59 @@ export function worktreeHost({ transcriptPath, sessionId, root, startedAt, ended
     if (host === null || own.started < host.started) host = { id, started: own.started };
   }
   return host?.id ?? null;
+}
+
+/**
+ * The folder where a hosted session notes its host (`noteHost`): the worktree's own git folder, so
+ * the note stays with that one worktree, is never committed and goes when the worktree is removed.
+ * Null outside git. @param {string} root
+ */
+function hostNotesDir(root) {
+  const out = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-dir"], { cwd: root, encoding: "utf8" });
+  return out.status === 0 && out.stdout.trim() ? join(out.stdout.trim(), "agent-kit", "hosted") : null;
+}
+
+const SESSION_ID = /^[0-9A-Za-z-]+$/;
+
+/**
+ * Leave the fact `worktreeHost` found where the host can read it: only the hosted session sees the
+ * environment that marks it as started by another, so the host cannot work it out for itself. One
+ * file per hosted session, named by its id and holding its host's id. Best effort: a note that
+ * cannot be written leaves the claims check as strict as before.
+ * @param {string} root @param {string} sessionId @param {string} host
+ */
+export function noteHost(root, sessionId, host) {
+  if (!SESSION_ID.test(sessionId) || !SESSION_ID.test(host)) return;
+  const dir = hostNotesDir(root);
+  if (!dir) return;
+  const file = join(dir, sessionId);
+  try {
+    if (existsSync(file) && readFileSync(file, "utf8").trim() === host) return;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, `${host}\n`);
+  } catch {
+    // Read-only git folder or a race with another writer: the note is an optimisation of a check.
+  }
+}
+
+/**
+ * Every hosted session's host in the worktree at `root`, from the notes `noteHost` left there.
+ * @param {string} root @returns {Map<string, string>} hosted session id → host id
+ */
+export function readHosts(root) {
+  const hosts = new Map();
+  const dir = hostNotesDir(root);
+  if (!dir || !existsSync(dir)) return hosts;
+  for (const name of readdirSync(dir)) {
+    if (!SESSION_ID.test(name)) continue;
+    try {
+      const host = readFileSync(join(dir, name), "utf8").trim();
+      if (SESSION_ID.test(host)) hosts.set(name, host);
+    } catch {
+      // A note being written right now: the next check reads it.
+    }
+  }
+  return hosts;
 }
 
 /**

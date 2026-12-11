@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import {
   LIVE_TRANSCRIPT_HOURS,
   collectClaims,
+  familyTest,
   formatShared,
   landedElsewhere,
   latestEdits,
@@ -52,7 +53,14 @@ import {
   transcriptDirs,
   transcriptRoot,
 } from "../lib/hook-utils.mjs";
-import { createShellEditTracker, readCommitFacts, readShellDeletions, worktreeHost } from "./ledger-utils.mjs";
+import {
+  createShellEditTracker,
+  noteHost,
+  readCommitFacts,
+  readHosts,
+  readShellDeletions,
+  worktreeHost,
+} from "./ledger-utils.mjs";
 import { isChildSession } from "./session-role.mjs";
 import { hookOff, inLedger, ledgerDir, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
 
@@ -765,12 +773,15 @@ function pendingEditTime(meta, path, writtenAt) {
 /**
  * The session whose worktree this session shares (`worktreeHost`), or null. The environment
  * describes this process's own session, so only that session's record is asked about: the live
- * hook's, and `--refresh` of the calling session's own id.
+ * hook's, and `--refresh` of the calling session's own id. A host found is noted for the host's
+ * own claims check (`noteHost`), which cannot see this session's environment.
  * @param {ReturnType<typeof emptyRecord>} record @param {string} transcriptPath @param {string} root
  */
 function hostOf(record, transcriptPath, root) {
   if (!record.started) return null;
-  return worktreeHost({ transcriptPath, sessionId: record.id, root, startedAt: record.started, endedAt: record.ended ?? record.started });
+  const host = worktreeHost({ transcriptPath, sessionId: record.id, root, startedAt: record.started, endedAt: record.ended ?? record.started });
+  if (host) noteHost(root, record.id, host);
+  return host;
 }
 
 /** The hook log's line for a session that gets no record because it shares another's worktree. */
@@ -884,7 +895,9 @@ function flagsWhenRead(meta, latestEdit) {
 
 /**
  * Which of `paths` another session still claims (`collectClaims` has the rules). Prints one line per
- * shared path and sets exit code 2; exit 1 when git gave no status to check against.
+ * shared path and sets exit code 2; exit 1 when git gave no status to check against. The calling
+ * session's host and the sessions it hosts in this worktree claim nothing (`familyTest`): the
+ * calling session looks up its own host first, so the note exists even before its first Stop.
  * @param {string[]} ownPrefixes @param {string[]} paths @param {Set<string>} allowed
  */
 function printConflicts(ownPrefixes, paths, allowed) {
@@ -912,6 +925,7 @@ function printConflicts(ownPrefixes, paths, allowed) {
   for (const prefix of ownPrefixes) {
     const { paths: own, foreign } = sessionTranscripts(prefix, [TRANSCRIPT_DIR]);
     if (foreign) transcripts.push(...own.map((path) => listed(path, true)));
+    ownHost(prefix);
   }
   const claims = collectClaims({
     own: paths,
@@ -922,6 +936,7 @@ function printConflicts(ownPrefixes, paths, allowed) {
     lastCommitSec,
     landed: landedTest(),
     dirty,
+    family: familyTest(ownPrefixes, readHosts(ROOT)),
   });
   const shared = sharedPaths(paths, claims, dirty, allowed);
   for (const line of formatShared(shared)) console.log(line);

@@ -31,7 +31,9 @@ import { isChildSession, parentFilesLine, parentOwned } from "./session-role.mjs
  *
  * 1. claims — `session-ledger --conflicts` stops the commit when another session also claims
  *    one of the paths (it cannot be split per file; a person decides). Skipped without a session id,
- *    with `--no-claims`, and in `--close-ledger` (below).
+ *    with `--no-claims`, and in `--close-ledger` (below). A side session started in its parent's
+ *    worktree and that parent are not rivals: neither one's edits stop the other's commit
+ *    (`familyTest` in `ledger-claims.mjs`); two side sessions of one parent still are.
  * 2. `git add -N` for paths git does not know yet, since `--only` rejects an unknown pathspec;
  *    intent-to-add puts no content in the shared index.
  * 3. a held `index.lock` is waited for and retried once, never deleted: it belongs to a live git
