@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.5.1
-last_verified: 2026-12-08
+version: 1.6.0
+last_verified: 2026-12-11
 ---
 
 # How the features grew
@@ -118,16 +118,24 @@ flowchart TD
     mockGate["[sdlc] Mock gate for UI-heavy intents<br/>click through a throwaway mock before accepting"]
     appChat --> slimRecords --> mockGate
   end
-  subgraph unreleased["Unreleased"]
+  subgraph r25["25th and 26th stable, 12-08"]
     editGuard["[core] Kit-owned and generated files are guarded<br/>an edit is refused with where the change goes"]
     processStats["[sdlc] Process numbers per month<br/>sdlc-kit stats; a red-first test stays as committed"]
     yoursToCheck["[session] Checks only you can make leave the inbox<br/>said once as not run; Open is a choice left to you"]
     cleanup["[session] /session:cleanup<br/>finished worktrees and merged branches, kept when in use"]
     editGuard --> processStats --> yoursToCheck --> cleanup
   end
+  subgraph r27["27th stable, 12-11"]
+    targetGate["[core] Write to the target's gate<br/>code bound for a stricter target meets its limits from the first line"]
+    gitlabForge["[session] Landings and the CI wait work on GitLab<br/>one forge module, forge-ci for runs on both forges"]
+    fewerStops["[session] Fewer false shared-path stops<br/>a side session and its host, work already landed in the base"]
+    parentPages["[session] Commits keep to their owner<br/>a sub-session's backlog edit is refused, a merge keeps its reasons"]
+    cacheGuard["[core] edit-guard covers the plugin cache<br/>an edit an update would erase names the repo instead"]
+    targetGate --> gitlabForge --> fewerStops --> parentPages --> cacheGuard
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> unreleased
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -136,9 +144,9 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages session
   class shortNames frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
@@ -201,7 +209,12 @@ flowchart TD
 | Chat rules fit the desktop app | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable` |
 | Lighter item records | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable`; `feat(core): kit adopt allows the commit flow's commands so build commits never prompt`; `fix(core): kit adopt gives allow rules for base plugins the settings already enable` |
 | Mock gate for UI-heavy intents | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fourth `stable` |
-| Kit-owned and generated files are guarded | 2026-12-08 | `feat(core): edit-guard refuses edits to kit-owned and generated files` |
-| Process numbers per month | 2026-12-08 | `feat(sdlc): sdlc-kit stats reports process numbers per month`; `feat(sdlc): verifier holds a red-first test unchanged within its step` |
-| Checks only you can make leave the inbox | 2026-12-08 | `feat(session): checks only the user can make never become owed work; triage drops Open` |
-| /session:cleanup | 2026-12-08 | `feat(session): /session:cleanup removes finished worktrees and merged branches` (moved from a personal kit) |
+| Kit-owned and generated files are guarded | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fifth `stable`; `feat(core): edit-guard refuses edits to kit-owned and generated files` |
+| Process numbers per month | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fifth `stable`; `feat(sdlc): sdlc-kit stats reports process numbers per month`; `feat(sdlc): verifier holds a red-first test unchanged within its step` |
+| Checks only you can make leave the inbox | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fifth `stable`; `feat(session): checks only the user can make never become owed work; triage drops Open` |
+| /session:cleanup | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fifth `stable`; `feat(session): /session:cleanup removes finished worktrees and merged branches` (moved from a personal kit) |
+| Write to the target's gate | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(core): add the always-on rule to write to the target's gate` |
+| Landings and the CI wait work on GitLab | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(session): worktree-flow, ledger auto-close and close-out work on GitLab`; `feat(session): new forge-ci command (runs, wait, failed, newest --contains) for the post-push CI wait on GitHub and GitLab` |
+| Fewer false shared-path stops | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `fix(session): a side session and the parent whose worktree it shares no longer block each other's commits`; `fix(session): the shared-path guard drops claims of sessions whose work landed in the base branch` (#83) |
+| Commits keep to their owner | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(session): a sub-session's commit of a top-level sdlc page is refused (exit 10), not only flagged`; `feat(session): concluding a merge through /git keeps the caller's body (--body-file)` (#79) |
+| edit-guard covers the plugin cache | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(core): edit-guard refuses edits inside Claude Code's plugin cache and marketplace clones, naming the plugin's repo` |
