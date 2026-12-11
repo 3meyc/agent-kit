@@ -25,6 +25,11 @@
 4. PowerShell, never: `wc`, `grep`, `sed`, `awk`, Unix `find`, `2>/dev/null`, `>/dev/null`, `||` fallbacks (`/dev/null` parses as `C:\dev\null`). Quote `@` refs: `'@{upstream}'`, `'HEAD@{1}'`.
 5. zsh and bash: Unix pipelines work, but a glob that matches nothing errors in zsh and arrays index from 1; keep one-liners POSIX-plain or run them through `node`.
 6. Stop only a process you started, by the PID saved at its start; never `pkill`, `killall` or `taskkill /IM` by pattern (it hits other worktrees' servers). No PID: leave it running and say so.
+
+## Writing code
+
+1. Write to the target's gate: code bound for a stricter target (another repo, a platform with tighter lint, size or coverage limits) meets that target's gate from its first line, not only this repo's, so it is not refactored twice. The numbers live with the target (its `kit.json`, an overlay skill), never here.
+
 ## Tooling limits
 
 Sub-agents, kit scripts and the environment refuse some actions on purpose: a refusal is a guard, and going around it is the user's decision. Check the table before planning work there.
