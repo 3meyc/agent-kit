@@ -8,6 +8,7 @@ import {
   changeState,
   closeIssueCommand,
   closingPattern,
+  failureReason,
   forgeOf,
   issueFacts,
   mergedChanges,
@@ -71,6 +72,13 @@ test("changeLabel and closingPattern follow the forge", () => {
   assert.equal(closingPattern("github").test("Implements "), false);
   assert.equal(closingPattern("gitlab").test("Implements: "), true);
   assert.equal(closingPattern("gitlab").test("resolving "), true);
+});
+
+test("failureReason keeps glab's cause, below its bare ERROR line, on one line", () => {
+  const stderr = "   ERROR  \n          \n  GET https://git.example.com/api/v4/projects/g%2Fp/pipelines: 403 {error:\n  insufficient_granular_scope}, [Pipeline: Read].}.\n";
+  assert.equal(failureReason(stderr), "GET https://git.example.com/api/v4/projects/g%2Fp/pipelines: 403 {error: insufficient_granular_scope}, [Pipeline: Read].}.");
+  assert.equal(failureReason("x".repeat(400)).length, 300);
+  assert.equal(failureReason(""), "");
 });
 
 test("closeIssueCommand strips shell quoting and notes first on GitLab", () => {

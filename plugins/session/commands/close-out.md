@@ -1,7 +1,7 @@
 ---
 description: Close out a worktree session — resume of done / follow-up / not-done work, triage of the follow-ups against the session's charter, then land on the base branch, propose the kept follow-ups as sessions, push on the user's word, and end with a where-what-why session resume before the archive. Runs after /sdlc:finish
 argument-hint: [slug] [land | land and push | land, push and archive] [with diagram]
-allowed-tools: Bash(worktree-flow:*), Bash(session-ledger:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git rev-parse:*), Bash(gh run list:*), Bash(gh run view:*), Bash(gh run watch:*), Bash(gh api repos/:*), Bash(kit-repo:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/kit-repo.mjs:*), Bash(gh repo view:*)
+allowed-tools: Bash(worktree-flow:*), Bash(session-ledger:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git rev-parse:*), Bash(forge-ci:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/forge-ci.mjs:*), Bash(kit-repo:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/kit-repo.mjs:*), Bash(gh repo view:*)
 ---
 
 Arguments: $ARGUMENTS
@@ -261,20 +261,22 @@ a file a neighbour touched there is flagged here too.
    parent cannot merge this branch. This test is the one every "child session" or "sub-session"
    in the kit means; once it says child, record it with `worktree-flow role child`, so the kit's
    scripts see it too (`preflight` reminders, `session-ledger --done`, the commit's
-   `parent-files:` line; without a record they take a `claude/*` base as the sign). Find the run with
-   `gh run list --commit "$(git rev-parse <base>)" --json databaseId,workflowName,status,conclusion,url`
-   (it can take a few seconds to appear; list again once), then one
-   `gh run watch <id> --exit-status` with `run_in_background`, so its exit wakes this session: no
-   polling loop. When `gh` answers "not found", the active account cannot see the repository; say
-   so. Green: one line in the resume. Red: `gh run view <id> --log-failed` names the job, step and
-   cause; that run is a Not done item, and the archive waits for the user's word. **Cancelled is
-   not red** when the workflow cancels a run in progress for a newer push to the same branch: take
-   the newest run on the base (`gh run list --branch <base> -L 1 --json databaseId,headSha,status,url`),
-   confirm it contains the pushed commit
-   (`gh api repos/{owner}/{repo}/compare/<pushed>...<its headSha> --jq .status` is `ahead` or
-   `identical`), and watch that one the same way. Follow at most two such hand-overs; after that,
-   name the jobs and steps that passed before each cancel and the newest run's link as not waited
-   for, and let the user decide the archive. No push, no CI, or a child session: skip this step.
+   `parent-files:` line; without a record they take a `claude/*` base as the sign). `forge-ci` does
+   the forge's side, GitHub runs through `gh` and GitLab pipelines through `glab` alike. Find the
+   run with `forge-ci runs <base>` (it looks once more when none shows yet), then one
+   `forge-ci wait <id>` with `run_in_background`, so its exit wakes this session: no polling loop
+   here. Its exit tells the result: 0 green, 1 red, 2 cancelled, 3 the CLI is missing or cannot
+   read the repository (say so with the reason it printed, which names what the token lacks), 4
+   still running at its timeout, 5 skipped or waiting on a manual job. Green: one line in the
+   resume. Red: `forge-ci failed <id>` names each failed job, where it failed and the end of its
+   log; that run is a Not done item, and the archive waits for the user's word. **Cancelled is
+   not red** when the forge cancels a run in progress for a newer push to the same branch:
+   `forge-ci newest <base> --contains <pushed commit>` names the newest run on the base and
+   whether it holds the pushed commit; when it does, wait for that one the same way. Follow at
+   most two such hand-overs; after that, name the jobs that passed before each cancel and the
+   newest run's link as not waited for, and let the user decide the archive. `runs` finding no
+   run means no CI for this push (on GitLab, a pipeline may run for merge requests only): say
+   that, never green. No push, no CI, or a child session: skip this step.
 7. Archive this session (`mcp__ccd_session_mgmt__archive_session`, `session_id: "self"`) only when
    the user's answer said archive, and only once `worktree-flow status` shows this worktree clean
    and merged — the app takes the worktree back (detached into its reuse pool, which it reuses or

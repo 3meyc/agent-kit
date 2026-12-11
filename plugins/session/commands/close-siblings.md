@@ -1,7 +1,7 @@
 ---
 description: Land the work of this session's side sessions — review each sub-session and its branch, merge the finished ones into this branch, run the checks on the merged tree, land this branch on its base, push on the user's word, archive the merged sub-sessions and delete their merged branches, locally and on origin
 argument-hint: [base] [land | land and push]
-allowed-tools: Bash(worktree-flow:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git reflog:*), Bash(git merge-base:*), Bash(git rev-parse:*), Bash(git branch -d:*), Bash(gh run list:*), Bash(gh run view:*), Bash(gh run watch:*), Bash(gh api repos/:*)
+allowed-tools: Bash(worktree-flow:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git reflog:*), Bash(git merge-base:*), Bash(git rev-parse:*), Bash(git branch -d:*), Bash(forge-ci:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/forge-ci.mjs:*)
 ---
 
 Arguments: $ARGUMENTS
@@ -118,7 +118,7 @@ stops § 4: report it with its output.
    `worktree-flow issues` printed (`gh`, or `glab` on GitLab) when the base is not the default
    branch, a confirmation of each when it is. A child session closes nothing; its parent does.
 4. After that push, wait for the CI run on the pushed commit exactly as `/close-out` § 2
-   step 6 does (one background `gh run watch`; red is reported and holds this session's archive;
+   step 6 does (one background `forge-ci wait`; red is reported and holds this session's archive;
    a run cancelled by a newer push hands over to the newest run that contains the commit).
    The sub-sessions skipped that wait, so this run is the CI proof for their work too. Skip it
    when nothing was pushed, the repository has no CI, or this session is itself a child session

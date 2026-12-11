@@ -232,7 +232,9 @@ evolution init
    a self-hosted GitLab) by `kit.json` `forge` (`github` or `gitlab`); with neither, GitHub. On
    GitLab they ask `glab` instead of `gh`, read its closing keywords (`closing`, `implements` and
    the rest), and print a `glab issue note` then `glab issue close` line. Without the CLI, or when
-   its token cannot read the repository, a state is reported unknown with that reason.
+   its token cannot read the repository, a state is reported unknown with that reason. The CI wait
+   after a push goes through `forge-ci` the same way: a workflow run on GitHub, a pipeline on
+   GitLab, which needs a token that may read pipelines.
 
 ## 3. Take updates
 

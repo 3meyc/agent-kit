@@ -86,11 +86,17 @@ export function runForge(forge, args, { cwd, timeout = 15000, override = null } 
     const missing = /** @type {NodeJS.ErrnoException} */ (result.error).code === "ENOENT";
     return { ok: false, missing, error: missing ? `${name} not found` : `${name} failed (${result.error.message})` };
   }
-  if (result.status !== 0) {
-    const first = (result.stderr ?? "").trim().split("\n")[0];
-    return { ok: false, missing: false, error: `${name} failed (${first || `exit ${result.status}`})` };
-  }
+  if (result.status !== 0) return { ok: false, missing: false, error: `${name} failed (${failureReason(result.stderr) || `exit ${result.status}`})` };
   return { ok: true, stdout: result.stdout ?? "" };
+}
+
+/**
+ * A CLI's failure as one line: its stderr with the lines joined, a bare `ERROR` heading (glab
+ * prints one above the cause) dropped, cut at 300 characters. Pure. @param {string | null | undefined} stderr
+ */
+export function failureReason(stderr) {
+  const text = (stderr ?? "").replace(/^\s*ERROR\s*$/m, "").replace(/\s+/g, " ").trim();
+  return text.length > 300 ? `${text.slice(0, 299)}…` : text;
 }
 
 /** @param {string} text */
@@ -178,6 +184,118 @@ export function closeIssueCommand(forge, repo, number, comment) {
     return `glab issue note ${number} ${where} --message "${text}"; glab issue close ${number} ${where}`;
   }
   return `gh issue close ${number} --repo ${repo} --comment "${text}"`;
+}
+
+/**
+ * @typedef {"running" | "success" | "failed" | "cancelled" | "skipped" | "manual"} RunState
+ * @typedef {{ id: number, name: string, state: RunState, sha: string | null, url: string | null }} Run
+ * A CI run: a GitHub Actions workflow run, or a GitLab pipeline.
+ */
+
+/** One state for a GitHub run's status and conclusion. Pure. */
+export function githubRunState(status, conclusion) {
+  if (status !== "completed") return "running";
+  if (conclusion === "success" || conclusion === "neutral") return "success";
+  if (conclusion === "cancelled") return "cancelled";
+  if (conclusion === "skipped") return "skipped";
+  if (conclusion === "action_required") return "manual";
+  return "failed";
+}
+
+/** One state for a GitLab pipeline or job status. Pure. */
+export function gitlabRunState(status) {
+  if (status === "success") return "success";
+  if (status === "failed") return "failed";
+  if (status === "canceled" || status === "canceling" || status === "cancelled") return "cancelled";
+  if (status === "skipped") return "skipped";
+  if (status === "manual") return "manual";
+  return "running";
+}
+
+const GITHUB_RUN_FIELDS = "databaseId,workflowName,status,conclusion,url,headSha";
+
+/** @returns {Run} */
+function toRun(forge, r) {
+  return forge.kind === "gitlab"
+    ? { id: r.id, name: r.name || `pipeline ${r.id}`, state: gitlabRunState(r.status), sha: r.sha ?? null, url: r.web_url ?? null }
+    : { id: r.databaseId, name: r.workflowName ?? "", state: githubRunState(r.status, r.conclusion), sha: r.headSha ?? null, url: r.url ?? null };
+}
+
+/**
+ * The CI runs of one commit (`sha`), or the newest `limit` of a branch (`ref`), newest first.
+ * @param {Forge} forge @param {{ sha?: string, ref?: string, limit?: number }} which
+ * @param {Parameters<typeof runForge>[2]} [options]
+ * @returns {{ runs: Run[], error: string | null }}
+ */
+export function listRuns(forge, { sha, ref, limit = 20 }, options) {
+  const args =
+    forge.kind === "gitlab"
+      ? ["ci", "list", ...(sha ? ["--sha", sha] : ["--ref", String(ref)]), "--per-page", String(limit), "--output", "json", ...glabRepo(forge)]
+      : ["run", "list", ...(sha ? ["--commit", sha] : ["--branch", String(ref)]), "--limit", String(limit), "--json", GITHUB_RUN_FIELDS];
+  const run = runForge(forge, args, options);
+  if (!run.ok) return { runs: [], error: run.error };
+  const list = parseJson(run.stdout);
+  if (!Array.isArray(list)) return { runs: [], error: `${forge.cli} answered something other than a JSON list` };
+  return { runs: list.map((r) => toRun(forge, r)), error: null };
+}
+
+/**
+ * One CI run by id.
+ * @param {Forge} forge @param {number | string} id @param {Parameters<typeof runForge>[2]} [options]
+ * @returns {{ run: Run | null, error: string | null }}
+ */
+export function runState(forge, id, options) {
+  const args =
+    forge.kind === "gitlab"
+      ? ["ci", "get", "--pipeline-id", String(id), "--output", "json", ...glabRepo(forge)]
+      : ["run", "view", String(id), "--json", GITHUB_RUN_FIELDS];
+  const run = runForge(forge, args, options);
+  if (!run.ok) return { run: null, error: run.error };
+  const answer = parseJson(run.stdout);
+  if (!answer || typeof answer !== "object") return { run: null, error: `${forge.cli} answered something other than JSON` };
+  return { run: toRun(forge, answer), error: null };
+}
+
+/**
+ * The failed jobs of a run, each with where it failed (GitHub: its failed steps; GitLab: its
+ * stage) and the last `lines` lines of its log.
+ * @param {Forge} forge @param {number | string} id @param {{ lines?: number } & Parameters<typeof runForge>[2]} [options]
+ * @returns {{ jobs: { name: string, where: string, log: string[] }[], error: string | null }}
+ */
+export function failedJobs(forge, id, { lines = 40, ...options } = {}) {
+  const tail = (text) => text.replace(/\s+$/, "").split("\n").slice(-lines);
+  if (forge.kind === "gitlab") {
+    const args = ["ci", "get", "--pipeline-id", String(id), "--with-job-details", "--status", "failed", "--output", "json", ...glabRepo(forge)];
+    const run = runForge(forge, args, options);
+    if (!run.ok) return { jobs: [], error: run.error };
+    const answer = parseJson(run.stdout);
+    const list = Array.isArray(answer?.jobs) ? answer.jobs : [];
+    const jobs = list
+      .filter((job) => gitlabRunState(job.status) === "failed")
+      .map((job) => {
+        const trace = runForge(forge, ["ci", "trace", String(job.id), ...glabRepo(forge)], options);
+        return { name: job.name, where: `stage ${job.stage}`, log: trace.ok ? tail(trace.stdout) : [`(no log: ${trace.error})`] };
+      });
+    return { jobs, error: null };
+  }
+  const view = runForge(forge, ["run", "view", String(id), "--json", "jobs"], options);
+  if (!view.ok) return { jobs: [], error: view.error };
+  const all = parseJson(view.stdout)?.jobs;
+  const failed = (Array.isArray(all) ? all : []).filter((job) => githubRunState(job.status, job.conclusion) === "failed");
+  // `--log-failed` prints `<job>\t<step>\t<line>` for every failed step of the run.
+  const logs = runForge(forge, ["run", "view", String(id), "--log-failed"], options);
+  const byJob = new Map();
+  for (const line of logs.ok ? logs.stdout.split("\n") : []) {
+    const [job, , ...rest] = line.split("\t");
+    if (!job || !rest.length) continue;
+    byJob.set(job, [...(byJob.get(job) ?? []), rest.join("\t")]);
+  }
+  const jobs = failed.map((job) => {
+    const steps = (job.steps ?? []).filter((s) => s.conclusion === "failure").map((s) => s.name);
+    const log = byJob.get(job.name) ?? [logs.ok ? "(no failed-step log)" : `(no log: ${logs.error})`];
+    return { name: job.name, where: steps.length ? `step ${steps.join(", ")}` : "no failed step named", log: log.slice(-lines) };
+  });
+  return { jobs, error: null };
 }
 
 const GITHUB_CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+$/i;
