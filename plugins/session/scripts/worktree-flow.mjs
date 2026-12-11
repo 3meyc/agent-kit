@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
 import { isDirectRun, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 import { escapeRegExp, inLedger, readKit } from "../lib/kit-config.mjs";
@@ -856,9 +857,9 @@ const PROTECTED_BRANCHES = ["main", "master", ...INTEGRATION_BRANCHES];
 /**
  * Whether a branch on origin is stale: safe to delete there because a base already holds its work.
  * Pure, so the safety rule is tested. The order is the rule: a protected or checked-out branch is
- * kept even when merged; a squash-merged PR counts only into this base and only when origin's tip
- * is the PR's head, so a commit pushed after the merge is never lost.
- * @param {{ branch: string, base: string, protectedBy?: string | null, onRemote: boolean, checkedOutAt?: string | null, inRef?: string | null, ahead?: number | null, baseRef: string, pr?: { number: number, baseRefName: string, headMatches: boolean } | null, ghError?: string | null }} f
+ * kept even when merged; a squash-merged PR (an MR on GitLab, `kind`) counts only into this base and
+ * only when origin's tip is the change's head, so a commit pushed after the merge is never lost.
+ * @param {{ branch: string, base: string, protectedBy?: string | null, onRemote: boolean, checkedOutAt?: string | null, inRef?: string | null, ahead?: number | null, baseRef: string, pr?: { number: number, baseRefName: string, headMatches: boolean } | null, ghError?: string | null, kind?: "github" | "gitlab" | null }} f
  * @returns {{ stale: boolean, reason: string }}
  */
 export function staleVerdict(f) {
@@ -867,42 +868,37 @@ export function staleVerdict(f) {
   if (f.checkedOutAt) return { stale: false, reason: `checked out in ${f.checkedOutAt}` };
   if (f.inRef) return { stale: true, reason: `in ${f.inRef}` };
   const behind = `${f.ahead ?? "?"} commit(s) not in ${f.baseRef}`;
+  const change = f.pr ? changeLabel(f.kind ?? null, f.pr.number) : null;
   if (f.pr && f.pr.baseRefName !== f.base)
-    return { stale: false, reason: `${behind}; PR #${f.pr.number} merged into ${f.pr.baseRefName}, not ${f.base}` };
+    return { stale: false, reason: `${behind}; ${change} merged into ${f.pr.baseRefName}, not ${f.base}` };
   if (f.pr && !f.pr.headMatches)
-    return { stale: false, reason: `${behind}; PR #${f.pr.number} merged, but origin has commits pushed after it` };
-  if (f.pr) return { stale: true, reason: `PR #${f.pr.number} merged into ${f.base} (squash or rebase)` };
-  return { stale: false, reason: `${behind}; ${f.ghError ?? "no merged PR"}` };
+    return { stale: false, reason: `${behind}; ${change} merged, but origin has commits pushed after it` };
+  if (f.pr) return { stale: true, reason: `${change} merged into ${f.base} (squash or rebase)` };
+  return { stale: false, reason: `${behind}; ${f.ghError ?? `no merged ${f.kind === "gitlab" ? "MR" : "PR"}`}` };
 }
 
 /**
- * `gh` with `args`: `WORKTREE_FLOW_GH` (tests), else the PATH's. A `.mjs` stand-in runs under node,
- * since Windows cannot spawn a shebang script.
- * @param {string[]} args @param {import("node:child_process").SpawnSyncOptionsWithStringEncoding} options
+ * The forge origin lives on (`kit.json` `forge` for a host that does not say; GitHub when neither
+ * does), with the CLI stand-in the tests set: `WORKTREE_FLOW_GH` for `gh`, `WORKTREE_FLOW_GLAB` for
+ * `glab`. @param {string} cwd
  */
-function runGh(args, options) {
-  const gh = process.env.WORKTREE_FLOW_GH || "gh";
-  return /\.m?js$/.test(gh) ? spawnSync(process.execPath, [gh, ...args], options) : spawnSync(gh, args, options);
+function originForge(cwd) {
+  const root = gitOut(["rev-parse", "--show-toplevel"], cwd) ?? cwd;
+  const forge = orGitHub(forgeOf(gitOut(["remote", "get-url", "origin"], cwd), kitOf(resolve(root)).forge));
+  const override = forge.kind === "gitlab" ? process.env.WORKTREE_FLOW_GLAB : process.env.WORKTREE_FLOW_GH;
+  return { forge, options: { cwd, override: override || null } };
 }
 
 /**
- * The merged PR of `branch`, by `gh pr list --head`: one into `base` first, the one whose head is
- * origin's tip first among those.
+ * The merged change (PR or MR) of `branch`: one into `base` first, the one whose head is origin's
+ * tip first among those.
+ * @param {ReturnType<typeof originForge>} at
  * @returns {{ pr: { number: number, baseRefName: string, headMatches: boolean } | null, ghError: string | null }}
  */
-function mergedPr(branch, base, tip, cwd) {
-  const args = ["pr", "list", "--head", branch, "--state", "merged", "--json", "number,baseRefName,headRefOid", "--limit", "20"];
-  const result = runGh(args, { cwd, encoding: "utf8", timeout: 15000 });
-  if (result.error) return { pr: null, ghError: "gh not found, so a squash merge was not checked" };
-  if (result.status !== 0)
-    return { pr: null, ghError: `gh failed (${(result.stderr ?? "").trim().split("\n")[0] || `exit ${result.status}`})` };
-  let list;
-  try {
-    list = JSON.parse(result.stdout || "[]");
-  } catch {
-    return { pr: null, ghError: "gh answered something other than JSON" };
-  }
-  const prs = list.map((pr) => ({ number: pr.number, baseRefName: pr.baseRefName, headMatches: pr.headRefOid === tip }));
+function mergedPr(at, branch, base, tip) {
+  const { changes, error } = mergedChanges(at.forge, branch, at.options);
+  if (error) return { pr: null, ghError: /not found$/.test(error) ? `${error}, so a squash merge was not checked` : error };
+  const prs = changes.map((c) => ({ number: c.number, baseRefName: c.base, headMatches: c.headSha === tip }));
   const rank = (pr) => (pr.baseRefName === base ? 0 : 2) + (pr.headMatches ? 0 : 1);
   return { pr: prs.sort((a, b) => rank(a) - rank(b))[0] ?? null, ghError: null };
 }
@@ -929,6 +925,7 @@ function staleRemote({ branches, base, landing }, cwd) {
   );
   const upstreamOf = (branch) => gitOut(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`], cwd);
   const defaultBranch = gitOut(["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"], cwd)?.replace(/^origin\//, "");
+  const at = originForge(cwd);
   const guarded = new Map([
     ...PROTECTED_BRANCHES.map((name) => [name, `${name} is an integration or release branch`]),
     [kitOf(self).baseBranch, "kit.json baseBranch"],
@@ -952,8 +949,8 @@ function staleRemote({ branches, base, landing }, cwd) {
       ahead: tip ? countRange(`${baseRef}..${tip}`, cwd) : null,
     };
     const lookup = !guarded.has(branch) && tip && !holder && !inRef;
-    const { pr, ghError } = lookup ? mergedPr(branch, base, tip, cwd) : { pr: null, ghError: null };
-    return { branch, tip, ...staleVerdict({ ...facts, pr, ghError }) };
+    const { pr, ghError } = lookup ? mergedPr(at, branch, base, tip) : { pr: null, ghError: null };
+    return { branch, tip, ...staleVerdict({ ...facts, pr, ghError, kind: at.forge.kind }) };
   });
   return { base, baseRef, landing, fetched: fetched.ok, stale: rows.filter((r) => r.stale), kept: rows.filter((r) => !r.stale) };
 }
@@ -972,19 +969,24 @@ function cmdStaleRemote({ args, flags, values, cwd }) {
   return undefined;
 }
 
-/** GitHub's closing keywords: close, fix and resolve in any tense, an optional colon after. */
-const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+$/i;
-/** An issue reference: an issue URL, `owner/repo#n`, or `#n` not glued to a word before it. */
-const ISSUE_REF = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)|(?<![\w/#])(?:([\w.-]+\/[\w.-]+))?#(\d+)\b/g;
+/**
+ * An issue reference: an issue URL (GitHub's `/issues/n`, GitLab's `/-/issues/n`), `owner/repo#n`
+ * (GitLab's nested `group/sub/project#n` too), or `#n` not glued to a word before it. A GitLab
+ * merge request is `!n`, so it never matches.
+ */
+const ISSUE_REF =
+  /https?:\/\/[^\s/]+\/([\w.-]+(?:\/[\w.-]+)+?)\/(?:-\/)?issues\/(\d+)|(?<![\w/#])(?:([\w.-]+(?:\/[\w.-]+)+))?#(\d+)\b/g;
 
 /**
- * The issues one commit message names, `closes` when a closing keyword stands right before the
- * reference (GitHub closes those once the commit reaches the default branch), else a mention.
- * A `Merge pull request #n` line and trailer lines (`Co-Authored-By: …`) name no issue. Pure.
- * @param {string} message @param {string | null} [repo] origin's `owner/repo`, which a bare `#n` means
+ * The issues one commit message names, `closes` when a closing keyword of the forge stands right
+ * before the reference (the forge closes those once the commit reaches the default branch), else a
+ * mention. A `Merge pull request #n` line and trailer lines (`Co-Authored-By: …`) name no issue. Pure.
+ * @param {string} message @param {string | null} [repo] origin's repo path, which a bare `#n` means
+ * @param {"github" | "gitlab" | null} [kind] the forge, whose closing keywords count
  * @returns {{ ref: string, repo: string | null, number: number, closes: boolean }[]}
  */
-export function issueRefs(message, repo = null) {
+export function issueRefs(message, repo = null, kind = "github") {
+  const closing = closingPattern(kind);
   const found = new Map();
   for (const line of message.split("\n")) {
     if (/^\s*Merge pull request #\d+/i.test(line) || /^[\w-]+-By:/i.test(line)) continue;
@@ -992,17 +994,12 @@ export function issueRefs(message, repo = null) {
       const owner = match[1] ?? match[3] ?? repo;
       const number = Number(match[2] ?? match[4]);
       const ref = `${owner ?? ""}#${number}`;
-      const closes = CLOSING.test(line.slice(0, match.index));
+      const closes = closing.test(line.slice(0, match.index));
       const seen = found.get(ref);
       found.set(ref, { ref, repo: owner, number, closes: closes || Boolean(seen?.closes) });
     }
   }
   return [...found.values()];
-}
-
-/** `owner/repo` of a GitHub remote URL (https or ssh), else null. Pure. @param {string | null} url */
-export function githubRepo(url) {
-  return url?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1] ?? null;
 }
 
 /**
@@ -1030,47 +1027,35 @@ export function issueLines(rows, { base, defaultBranch }) {
 }
 
 /**
- * The `gh issue close` line for an issue a landing fixed on a base that is not the default branch.
- * The comment names the base and the subjects of the commits that close it (a commit that only
- * mentions the issue, a changelog line say, is left out), stripped of characters a shell would read
- * inside double quotes (bash, zsh and PowerShell alike). Pure.
+ * The command line that closes an issue a landing fixed on a base that is not the default branch:
+ * `gh issue close`, or on GitLab a `glab issue note` then `glab issue close`. The comment names the
+ * base and the subjects of the commits that close it (a commit that only mentions the issue, a
+ * changelog line say, is left out). Pure.
  * @param {{ number: number, repo: string | null, subjects: string[], closers?: string[] }} row @param {string} base
+ * @param {import("../lib/forge.mjs").Forge} [forge] origin's forge; GitHub when not given
  */
-export function closeCommand(row, base) {
+export function closeCommand(row, base, forge = { kind: "github", host: "github.com", repo: row.repo, cli: "gh" }) {
   const branch = base.replace(/^origin\//, "");
   const by = row.closers?.length ? row.closers : row.subjects;
-  const subjects = by.join("; ").replace(/["`$\\]/g, "");
-  return `gh issue close ${row.number} --repo ${row.repo} --comment "Fixed on ${branch} by: ${subjects}"`;
-}
-
-/** State, title and kind of one issue through `gh api`. */
-function issueFacts(repo, number, cwd) {
-  const args = ["api", `repos/${repo}/issues/${number}`, "--jq", "{state, title, pull: (.pull_request != null)}"];
-  const result = runGh(args, { cwd, encoding: "utf8", timeout: 10000 });
-  if (result.error) return { state: null, error: "gh not found" };
-  if (result.status !== 0) return { state: null, error: (result.stderr ?? "").trim().split("\n")[0] || `gh exit ${result.status}` };
-  try {
-    const { state, title, pull } = JSON.parse(result.stdout);
-    return { state, title, pull, error: null };
-  } catch {
-    return { state: null, error: "gh answered something other than JSON" };
-  }
+  return closeIssueCommand(forge, row.repo ?? "", row.number, `Fixed on ${branch} by: ${by.join("; ")}`);
 }
 
 /**
  * The issues the commits `<base>..HEAD` name, which is what landing brings to the base, merged
- * branches' commits included, each with its state on GitHub when `gh` can tell. Read-only.
+ * branches' commits included, each with its state on the forge when `gh` or `glab` can tell.
+ * Read-only.
  */
 function cmdIssues({ flags, values, cwd }) {
   const base = values["--base"] ?? current(cwd).me.base;
   if (!base) fail("no base found; pass --base <branch>");
-  const repo = githubRepo(gitOut(["remote", "get-url", "origin"], cwd));
+  const at = originForge(cwd);
+  const { repo, kind } = at.forge;
   const log = gitOut(["log", "--format=%s%x1f%B%x1e", `${base}..HEAD`], cwd);
   if (log === null) fail(`cannot read ${base}..HEAD`);
   const byRef = new Map();
   for (const entry of log.split("\x1e").map((e) => e.trim()).filter(Boolean)) {
     const [subject, body = ""] = entry.split("\x1f");
-    for (const ref of issueRefs(body, repo)) {
+    for (const ref of issueRefs(body, repo, kind)) {
       const row = byRef.get(ref.ref) ?? { ...ref, closes: false, subjects: [], closers: [] };
       row.closes ||= ref.closes;
       row.subjects.push(subject);
@@ -1078,16 +1063,20 @@ function cmdIssues({ flags, values, cwd }) {
       byRef.set(ref.ref, row);
     }
   }
-  const rows = [...byRef.values()].map((row) => (row.repo ? { ...row, ...issueFacts(row.repo, row.number, cwd) } : { ...row, state: null, error: "no GitHub repo" }));
+  const rows = [...byRef.values()].map((row) =>
+    row.repo
+      ? { ...row, ...issueFacts(at.forge, row.repo, row.number, at.options) }
+      : { ...row, state: null, error: "origin names no GitHub or GitLab repo (kit.json forge, for a self-hosted host)" },
+  );
   const defaultBranch =
     gitOut(["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"], cwd)?.replace(/^origin\//, "") ?? null;
-  if (flags.has("--json")) return console.log(JSON.stringify({ base, repo, defaultBranch, issues: rows }, null, 2));
+  if (flags.has("--json")) return console.log(JSON.stringify({ base, forge: kind, repo, defaultBranch, issues: rows }, null, 2));
   const branch = base.replace(/^origin\//, "");
   const lines = issueLines(rows, { base: branch, defaultBranch });
   console.log(`${base}..HEAD names ${lines.length} issue(s)${repo ? ` (${repo})` : ""}`);
   for (const line of lines) console.log(line);
   const toClose = rows.filter((r) => r.closes && r.state === "open" && !r.pull && branch !== defaultBranch);
-  for (const row of toClose) console.log(`after the push, on the user's word: ${closeCommand(row, base)}`);
+  for (const row of toClose) console.log(`after the push, on the user's word: ${closeCommand(row, base, at.forge)}`);
   return undefined;
 }
 
@@ -1238,11 +1227,11 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
                                           remove a clean worktree whose commits are all in its base
   worktree-flow stale-remote [--base <b>] [--landing] [--json] [<branch>...]
                                           list the named branches on origin (every claude/* when none)
-                                          as stale (in origin/<base>, or a PR merged into <base>) or
-                                          kept with the reason; read-only, it deletes nothing
+                                          as stale (in origin/<base>, or a PR or MR merged into
+                                          <base>) or kept with the reason; read-only, it deletes nothing
   worktree-flow issues [--base <b>] [--json]
                                           the issues the commits <base>..HEAD close or mention, each
-                                          with its GitHub state and what is left to do after the
+                                          with its state on the forge and what is left to do after the
                                           push; read-only, it closes nothing
 
 With no command it runs status. The base is the recorded one (base <ref>), else the SDLC item's
@@ -1261,10 +1250,15 @@ merge words its commit as git merge does and adds a Session-Id trailer from CLAU
 so the session's ledger record lists it, plus --trailer (a Co-Authored-By line). A branch checked
 out in a worktree is refused: merge there, where a conflict can be resolved.
 
-issues reads closing keywords (close, fix, resolve in any tense) before #n, owner/repo#n or an
-issue URL; any other #n is a mention. GitHub closes an issue from a commit only when the commit
-reaches the default branch, so a landing on another base leaves it open: issues prints the
-gh issue close command for each such one, to run after the push on the user's word.
+The forge is origin's: github.com and gitlab.com by their host, any other host by kit.json forge
+(github or gitlab). GitHub is asked through gh, GitLab through glab; without the CLI, or when it
+cannot read the repo, a state is reported unknown with the reason.
+
+issues reads closing keywords (close, fix, resolve in any tense; on GitLab also closing, fixing,
+resolving and implement) before #n, owner/repo#n or an issue URL; any other #n is a mention. The
+forge closes an issue from a commit only when the commit reaches the default branch, so a landing
+on another base leaves it open: issues prints the gh issue close command (glab issue note and
+close on GitLab) for each such one, to run after the push on the user's word.
 
 Flags:
   --help, -h   print this and exit 0 (any command)

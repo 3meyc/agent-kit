@@ -114,9 +114,9 @@ stops § 4: report it with its output.
    edit in the base's checkout), report the file; the user settles it.
 3. Push the base (`/git push` from its checkout, or `git push origin <base>`) only when the user's
    answer said push. Never push the sub-session branches: the base carries them now. After that
-   push, close the close list (§ 2 step 5) as `/close-out` § 2 step 5 does: the `gh issue close`
-   lines `worktree-flow issues` printed when the base is not the default branch, a confirmation of
-   each when it is. A child session closes nothing; its parent does.
+   push, close the close list (§ 2 step 5) as `/close-out` § 2 step 5 does: the close lines
+   `worktree-flow issues` printed (`gh`, or `glab` on GitLab) when the base is not the default
+   branch, a confirmation of each when it is. A child session closes nothing; its parent does.
 4. After that push, wait for the CI run on the pushed commit exactly as `/close-out` § 2
    step 6 does (one background `gh run watch`; red is reported and holds this session's archive;
    a run cancelled by a newer push hands over to the newest run that contains the commit).
@@ -142,8 +142,8 @@ Then the same branches on `origin`, which nothing else deletes:
 1. **List.** `worktree-flow stale-remote --base <base> <branch>…` with § 1's branches and every
    `claude/*` branch the sub-sessions pushed under another name (their reports name it; the
    listing without names covers every `claude/*` on origin). It fetches origin and marks a
-   branch stale only when `origin/<base>` holds it, or when `gh` shows its PR merged into `<base>`
-   at origin's tip (a squash merge). It keeps `main`, `dev`, the base and the other integration
+   branch stale only when `origin/<base>` holds it, or when `gh` shows its PR (`glab` its MR on
+   GitLab) merged into `<base>` at origin's tip (a squash merge). It keeps `main`, `dev`, the base and the other integration
    branches, a branch checked out in another worktree, and one with commits the base lacks, each
    with the reason. It deletes nothing.
 2. **Ask.** § 6's question shows this list, run with `--landing` before § 4 (what HEAD holds counts,
@@ -167,7 +167,8 @@ on the buttons the same way: each message says "with the proposed verdicts", and
 by F-ids instead, lists and ranges alike (`F1 keep, F5–F7 drop`). The close list (§ 2 step 5)
 rides on the pushing button: its message adds "close <owner/repo#n …>", and the recap names the
 issues that stay open. The user's click authorizes exactly what its message says; the
-`git push --delete` and `gh issue close` still go through the normal permission ask.
+`git push --delete` and `gh issue close` (`glab issue close`) still go through the normal
+permission ask.
 
 Unless `kit.json` `closeOut.feedback` is `false`, Working together (`/close-out` § 1) comes right
 before this question, one for the whole family of sessions, not one per child: Claude's `W1` and

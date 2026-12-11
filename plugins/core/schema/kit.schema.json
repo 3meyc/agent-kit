@@ -23,6 +23,11 @@
       "minLength": 1,
       "default": "dev"
     },
+    "forge": {
+      "type": "string",
+      "enum": ["github", "gitlab"],
+      "description": "The forge origin lives on, for a host that does not say it: GitHub Enterprise or a self-hosted GitLab. github.com and gitlab.com are told by their host. Decides whether the session plugin asks `gh` or `glab` about issues and merged pull or merge requests."
+    },
     "itemPrefix": {
       "type": "string",
       "description": "Prefix of work-item ids, as in APP-123.",

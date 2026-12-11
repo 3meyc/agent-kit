@@ -156,8 +156,9 @@ other base stays open unless this step closes it. None is left out:
    the push closes them itself: § 2 step 5 confirms each.
 4. A child session (§ 2 step 6) closes nothing: its commits reach the parent's landing, whose own
    list names them (`/close-siblings` § 2 step 5).
-5. When the list says the state is unknown (`gh` missing or signed out, no GitHub remote), the
-   resume names the issues as not checked; nothing is closed.
+5. When the list says the state is unknown (`gh` or `glab` missing, signed out or refused, no
+   GitHub or GitLab remote), the resume names the issues as not checked, with that reason;
+   nothing is closed.
 
 **Project steps.** Each `session-ext-close-out` skill listed in this session (the project's own, or
 an overlay plugin's) runs here, in name order, before anything lands: load it and do what it says.
@@ -241,10 +242,11 @@ a file a neighbour touched there is flagged here too.
    the user's answer said push. Never push the session branch for a landed change: the base
    carries it now. When it was pushed earlier, § 4 deletes it on origin, on that answer's word.
    After that push, a top-level session closes the close list (§ 1, Issues): each with the
-   `gh issue close … --comment "Fixed on <base> by: <commit subjects>"` line `worktree-flow issues`
-   printed, one visible command per issue, the same shape for one added by hand. On the default
-   branch it closes none and confirms each closed instead
-   (`gh api repos/<owner/repo>/issues/<n> --jq .state`); one still open is closed the same way.
+   line `worktree-flow issues` printed (`gh issue close … --comment "Fixed on <base> by: <commit
+   subjects>"`; on GitLab `glab issue note … --message "…"; glab issue close …`), one visible
+   command per issue, the same shape for one added by hand. On the default branch it closes none
+   and confirms each closed instead (`worktree-flow issues` again, which reads each state); one
+   still open is closed the same way.
 6. After a push from a **top-level session**, wait for the CI run on the pushed commit, when the
    repository has CI. A **child session** skips this step: `mcp__ccd_session_mgmt__get_session`
    with `"self"` shows a `parentSessionId` and `detached` not `true` (a proposal card,
@@ -359,7 +361,7 @@ no button of its own: the user may answer in words instead of a click, the landi
 and their points after it (`land, push, archive; W1 agree, and stop doing X`); a click means none
 from the user. Either way their items reach the record before the commit. The user's click is the
 authorization for exactly what its message says, nothing more; the `git push --delete` and
-`gh issue close` still go through the normal permission ask.
+`gh issue close` (`glab issue close`) still go through the normal permission ask.
 
 ## 6. Session resume, the last message before the archive
 

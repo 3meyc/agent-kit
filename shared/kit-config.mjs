@@ -183,6 +183,7 @@ export function normalizeKit(raw, error = null) {
     error,
     project: typeof kit.project === "string" ? kit.project : null,
     baseBranch: typeof kit.baseBranch === "string" && kit.baseBranch ? kit.baseBranch : KIT_DEFAULTS.baseBranch,
+    forge: kit.forge === "github" || kit.forge === "gitlab" ? kit.forge : null,
     itemPrefix: typeof kit.itemPrefix === "string" && kit.itemPrefix ? kit.itemPrefix : null,
     commitSubject: typeof kit.commitSubject === "string" && kit.commitSubject.trim() ? kit.commitSubject.trim() : null,
     ledger: kit.ledger === true,

@@ -27,6 +27,7 @@ const broken = {
   "missing project": {},
   "unknown top-level key": { ...minimal, extra: true },
   "lower-case item prefix": { ...minimal, itemPrefix: "app" },
+  "unknown forge": { ...minimal, forge: "bitbucket" },
   "absolute path": { ...minimal, paths: { docs: "/docs" } },
   "path leaving the repo": { ...minimal, paths: { ledger: "../ledger" } },
   "unknown command": { ...minimal, commands: { deploy: "make deploy" } },

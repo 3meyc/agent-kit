@@ -10,7 +10,6 @@ import {
   adoptVerdict,
   closeCommand,
   commandArgv,
-  githubRepo,
   guessBase,
   integrationHolders,
   issueLines,
@@ -152,17 +151,25 @@ describe("issueRefs", () => {
     expect(issueRefs(message, "o/r")).toEqual([{ ref: "o/r#5", repo: "o/r", number: 5, closes: true }]);
   });
 
-  it("leaves a bare #n without a repo when origin is not on GitHub", () => {
+  it("leaves a bare #n without a repo when origin names none", () => {
     expect(issueRefs("Closes #3")).toEqual([{ ref: "#3", repo: null, number: 3, closes: true }]);
   });
-});
 
-describe("githubRepo", () => {
-  it("reads https and ssh remotes, with or without .git", () => {
-    expect(githubRepo("https://github.com/my-org/my-app.git")).toBe("my-org/my-app");
-    expect(githubRepo("git@github.com:my-org/my-app")).toBe("my-org/my-app");
-    expect(githubRepo("https://gitlab.com/my-org/my-app.git")).toBeNull();
-    expect(githubRepo(null)).toBeNull();
+  it("reads GitLab's issue URLs, nested groups and its extra keywords, and never a merge request", () => {
+    const message = [
+      "feat: two",
+      "",
+      "Implements #4",
+      "closing my-group/sub/app#5, see https://git.example.com/my-group/sub/app/-/issues/6",
+      "See merge request my-group/sub/app!12",
+    ].join("\n");
+    expect(issueRefs(message, "my-group/sub/app", "gitlab")).toEqual([
+      { ref: "my-group/sub/app#4", repo: "my-group/sub/app", number: 4, closes: true },
+      { ref: "my-group/sub/app#5", repo: "my-group/sub/app", number: 5, closes: true },
+      { ref: "my-group/sub/app#6", repo: "my-group/sub/app", number: 6, closes: false },
+    ]);
+    // GitHub reads neither implement nor the -ing forms as closing.
+    expect(issueRefs("Implements #4\nclosing #5", "o/r").map((r) => r.closes)).toEqual([false, false]);
   });
 });
 
@@ -200,6 +207,13 @@ describe("closeCommand", () => {
   it("names only the commits that close the issue, not one that merely mentions it", () => {
     const row = { number: 5, repo: "o/r", subjects: ["fix: a", "docs: changelog for #5"], closers: ["fix: a"] };
     expect(closeCommand(row, "dev")).toBe('gh issue close 5 --repo o/r --comment "Fixed on dev by: fix: a"');
+  });
+
+  it("notes then closes on GitLab, naming the project by its full URL", () => {
+    const forge = { kind: "gitlab", host: "git.example.com", repo: "g/app", cli: "glab" };
+    expect(closeCommand({ number: 5, repo: "g/app", subjects: ["fix: a"] }, "dev", forge)).toBe(
+      'glab issue note 5 -R https://git.example.com/g/app --message "Fixed on dev by: fix: a"; glab issue close 5 -R https://git.example.com/g/app',
+    );
   });
 });
 
@@ -379,6 +393,13 @@ describe("staleVerdict", () => {
     expect(staleVerdict(squashed)).toEqual({ stale: true, reason: "PR #7 merged into dev (squash or rebase)" });
   });
 
+  it("calls the change an MR on GitLab", () => {
+    expect(staleVerdict({ ...squashed, kind: "gitlab" }).reason).toBe("MR !7 merged into dev (squash or rebase)");
+    expect(staleVerdict({ ...merged, inRef: null, ahead: 1, kind: "gitlab" }).reason).toBe(
+      "1 commit(s) not in origin/dev; no merged MR",
+    );
+  });
+
   it("keeps a protected, absent or checked-out branch even when the base holds it", () => {
     expect(staleVerdict({ ...merged, protectedBy: "the base" })).toEqual({ stale: false, reason: "protected: the base" });
     expect(staleVerdict({ ...merged, onRemote: false }).reason).toBe("not on origin");
@@ -551,6 +572,61 @@ describe("worktree-flow stale-remote with a bare origin", () => {
     expect(calls).toContain("pr list --head claude/squash --state merged");
     expect(calls).not.toContain("--head claude/merged ");
     expect(calls).not.toContain("--head claude/busy ");
+  });
+});
+
+describe("worktree-flow issues on a self-hosted GitLab", () => {
+  let root;
+  let repo;
+  const git = (...args) => spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+
+  beforeAll(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-gitlab-")));
+    repo = join(root, "repo");
+    mkdirSync(repo);
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "t");
+    git("config", "commit.gpgsign", "false");
+    git("remote", "add", "origin", "https://git.example.com/my-group/app.git");
+    writeFileSync(join(repo, "kit.json"), JSON.stringify({ project: "app", forge: "gitlab" }));
+    git("add", "kit.json");
+    git("commit", "-q", "-m", "chore: start");
+    git("checkout", "-q", "-b", "dev");
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    git("add", "a.txt");
+    git("commit", "-q", "-m", "fix: a", "-m", "Closes #5, mentions #6");
+    // A node script, not a shebang one: Windows cannot spawn the latter.
+    writeFileSync(
+      join(root, "glab.mjs"),
+      [
+        'import { appendFileSync } from "node:fs";',
+        'const args = process.argv.slice(2).join(" ");',
+        `appendFileSync(${JSON.stringify(join(root, "glab-calls"))}, args + "\\n");`,
+        'const open = args.includes("issue view 5 ");',
+        'console.log(JSON.stringify(open ? { state: "opened", title: "Bug" } : { state: "closed", title: "Old" }));',
+        "",
+      ].join("\n"),
+    );
+  });
+
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("asks glab with the project's full URL and prints the note-and-close line", () => {
+    const run = spawnSync(process.execPath, [SCRIPT, "issues", "--base", "main"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: { ...process.env, WORKTREE_FLOW_GH: join(root, "no-such-gh"), WORKTREE_FLOW_GLAB: join(root, "glab.mjs") },
+    });
+    expect(run.stderr).toBe("");
+    expect(run.stdout).toContain("main..HEAD names 2 issue(s) (my-group/app)");
+    expect(run.stdout).toContain('✓ my-group/app#5 open "Bug" — closes: "fix: a"');
+    expect(run.stdout).toContain('· my-group/app#6 closed "Old"');
+    const where = "-R https://git.example.com/my-group/app";
+    expect(run.stdout).toContain(
+      `after the push, on the user's word: glab issue note 5 ${where} --message "Fixed on main by: fix: a"; glab issue close 5 ${where}`,
+    );
+    expect(readFileSync(join(root, "glab-calls"), "utf8")).toContain(`issue view 5 --output json ${where}`);
   });
 });
 

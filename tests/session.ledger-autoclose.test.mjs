@@ -11,6 +11,7 @@ import {
   gitCloseFacts,
   itemRefs,
   lastActive,
+  parseMergeRequests,
   parseMergeSubjects,
   splitItems,
 } from "../plugins/session/scripts/ledger-autoclose.mjs";
@@ -60,6 +61,22 @@ describe("itemRefs", () => {
     expect(itemRefs("`src/a.ts` — confirm the guard").landing).toBe(false);
     expect(itemRefs("`git push` of `feat/x` — not done").push).toBe(true);
   });
+
+  it("reads GitLab's merge request forms, and not an issue, on a GitLab origin", () => {
+    const text =
+      "merge MR !12, merge request 13, grp/sub/app!14, https://git.example.com/grp/app/-/merge_requests/15 and !16; issue grp/app#17; done!18";
+    expect(itemRefs(text, "gitlab").prs).toEqual([
+      { repo: "grp/app", n: 15 },
+      { repo: "grp/sub/app", n: 14 },
+      { repo: null, n: 12 },
+      { repo: null, n: 13 },
+      { repo: null, n: 16 },
+    ]);
+    expect(itemRefs("grp/app#17 and PR #3", "github").prs).toEqual([
+      { repo: "grp/app", n: 17 },
+      { repo: null, n: 3 },
+    ]);
+  });
 });
 
 describe("closeReason: question", () => {
@@ -102,6 +119,9 @@ describe("closeReason: PR and branch facts", () => {
     const facts = { ...NO_FACTS, prMerged: (ref) => ref.n === 7 };
     expect(closeReason("wait for PR #6, then PR #7", record("2026-11-01"), facts, OPTIONS)).toBe("PR #7 merged");
     expect(closeReason("acme/app#7 review", record("2026-11-01"), facts, OPTIONS)).toBe("PR acme/app#7 merged");
+    const gitlab = { ...facts, kind: "gitlab" };
+    expect(closeReason("wait for MR !7", record("2026-11-01"), gitlab, OPTIONS)).toBe("MR !7 merged");
+    expect(closeReason("acme/app#7 review", record("2026-11-01"), gitlab, OPTIONS)).toBeNull();
   });
 
   it("closes a landing item by its landed branch, and passes the record's day", () => {
@@ -149,6 +169,16 @@ describe("parseMergeSubjects and branchSessions", () => {
     const { branches, prs } = parseMergeSubjects(log);
     expect([...branches.keys()]).toEqual(["claude/fix-a", "feat/b", "feat/c"]);
     expect([...prs.keys()]).toEqual([12, 13]);
+  });
+
+  it("reads the merge request a GitLab merge body names, for origin's project only", () => {
+    const log = [
+      "2026-11-02T10:00:00Z\x1fMerge title\n\nSee merge request grp/app!12\n",
+      "2026-11-03T10:00:00Z\x1fSee merge request grp/other!13\n",
+      "2026-11-04T10:00:00Z\x1fno request here\n",
+    ].join("\x1e");
+    expect([...parseMergeRequests(log, "grp/app")]).toEqual([[12, "2026-11-02T10:00:00Z"]]);
+    expect([...parseMergeRequests(log).keys()]).toEqual([12, 13]);
   });
 
   it("maps a branch to the sessions whose records name it", () => {
@@ -333,6 +363,36 @@ describe("gitCloseFacts", () => {
     // The brief's view: no network, the cached answer still counts.
     expect(gitCloseFacts(repo, "main", { network: false, gh }).prMerged(ref, "2026-11-05")).toBe(true);
     expect(gitCloseFacts(repo, "main", { network: true, gh: join(repo, "no-such-gh") }).prMerged({ repo: null, n: 6 }, "2026-11-05")).toBe(false);
+  });
+
+  it("on GitLab, reads a merge body offline and asks glab for the rest", () => {
+    const forge = { kind: "gitlab", host: "git.example.com", repo: "grp/app", cli: "glab" };
+    git(["checkout", "-q", "-b", "claude/mr"]);
+    commit("mr.md", "2026-11-05T10:00:00Z");
+    git(["checkout", "-q", "main"]);
+    const body = "Merge branch 'claude/mr' into 'main'\n\nFix a\n\nSee merge request grp/app!21";
+    git(["-c", "user.email=t@example.com", "-c", "user.name=T", "merge", "-q", "--no-ff", "-m", body, "claude/mr"], "2026-11-05T12:00:00Z");
+    const offline = gitCloseFacts(repo, "main", { forge, glab: join(repo, "no-such-glab") });
+    expect(offline.kind).toBe("gitlab");
+    expect(offline.prMerged({ repo: null, n: 21 }, "2026-11-05")).toBe(true);
+    expect(offline.prMerged({ repo: "grp/app", n: 21 }, "2026-11-06")).toBe(false);
+
+    const calls = join(repo, "..", "glab-calls");
+    const glab = join(repo, "..", "glab.mjs");
+    writeFileSync(
+      glab,
+      [
+        'import { appendFileSync } from "node:fs";',
+        `appendFileSync(${JSON.stringify(calls)}, process.argv.slice(2).join(" ") + "\\n");`,
+        'console.log(\'{"state":"merged","merged_at":"2026-11-07T09:00:00Z"}\');',
+        "",
+      ].join("\n"),
+    );
+    const online = gitCloseFacts(repo, "main", { network: true, forge, glab, gh: join(repo, "no-such-gh") });
+    expect(online.prMerged({ repo: null, n: 22 }, "2026-11-05")).toBe(true);
+    online.save();
+    expect(readFileSync(calls, "utf8")).toContain("mr view 22 --output json -R https://git.example.com/grp/app");
+    expect(JSON.parse(readFileSync(join(repo, ".git", PR_CACHE_NAME), "utf8"))["!22"].state).toBe("MERGED");
   });
 });
 

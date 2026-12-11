@@ -42,7 +42,7 @@ Sub-agents, kit scripts and the environment refuse some actions on purpose: a re
 | Area | Limit | Instead |
 | --- | --- | --- |
 | `sync_with_base_branch` (desktop app) | Refuses with uncommitted changes; merges only the session's own base or the default branch | Commit first; pass `base` when the session's base is not the default branch |
-| Interactive commands (desktop app) | The chat's `!` input cannot send keystrokes: a Y/n prompt, `gh auth login`/`refresh` or a password hangs | A non-interactive flag first; else a terminal tab you open and link, or the user's own terminal |
+| Interactive commands (desktop app) | The chat's `!` input cannot send keystrokes: a Y/n prompt, `gh`/`glab auth login` or a password hangs | A non-interactive flag first; else a terminal tab you open and link, or the user's own terminal |
 | Auto-mode classifier | Blocks self-modification such as `~/.claude/settings.json` | The user makes the edit |
 | Kit hooks and skills | Run from the plugin cache, not the project; a project copy of a kit file shadows it. `hooks.off` in `kit.json` switches one kit hook off | Change the kit in its own repo and try it through `kit dev`; run `kit doctor` when a rule seems ignored |
 | Machine tools (RTK, CodeGraph, Fallow, ripgrep) | Installed per machine, by `kit tools` on the user's yes; kit pieces that use one skip quietly when it is missing | Offer `/core:kit-tools` for a missing one rather than fall back to a weaker tool (grep for rg); a check that needs one is reported as not run, never as passed |

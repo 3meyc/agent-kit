@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { changeLabel, changeState, forgeOf, orGitHub } from "../lib/forge.mjs";
+import { readKit } from "../lib/kit-config.mjs";
 
 /**
  * Automatic closing of `## Next` items: rules that tell, from the item's text, the record's day and
@@ -14,10 +16,13 @@ import { join, resolve } from "node:path";
  *    was last active more than `ledgerAutoClose.questionDays` days ago (`kit.json`, default 7).
  * 2. An item with `(until <YYYY-MM-DD>)` closes the day after that date.
  * 3. An item naming a pull request (`PR #12`, `pull request 12`, `owner/repo#12`, a `/pull/12`
- *    URL) closes once that PR merged on or after the record's day. The base's merge subjects
- *    (`Merge pull request #12 from …`, a squash's `(#12)`) answer offline; `gh pr view` answers the
- *    rest when it is installed, only for `--owed` and `--sweep` (the brief never waits on the
- *    network), cached in the git common dir. Without `gh` the item simply stays open.
+ *    URL) closes once that PR merged on or after the record's day; on GitLab (origin's host, or
+ *    `kit.json` `forge`) a merge request (`MR !12`, `merge request 12`, `group/project!12`, `!12`,
+ *    a `/-/merge_requests/12` URL). The base's merges (`Merge pull request #12 from …`, a squash's
+ *    `(#12)`, GitLab's `See merge request …!12` body line) answer offline; `gh pr view` or
+ *    `glab mr view` answers the rest when it is installed, only for `--owed` and `--sweep` (the
+ *    brief never waits on the network), cached in the git common dir. Without the CLI the item
+ *    simply stays open.
  * 4. An item naming a branch closes once that branch landed in its base and was not there yet when
  *    the record's day began: an item written after a branch landed is not about landing it. The
  *    base is the one `worktree-flow base` recorded (`branch.<name>.kitBase`), else, for a session
@@ -46,12 +51,24 @@ const LANDING = /\b(?:land|lands|landed|landing|merge|merged|merges|merging|fast
 const CONDITION = /\b(?:once|when|after|until|before|if)\b/i;
 const CONDITION_REACH = 60;
 const UNTIL = /\(until (\d{4}-\d{2}-\d{2})\)/i;
-const PR_PATTERNS = [
-  { re: /github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/gi, repo: 1, n: 2 },
-  { re: /(?<![\w./-])([\w.-]+\/[\w.-]+)#(\d+)\b/g, repo: 1, n: 2 },
-  { re: /\bPR ?#?(\d+)\b/gi, n: 1 },
-  { re: /\bpull request #?(\d+)\b/gi, n: 1 },
-];
+/** The change references each forge's items use; on GitLab `owner/repo#12` is an issue, not a change. */
+const CHANGE_PATTERNS = {
+  github: [
+    { re: /github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/gi, repo: 1, n: 2 },
+    { re: /(?<![\w./-])([\w.-]+\/[\w.-]+)#(\d+)\b/g, repo: 1, n: 2 },
+    { re: /\bPR ?#?(\d+)\b/gi, n: 1 },
+    { re: /\bpull request #?(\d+)\b/gi, n: 1 },
+  ],
+  gitlab: [
+    { re: /https?:\/\/[^\s/]+\/([\w.-]+(?:\/[\w.-]+)+?)\/-\/merge_requests\/(\d+)/gi, repo: 1, n: 2 },
+    { re: /(?<![\w./-])([\w.-]+(?:\/[\w.-]+)+)!(\d+)\b/g, repo: 1, n: 2 },
+    { re: /\bMR ?!?(\d+)\b/gi, n: 1 },
+    { re: /\bmerge request !?(\d+)\b/gi, n: 1 },
+    { re: /(?<![\w./!-])!(\d+)\b/g, n: 1 },
+  ],
+};
+/** GitLab's merge commit body names the request it merged. */
+const SEE_MERGE_REQUEST = /^See merge request (\S+?)!(\d+)\s*$/m;
 const BACKTICKED = /`([^`\s]+)`/g;
 // A bare word with a slash: `claude/fix-x`, `feat/APP-12-y`. Paths match too and are dropped later
 // for naming no branch.
@@ -63,13 +80,15 @@ const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 /**
  * What an item's text names that a rule can check. Pure.
  * @param {string} text The item's text, as `parseNextItems` returns it.
+ * @param {"github" | "gitlab" | null} [kind] origin's forge: whose change references count
  * @returns {{ question: boolean, push: boolean, landing: boolean, until: string | null,
- *   prs: { repo: string | null, n: number }[], branches: string[] }} `branches`: the words that may
- *   name a branch, less those named in a condition ("once `x` lands").
+ *   prs: { repo: string | null, n: number }[], branches: string[] }} `prs`: the pull or merge
+ *   requests named. `branches`: the words that may name a branch, less those named in a condition
+ *   ("once `x` lands").
  */
-export function itemRefs(text) {
+export function itemRefs(text, kind = "github") {
   const prs = new Map();
-  for (const { re, repo, n } of PR_PATTERNS) {
+  for (const { re, repo, n } of CHANGE_PATTERNS[kind === "gitlab" ? "gitlab" : "github"]) {
     for (const m of text.matchAll(re)) {
       const ref = { repo: repo ? m[repo] : null, n: Number(m[n]) };
       prs.set(`${ref.repo ?? ""}#${ref.n}`, ref);
@@ -111,10 +130,12 @@ export function lastActive(day, fileTimes) {
 
 /**
  * @typedef {{
+ *   kind?: "github" | "gitlab" | null,
  *   prMerged: (ref: { repo: string | null, n: number }, day: string) => boolean,
  *   branchLanded: (name: string, day: string) => { branch: string, into: string } | null,
  *   branchPushed: (name: string, day: string) => { branch: string, to: string } | null,
- * }} CloseFacts `branch` is the name as git knows it (`origin/x` → `x`).
+ * }} CloseFacts `branch` is the name as git knows it (`origin/x` → `x`). `kind`: origin's forge,
+ * which decides the change references an item may name (GitHub when absent).
  */
 
 /**
@@ -123,12 +144,13 @@ export function lastActive(day, fileTimes) {
  * @param {CloseFacts} facts @param {{ now: number, questionDays: number }} options
  */
 export function closeReason(text, record, facts, { now, questionDays }) {
-  const refs = itemRefs(text);
+  const kind = facts.kind ?? "github";
+  const refs = itemRefs(text, kind);
   if (refs.until && refs.until < isoDay(now)) return `until ${refs.until} passed`;
   if (refs.question && now - record.lastAt >= questionDays * DAY_MS)
     return `open question older than ${questionDays} days`;
   for (const pr of refs.prs) {
-    if (facts.prMerged(pr, record.day)) return `PR ${pr.repo ?? ""}#${pr.n} merged`;
+    if (facts.prMerged(pr, record.day)) return `${changeLabel(kind, pr.n, pr.repo)} merged`;
   }
   if (!refs.landing) return null;
   for (const name of refs.branches) {
@@ -198,6 +220,25 @@ export function parseMergeSubjects(log, remotes = new Set(["origin"])) {
 }
 
 /**
+ * The merge requests GitLab merge commits name in their body (`See merge request group/project!12`),
+ * each with the newest commit time. Pure.
+ * @param {string} log Entries of `<ISO time>\x1f<body>\x1e`. @param {string | null} [repo] origin's
+ *   project: a request of another project is left out.
+ * @returns {Map<number, string>}
+ */
+export function parseMergeRequests(log, repo = null) {
+  const requests = new Map();
+  for (const entry of log.split("\x1e")) {
+    const [at, body = ""] = entry.trim().split("\x1f");
+    const m = body.match(SEE_MERGE_REQUEST);
+    if (!at || !m || (repo && m[1] !== repo)) continue;
+    const n = Number(m[2]);
+    if (!requests.has(n) || requests.get(n) < at) requests.set(n, at);
+  }
+  return requests;
+}
+
+/**
  * Branch → the session ids of the records made on it, from each record's `branch:` and `id:`. Pure.
  * @param {{ branch?: string | null, id?: string | null }[]} records
  */
@@ -233,21 +274,39 @@ function readCache(path) {
 }
 
 /**
- * The git and `gh` side of the rules for the checkout at `root`. Everything loads on first use and
- * once per process; a git or `gh` failure answers "not closed", so an item is never hidden on a
- * missing fact.
+ * Origin's forge for the checkout at `root`: its host, else `kit.json` `forge`, else GitHub, the
+ * forge a change reference meant before the kit knew another.
+ * @param {string} root @returns {import("../lib/forge.mjs").Forge}
+ */
+export function checkoutForge(root) {
+  return orGitHub(forgeOf(git(["remote", "get-url", "origin"], root)?.trim(), readKit(root).forge));
+}
+
+/**
+ * The git and forge side of the rules for the checkout at `root`. Everything loads on first use and
+ * once per process; a git, `gh` or `glab` failure answers "not closed", so an item is never hidden
+ * on a missing fact.
  * @param {string} root @param {string} base `kit.json` `baseBranch`
- * @param {{ network?: boolean, gh?: string, sessionsByBranch?: Map<string, string[]> }} [options]
- *   `network`: may call `gh` (not in the brief). `gh`: the command, or a `.mjs` stand-in that runs
- *   under node (tests; `LEDGER_GH`). `sessionsByBranch`: the ledger's records, branch →
- *   their session ids (`branchSessions`), which prove a deleted branch landed.
+ * @param {{ network?: boolean, gh?: string, glab?: string, forge?: import("../lib/forge.mjs").Forge,
+ *   sessionsByBranch?: Map<string, string[]> }} [options]
+ *   `network`: may call the forge's CLI (not in the brief). `gh`, `glab`: the command, or a `.mjs`
+ *   stand-in that runs under node (tests; `LEDGER_GH`, `LEDGER_GLAB`). `forge`: origin's
+ *   (`checkoutForge`). `sessionsByBranch`: the ledger's records, branch → their session ids
+ *   (`branchSessions`), which prove a deleted branch landed.
  * @returns {CloseFacts & { save: () => void }}
  */
 export function gitCloseFacts(
   root,
   base,
-  { network = false, gh = process.env.LEDGER_GH || "gh", sessionsByBranch = new Map() } = {},
+  {
+    network = false,
+    gh = process.env.LEDGER_GH || "gh",
+    glab = process.env.LEDGER_GLAB || "glab",
+    forge = checkoutForge(root),
+    sessionsByBranch = new Map(),
+  } = {},
 ) {
+  const kind = forge.kind ?? "github";
   /**
    * @type {{ heads: Map<string, string>, tracking: Map<string, string[]>, aliases: Map<string, string>,
    *   remotes: Set<string> } | null} `tracking`: branch name → its remote-tracking refs
@@ -370,6 +429,12 @@ export function gitCloseFacts(
     const refsToRead = integration();
     const log = refsToRead.length ? git(["log", "--format=%cI%x09%s", ...refsToRead], root) : null;
     merges = parseMergeSubjects(log ?? "", loadRefs().remotes);
+    if (kind === "gitlab" && refsToRead.length) {
+      const bodies = git(["log", "--merges", "--grep=^See merge request ", "--format=%cI%x1f%b%x1e", ...refsToRead], root);
+      for (const [n, at] of parseMergeRequests(bodies ?? "", forge.repo)) {
+        if (!merges.prs.has(n) || merges.prs.get(n) < at) merges.prs.set(n, at);
+      }
+    }
     return merges;
   };
 
@@ -454,38 +519,31 @@ export function gitCloseFacts(
     return to ? { branch: name, to: shortName(to) } : null;
   };
 
-  const askGh = (ref) => {
+  /** The forge's answer for one change; an unreadable one is UNKNOWN, asked again after the recheck window. */
+  const askForge = (ref) => {
     if (!network || ghMissing || ghCalls >= MAX_GH_CALLS) return null;
     ghCalls += 1;
-    const args = ["pr", "view", String(ref.n), "--json", "state,mergedAt", ...(ref.repo ? ["--repo", ref.repo] : [])];
-    // A `.mjs` stand-in (tests) runs under node: Windows cannot spawn a shebang script.
-    const [command, argv] = /\.m?js$/.test(gh) ? [process.execPath, [gh, ...args]] : [gh, args];
-    const result = spawnSync(command, argv, { cwd: root, encoding: "utf8", timeout: GH_TIMEOUT_MS });
-    if (result.error && /** @type {NodeJS.ErrnoException} */ (result.error).code === "ENOENT") {
+    const override = kind === "gitlab" ? glab : gh;
+    const answer = changeState({ ...forge, kind }, ref, { cwd: root, timeout: GH_TIMEOUT_MS, override });
+    if (!answer) {
       ghMissing = true;
       return null;
     }
-    let answer = { state: "UNKNOWN", mergedAt: null };
-    try {
-      if (result.status === 0) answer = { ...answer, ...JSON.parse(result.stdout) };
-    } catch {
-      /* an unreadable answer is UNKNOWN, asked again after the recheck window */
-    }
-    return { state: String(answer.state), mergedAt: answer.mergedAt ?? null, checkedAt: new Date().toISOString() };
+    return { ...answer, checkedAt: new Date().toISOString() };
   };
 
   /** @type {CloseFacts["prMerged"]} */
   const prMerged = (ref, day) => {
-    if (!ref.repo) {
+    if (!ref.repo || (kind === "gitlab" && ref.repo === forge.repo)) {
       const at = loadMerges().prs.get(ref.n);
       if (at) return at.slice(0, 10) >= day;
     }
     cache ??= readCache(file);
-    const key = `${ref.repo ?? ""}#${ref.n}`;
+    const key = `${ref.repo ?? ""}${kind === "gitlab" ? "!" : "#"}${ref.n}`;
     let entry = cache[key];
     const fresh = entry && (entry.state === "MERGED" || Date.now() - Date.parse(entry.checkedAt) < PR_RECHECK_MS);
     if (!fresh) {
-      const answer = askGh(ref);
+      const answer = askForge(ref);
       if (answer) {
         entry = answer;
         cache[key] = answer;
@@ -507,5 +565,5 @@ export function gitCloseFacts(
     }
   };
 
-  return { prMerged, branchLanded, branchPushed, save };
+  return { kind, prMerged, branchLanded, branchPushed, save };
 }

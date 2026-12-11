@@ -214,7 +214,8 @@ evolution init
 
    A merged branch that was pushed stays on `origin` until someone deletes it.
    `worktree-flow stale-remote [--base <b>] [<branch>…]` lists the ones `origin/<base>` already
-   holds, or whose PR was merged into the base (a squash merge, checked with `gh`), and the ones
+   holds, or whose PR was merged into the base (a squash merge, checked with `gh`; on GitLab an
+   MR, checked with `glab`), and the ones
    it keeps with the reason; it deletes nothing. `/close-siblings` offers to delete the
    sub-sessions' stale branches, and `/close-out` this session's own, in the same question as
    the landing; the deletion is one `git push origin --delete …` on the user's word.
@@ -225,6 +226,13 @@ evolution init
    `gh issue close` line for each one the push will leave open; it closes nothing. `/close-out`
    and `/close-siblings` name those issues in the resume and close them after the push, in the
    same question as the landing.
+
+   Both commands, and the ledger's merged-PR rule (§ 6), work on GitHub and GitLab alike. The
+   forge is origin's: github.com and gitlab.com by their host, any other host (GitHub Enterprise,
+   a self-hosted GitLab) by `kit.json` `forge` (`github` or `gitlab`); with neither, GitHub. On
+   GitLab they ask `glab` instead of `gh`, read its closing keywords (`closing`, `implements` and
+   the rest), and print a `glab issue note` then `glab issue close` line. Without the CLI, or when
+   its token cannot read the repository, a state is reported unknown with that reason.
 
 ## 3. Take updates
 
@@ -332,7 +340,7 @@ item on its own when one of these rules says it is settled:
 | --- | --- | --- |
 | 1 | Expired question | It opens with `Open question at Stop:` (the recap's unanswered question) and the record was last active more than `ledgerAutoClose.questionDays` days ago (default 7) |
 | 2 | Until date | It carries `(until YYYY-MM-DD)` and that day has passed |
-| 3 | Merged PR | It names a PR (`PR #12`, `pull request 12`, `owner/repo#12`, a `…/pull/12` link) that merged on or after the record's day. Merge subjects on the integration branches answer offline; `gh pr view` answers the rest, only for `--owed` and `--sweep` and only when `gh` is installed, cached in the git common dir. Without `gh` the item stays open |
+| 3 | Merged PR | It names a PR (`PR #12`, `pull request 12`, `owner/repo#12`, a `…/pull/12` link) that merged on or after the record's day; on a GitLab origin an MR (`MR !12`, `merge request 12`, `group/project!12`, `!12`, a `…/-/merge_requests/12` link). Merge subjects on the integration branches (and GitLab's `See merge request …!12` line) answer offline; `gh pr view` or `glab mr view` answers the rest, only for `--owed` and `--sweep` and only when the CLI is installed, cached in the git common dir. Without it the item stays open |
 | 4 | Landed branch | It is about landing, merging or pushing, and names a branch that landed in its base since the record's day began. The base is the one `worktree-flow base` recorded, else any integration branch for a `claude/…` session branch, else `baseBranch`. A deleted branch counts through its sessions' `Session-Id` commits or a merge subject. A branch named in a condition (`once`, `when`, `after`, `until`, `before`, `if` just before it) does not count: that item becomes due, not done |
 | 5 | Pushed branch | It says push and names a branch other than the base whose remote-tracking ref holds what the branch held at the end of the record's day |
 
