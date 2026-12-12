@@ -13,7 +13,8 @@ argument-hint: "[repo-path ...]"
 
 Change no files in any worktree. Never push, force, reset, rebase, stash or drop a stash.
 Remove worktrees only with `git worktree remove` (no `--force`), delete branches only with
-`git branch -d`; `-D` only for a branch the user names in this session. Never delete a remote
+`git branch -d`, or, where the target is checked out nowhere, with the guarded `git update-ref -d`
+of step 3.3; `-D` only for a branch the user names in this session. Never delete a remote
 branch, a protected branch or the current branch, and never remove this session's worktree or one
 that contains it. **Protected**: `main`, `master`, `dev`, the repository's `kit.json` `baseBranch`,
 and every branch a `kit.json` `cleanup.keep` glob matches (`["local", "backup/*"]`).
@@ -88,8 +89,16 @@ Anything else waits for the user's word in this session.
    `git -C <main checkout> worktree remove <path>`. When git refuses, leave it and report why.
 2. `git -C <main checkout> worktree prune`.
 3. Delete branches from a checkout of the target, so `-d` checks against it:
-   `git -C <target checkout> branch -d <b>`. When the target is not checked out anywhere, or `-d`
-   refuses, keep the branch and report it.
+   `git -C <target checkout> branch -d <b>`. When the target is checked out nowhere, `-d` is no
+   test: run elsewhere it checks against that checkout's HEAD or the branch's upstream, so it
+   refuses a branch that is in the target and takes one that is not. Then, per branch:
+   1. read its tip, `git rev-parse refs/heads/<b>`;
+   2. prove it merged again, `git merge-base --is-ancestor <tip> refs/heads/<target>`, and that no
+      worktree has it checked out (`git worktree list --porcelain`, its `branch` lines);
+   3. `git -C <main checkout> update-ref -d refs/heads/<b> <tip>`: with the old tip given, git
+      refuses when the branch moved since step 1, so the delete cannot race a new commit.
+
+   When `-d`, the check or `update-ref` refuses, keep the branch and report why.
 4. Run step 1 again and confirm the result matches the plan.
 
 Archive no session and delete none. A session that is not archived, idle, and whose worktree is
