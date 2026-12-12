@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- core: `lint-edited-file` no longer reports the state between two edits as a blocking error. It linted after every edit and exited 2 on a failure, so a change across two files, or two edits in one (an import renamed before its use, a component's props changed in the next file), showed the agent an error its very next edit removed, about ten times in one session (#85). A failure after an edit now reaches the agent as context next to the edit, saying it may be a state between edits, and is noted for the session; an edit after which the rule passes clears the note. A new Stop hook runs every noted rule again when the agent ends its turn: one still failing on the final state stops the turn (exit 2) with the linter's output, once per run of edits, so the agent fixes it and a failure it cannot fix does not loop. A file a rule passed may still be broken by a later edit elsewhere (type-aware lint); the end-of-turn run covers only the rules that failed.
+
 - session: `forge-ci` and the other kit commands that ask `gh` or `glab` get past a proto shim. Where the CLI on PATH is proto's shim and no `.prototools` in the folder declares it, the shim refused with a raw `proto::tool::unknown_id` and `forge-ci` exited 3, though proto's own binary worked from the same folder (#84). A shim that cannot resolve the tool is now retried once through `PROTO_HOME/bin` (`~/.proto/bin` by default); without a binary there, the error names the shim and the fix: declare the tool in a `.prototools`, or set `FORGE_CI_GLAB` (`FORGE_CI_GH` on GitHub), which now name the binary `forge-ci` runs.
 
 ## 2026-12-11 — twenty-eighth `stable`

@@ -94,7 +94,7 @@
       }
     },
     "lintOnEdit": {
-      "description": "Lints each file an Edit or Write call changes (core's lint-edited-file hook). One rule, or a list of rules so different files get different checks; every rule whose match fits the file runs. A failure is shown to the agent; the edit stays.",
+      "description": "Lints each file an Edit or Write call changes (core's lint-edited-file hook). One rule, or a list of rules so different files get different checks; every rule whose match fits the file runs. A failure is shown to the agent as context and the edit stays; a rule still failing on the final state stops the end of the turn once.",
       "anyOf": [
         { "$ref": "#/$defs/lintRule" },
         { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/lintRule" } }

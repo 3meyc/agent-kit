@@ -139,19 +139,67 @@ describe("lint-edited-file", () => {
     assert.equal(lintCommandsFor(payload, scoped, root).length, 1);
   });
 
-  it("exits 2 with the linter's output when the lint fails, as a process", () => {
+  /** The context a PostToolUse run adds next to the tool result, or null. */
+  const context = (result) => (result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.additionalContext : null);
+
+  it("adds the linter's output as context, not a blocking error, when the lint fails, as a process", () => {
     const project = tempProject("lint-proc", {
       "kit.json": { project: "my-app", lintOnEdit: { command: `node -e "console.error('bad style'); process.exit(1)" --`, match: ["*.ts"] } },
       "src/a.ts": "x",
       "src/b.md": "x",
     });
     const env = { CLAUDE_PROJECT_DIR: project };
-    const failed = runHook("lint-edited-file.mjs", { tool_name: "Write", tool_input: { file_path: join(project, "src/a.ts") }, cwd: project }, env);
-    assert.equal(failed.status, 2);
-    assert.match(failed.stderr, /bad style/);
-    const skipped = runHook("lint-edited-file.mjs", { tool_name: "Write", tool_input: { file_path: join(project, "src/b.md") }, cwd: project }, env);
+    const failed = runHook("lint-edited-file.mjs", { session_id: "proc", tool_name: "Write", tool_input: { file_path: join(project, "src/a.ts") }, cwd: project }, env);
+    assert.equal(failed.status, 0);
+    assert.match(context(failed), /bad style/);
+    assert.match(context(failed), /may be a state between two edits/);
+    const skipped = runHook("lint-edited-file.mjs", { session_id: "proc", tool_name: "Write", tool_input: { file_path: join(project, "src/b.md") }, cwd: project }, env);
     assert.equal(skipped.status, 0);
+    assert.equal(skipped.stdout, "");
     assert.equal(skipped.stderr, "");
+  });
+
+  // #85: a change across two edits fails in between; only the final state may stop the turn.
+  it("runs a failed rule again when the turn ends: blocks once on the final state, clears when fixed, as a process", () => {
+    const lint = `node -e "if (require('fs').readFileSync(process.argv[1], 'utf8').includes('bad')) { console.error('bad style'); process.exit(1) }" --`;
+    const project = tempProject("lint-stop", { "kit.json": { project: "my-app", lintOnEdit: { command: lint, match: ["*.ts"] } }, "src/a.ts": "bad" });
+    const env = { CLAUDE_PROJECT_DIR: project };
+    const edit = (session) => runHook("lint-edited-file.mjs", { session_id: session, tool_name: "Edit", tool_input: { file_path: join(project, "src/a.ts") }, cwd: project }, env);
+    const stop = (session) => runHook("lint-edited-file.mjs", { session_id: session, hook_event_name: "Stop", cwd: project }, env, ["stop"]);
+    const notes = (session) => join(scratch, "data", "lint-on-edit", session);
+
+    // Still failing at the end: the stop blocks with the output; a second stop with no edit ends the turn.
+    assert.match(context(edit("s1")), /bad style/);
+    const blocked = stop("s1");
+    assert.equal(blocked.status, 2);
+    assert.match(blocked.stderr, /lint still fails on the final state/);
+    assert.match(blocked.stderr, /bad style/);
+    const ended = stop("s1");
+    assert.equal(ended.status, 0);
+    assert.equal(existsSync(notes("s1")), false);
+
+    // Fixed by the next edit: that edit clears the note, and the stop lets the turn end.
+    assert.match(context(edit("s2")), /bad style/);
+    writeFileSync(join(project, "src/a.ts"), "good");
+    assert.equal(context(edit("s2")), null);
+    const clean = stop("s2");
+    assert.equal(clean.status, 0);
+    assert.equal(clean.stderr, "");
+
+    // Fixed without an edit the hook saw (a formatter, a shell command): the stop's own run clears it.
+    writeFileSync(join(project, "src/a.ts"), "bad");
+    assert.match(context(edit("s3")), /bad style/);
+    writeFileSync(join(project, "src/a.ts"), "good");
+    assert.equal(stop("s3").status, 0);
+    assert.equal(existsSync(notes("s3")), false);
+
+    // A session with no notes, and an edit after a block, which arms the next stop again.
+    assert.equal(stop("none").status, 0);
+    writeFileSync(join(project, "src/a.ts"), "bad");
+    edit("s4");
+    assert.equal(stop("s4").status, 2);
+    edit("s4");
+    assert.equal(stop("s4").status, 2);
   });
 
   it("lints through a brace glob with wildcards, as a process", () => {
@@ -160,8 +208,8 @@ describe("lint-edited-file", () => {
       "src/App.svelte": "x",
     });
     const result = runHook("lint-edited-file.mjs", { tool_name: "Edit", tool_input: { file_path: join(project, "src/App.svelte") }, cwd: project }, { CLAUDE_PROJECT_DIR: project });
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /linted/);
+    assert.equal(result.status, 0);
+    assert.match(context(result), /linted/);
     assert.doesNotMatch(result.stderr, /Nothing to repeat/);
   });
 
@@ -180,10 +228,10 @@ describe("lint-edited-file", () => {
       "locales/en.json": "{}",
     });
     const result = runHook("lint-edited-file.mjs", { tool_name: "Edit", tool_input: { file_path: join(project, "locales/en.json") }, cwd: project }, { CLAUDE_PROJECT_DIR: project });
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /style broken/);
-    assert.match(result.stderr, /i18n keys missing/);
-    assert.doesNotMatch(result.stderr, /never/);
+    assert.equal(result.status, 0);
+    assert.match(context(result), /style broken/);
+    assert.match(context(result), /i18n keys missing/);
+    assert.doesNotMatch(context(result), /never/);
   });
 });
 
