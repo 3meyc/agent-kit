@@ -1,19 +1,23 @@
-// Shape checks for the convention plugins (svelte, python): every skill is path-scoped, keeps a
-// short description (it is listed in every session), and appears in both plugin READMEs with
-// the same globs as its frontmatter.
+// Shape checks for the convention plugins (svelte, python, web-ext): every skill is path-scoped
+// (or named as loading by its symptoms), keeps a short description (it is listed in every
+// session), links only files it ships, and appears in both plugin READMEs with the same globs as
+// its frontmatter.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const PLUGINS = ["svelte", "python"];
+const PLUGINS = ["svelte", "python", "web-ext"];
 const MAX_DESCRIPTION = 250;
 const MAX_BODY_LINES = 60;
+/** Skills that load by their symptoms (an error message), not by the files touched. */
+const NO_PATHS = { "web-ext": ["debugging"] };
 /** Globs a stack plugin owns outright, and the wording that limits a skill reaching past them. */
 const SCOPE = {
   svelte: { own: /\.svelte(\.|$)/, names: /Svelte projects only|in a project that uses|Applies only where/ },
+  "web-ext": { own: /manifest/, names: /Manifest V3 extensions only/ },
 };
 
 /** Minimal frontmatter reader: `key: value` lines and `paths:` as a `- "glob"` list. */
@@ -50,7 +54,14 @@ for (const plugin of PLUGINS) {
 
       it(`${skill}: name matches its folder and has paths`, () => {
         assert.equal(data.name, skill);
-        assert.ok(data.paths.length > 0, "paths: list");
+        if (NO_PATHS[plugin]?.includes(skill)) assert.equal(data.paths.length, 0, "a symptom skill has no paths: list");
+        else assert.ok(data.paths.length > 0, "paths: list");
+      });
+
+      it(`${skill}: links only files it ships`, () => {
+        for (const [, target] of body.matchAll(/\]\((?!https?:|#)([^)\s]+)\)/g)) {
+          assert.ok(existsSync(join(dir, "skills", skill, target)), `link ${target}`);
+        }
       });
 
       it(`${skill}: short description and body`, () => {

@@ -36,6 +36,7 @@ flowchart BT
   session --> core
   svelte --> core
   python --> core
+  webext["web-ext"] --> core
   sdlc -. "optional" .-> session
   styles
 
@@ -43,7 +44,7 @@ flowchart BT
   classDef kit fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827
   classDef free fill:#f3f4f6,stroke:#6b7280,stroke-width:2px,stroke-dasharray:5 3,color:#111827
   class core base
-  class sdlc,session,svelte,python kit
+  class sdlc,session,svelte,python,webext kit
   class styles free
 ```
 
@@ -59,6 +60,7 @@ flowchart BT
 | 4 | `svelte` | Svelte 5 conventions |
 | 5 | `python` | Python conventions |
 | 6 | `styles` | The `styles:discussion` output style |
+| 7 | `web-ext` | Manifest V3 browser-extension conventions |
 
 ## What a project keeps
 

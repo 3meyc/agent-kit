@@ -1,0 +1,5 @@
+{
+  "$comment": "Project files this plugin supplies, for `kit doctor` and `/kit-adopt`. Every skill in skills/ also counts as kit-owned. It claims no other project file: an extension's own manifest, entry points, message catalog and design rules stay the project's.",
+  "files": [],
+  "hookScripts": []
+}

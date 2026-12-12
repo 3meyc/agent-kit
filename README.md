@@ -19,6 +19,7 @@ flowchart TB
     session
     svelte
     python
+    webext["web-ext"]
     styles
   end
   subgraph overlay["Overlay kit — optional, often private"]
@@ -35,7 +36,7 @@ flowchart TB
   classDef kit fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827
   classDef over fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#111827
   classDef proj fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#111827
-  class core,sdlc,session,svelte,python,styles kit
+  class core,sdlc,session,svelte,python,webext,styles kit
   class org over
   class manifest,own proj
 ```
@@ -62,6 +63,7 @@ Three layers, each with one owner:
 | 4 | `svelte` | Svelte 5 runes, Vitest and accessibility conventions | `core` |
 | 5 | `python` | Python conventions | `core` |
 | 6 | `styles` | Opt-in output styles: `styles:discussion`, a thinking partner that takes a side and ends in keep, defer or drop | — |
+| 7 | `web-ext` | Browser extensions on Manifest V3: platform rules, runtime debugging and extension UI | `core` |
 
 ## Quick start
 

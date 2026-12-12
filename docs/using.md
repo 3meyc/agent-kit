@@ -97,7 +97,8 @@ and enables the plugins in its committed `.claude/settings.json`; it installs no
 claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core@agent-kit --scope user
 ```
 
-Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `python`, `styles`).
+Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `python`, `web-ext`,
+`styles`).
 `styles` only makes the `styles:discussion` output style available; a project picks it with
 `outputStyle` in its `.claude/settings.json` ([styles](../plugins/styles/README.md)).
 

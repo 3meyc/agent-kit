@@ -34,6 +34,11 @@
       "name": "styles",
       "source": "./plugins/styles",
       "description": "Opt-in output styles: discussion, a thinking partner that takes a side and ends in keep, defer or drop"
+    },
+    {
+      "name": "web-ext",
+      "source": "./plugins/web-ext",
+      "description": "Browser extensions on Manifest V3: platform rules, runtime debugging and extension UI"
     }
   ]
 }

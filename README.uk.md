@@ -19,6 +19,7 @@ flowchart TB
     session
     svelte
     python
+    webext["web-ext"]
     styles
   end
   subgraph overlay["Набір-надбудова — необов'язковий, часто приватний"]
@@ -35,7 +36,7 @@ flowchart TB
   classDef kit fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827
   classDef over fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#111827
   classDef proj fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#111827
-  class core,sdlc,session,svelte,python,styles kit
+  class core,sdlc,session,svelte,python,webext,styles kit
   class org over
   class manifest,own proj
 ```
@@ -62,6 +63,7 @@ flowchart TB
 | 4 | `svelte` | Домовленості для Svelte 5 (руни), Vitest і доступності | `core` |
 | 5 | `python` | Домовленості для Python | `core` |
 | 6 | `styles` | Стилі виводу, які вмикають свідомо: `styles:discussion`, партнер для обговорення, що займає позицію й закінчує рішенням keep, defer або drop | — |
+| 7 | `web-ext` | Браузерні розширення на Manifest V3: правила платформи, налагодження під час роботи й інтерфейс розширення | `core` |
 
 ## Швидкий старт
 

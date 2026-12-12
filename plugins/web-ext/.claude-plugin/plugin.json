@@ -1,0 +1,13 @@
+{
+  "name": "web-ext",
+  "description": "Browser extensions on Manifest V3: platform rules, runtime debugging and extension UI",
+  "author": {
+    "name": "3meyc"
+  },
+  "homepage": "https://github.com/3meyc/agent-kit",
+  "repository": "https://github.com/3meyc/agent-kit",
+  "license": "MIT",
+  "dependencies": [
+    "core"
+  ]
+}

@@ -1,7 +1,7 @@
 # agent-kit: notes for Claude sessions
 
 This repo is the public base marketplace `agent-kit`: plugins `core`, `sdlc`, `session`,
-`svelte`, `python` under `plugins/`. Read `README.md`, `docs/architecture.md` and
+`svelte`, `python`, `web-ext`, `styles` under `plugins/`. Read `README.md`, `docs/architecture.md` and
 `docs/changing.md` before changing structure; they are the agreed design.
 
 ## Rules

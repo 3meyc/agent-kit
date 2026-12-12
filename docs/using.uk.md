@@ -98,7 +98,7 @@ claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core
 ```
 
 Повторіть встановлення для кожного потрібного плагіна (`sdlc`, `session`, `svelte`, `python`,
-`styles`). `styles` лише робить доступним стиль виводу `styles:discussion`; проєкт обирає його
+`web-ext`, `styles`). `styles` лише робить доступним стиль виводу `styles:discussion`; проєкт обирає його
 полем `outputStyle` у своєму `.claude/settings.json` ([styles](../plugins/styles/README.uk.md)).
 
 Далі — машинні інструменти, якими користуються хуки набору, кожен необов'язковий: rtk (стиснутий
