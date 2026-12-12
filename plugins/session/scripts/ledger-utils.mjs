@@ -91,8 +91,10 @@ function cwdIn(cwd, root) {
 
 /**
  * A transcript's own lines, read cheaply: when it first wrote and from where, and every time it
- * wrote. Null for the summarizer's `claude -p` session, and for a file that cannot be read.
+ * wrote, with the git branch Claude Code noted on that line (`gitBranch`; null where it noted
+ * none). Null for the summarizer's `claude -p` session, and for a file that cannot be read.
  * @param {string} path @param {string} id
+ * @returns {{ started: number, cwd: string | null, times: number[], branches: Array<string | null> } | null}
  */
 function ownTimes(path, id) {
   let text;
@@ -103,6 +105,7 @@ function ownTimes(path, id) {
   }
   if (text.includes(SUMMARIZER_MARKER)) return null;
   const times = [];
+  const branches = [];
   let cwd = null;
   for (const line of text.split("\n")) {
     if (!line.includes(id)) continue;
@@ -116,8 +119,27 @@ function ownTimes(path, id) {
     if (Number.isNaN(ms)) continue;
     if (cwd === null && typeof entry.cwd === "string") cwd = entry.cwd;
     times.push(ms);
+    branches.push(typeof entry.gitBranch === "string" && entry.gitBranch ? entry.gitBranch : null);
   }
-  return times.length ? { started: Math.min(...times), cwd, times } : null;
+  return times.length ? { started: Math.min(...times), cwd, times, branches } : null;
+}
+
+/** The branch checked out at `root`, or null (detached, or not git). @param {string} root */
+function branchAt(root) {
+  const out = spawnSync("git", ["symbolic-ref", "--short", "-q", "HEAD"], { cwd: root, encoding: "utf8" });
+  return out.status === 0 ? out.stdout.trim() || null : null;
+}
+
+/**
+ * Whether an earlier session's lines in the window were on `branch`: a side session runs in its
+ * host's worktree, so on its host's branch, while the app reuses a finished session's folder for a
+ * new session on a new branch (#74). Lines with no branch noted, or no branch here, say nothing
+ * against sharing. Pure. @param {Array<string | null>} branches the branches of the lines in the window
+ * @param {string | null} branch
+ */
+export function sameBranch(branches, branch) {
+  const noted = branches.filter(Boolean);
+  return !branch || noted.length === 0 || noted.includes(branch);
 }
 
 /**
@@ -133,7 +155,9 @@ function ownTimes(path, id) {
  * 3. another session started in this worktree before this one (its transcript sits in the same
  *    project folder and its first line's cwd is inside `root`), is not the summarizer, and wrote
  *    between `HOST_SLACK_MS` before this session's start and `endedAt`: the two ran at the same
- *    time, so this one shares the tree rather than took it over after the first one finished.
+ *    time, so this one shares the tree rather than took it over after the first one finished;
+ * 4. those lines were on the branch checked out at `root` (`sameBranch`): a folder the app reused
+ *    for a new session on a new branch is not shared with the session that used it before (#74).
  * The earliest such session is the host. The window only grows as a session goes on, so a session
  * found hosted stays hosted, a resume included.
  * @param {{ transcriptPath: string, sessionId: string, root: string, startedAt: string | number, endedAt: string | number, env?: NodeJS.ProcessEnv }} session
@@ -154,6 +178,7 @@ export function worktreeHost({ transcriptPath, sessionId, root, startedAt, ended
     return null;
   }
   let host = null;
+  const branch = branchAt(root);
   for (const name of names) {
     const path = join(dir, name);
     // A transcript last written before the window cannot hold a line inside it.
@@ -161,7 +186,8 @@ export function worktreeHost({ transcriptPath, sessionId, root, startedAt, ended
     const id = basename(name, ".jsonl");
     const own = ownTimes(path, id);
     if (!own || own.started >= start || own.cwd === null || !cwdIn(own.cwd, root)) continue;
-    if (!own.times.some((ms) => ms >= from && ms <= end)) continue;
+    const inWindow = own.times.flatMap((ms, i) => (ms >= from && ms <= end ? [own.branches[i]] : []));
+    if (inWindow.length === 0 || !sameBranch(inWindow, branch)) continue;
     if (host === null || own.started < host.started) host = { id, started: own.started };
   }
   return host?.id ?? null;

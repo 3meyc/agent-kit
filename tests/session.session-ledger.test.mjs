@@ -871,6 +871,27 @@ describe("session-ledger for a side session sharing its parent's worktree (#47)"
     expect(ledgerFiles().filter((name) => name !== "INDEX.md")).toHaveLength(1);
   });
 
+  // #74: the app reuses a finished session's folder for a new session, on a new branch.
+  it("writes the record when the earlier session's lines in the window were on another branch", () => {
+    const onBranch = (gitBranch) => (entry) => ({ ...entry, gitBranch });
+    writeJsonl(
+      join(folder(), `${PARENT}.jsonl`),
+      [line(PARENT, later(-3600), "Lead the item"), line(PARENT, later(-2), "Wrap up")].map(onBranch("claude/earlier")),
+    );
+    hookMode(repo, payload(), CHILD);
+    expect(ledgerFiles().filter((name) => name !== "INDEX.md")).toHaveLength(1);
+  });
+
+  it("still shares the worktree when the earlier session's lines were on this branch", () => {
+    const onBranch = (gitBranch) => (entry) => ({ ...entry, gitBranch });
+    writeJsonl(
+      join(folder(), `${PARENT}.jsonl`),
+      [line(PARENT, later(-3600), "Lead the item"), line(PARENT, later(-2), "Start a side session")].map(onBranch("claude/lead")),
+    );
+    hookMode(repo, payload(), CHILD);
+    expect(ledgerFiles()).toEqual([]);
+  });
+
   it("stays without a record after a resume, which keeps the session's id", () => {
     parent(later(-2));
     hookMode(repo, payload(), CHILD);
