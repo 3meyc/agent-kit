@@ -48,11 +48,17 @@ Per repository, from its main checkout:
    `git merge-tree` is no test here: later target commits on the same lines make a squash-merged
    branch look unmerged.
 4. `git stash list`: report the count, touch nothing.
-5. Sessions, in the desktop app: `mcp__ccd_session_mgmt__list_sessions` with
-   `include_archived: true`, `limit: 200`. Map each session's `cwd` to the worktree at or above
-   it. This session is not in the list: its working directory counts as a live session. Outside
-   the app there is no session list: every worktree but the main checkout counts as in use, and
-   is removed only on the user's word.
+5. Sessions, in the desktop app: `mcp__ccd_session_mgmt__list_sessions` with `limit: 200` and
+   without `include_archived`. Only a session that is not archived keeps a worktree (step 2), and
+   the tool has no pages, so a listing with archived sessions runs to hundreds of thousands of
+   characters in a busy repository and comes back as a file instead. Map each session's `cwd` to
+   the worktree at or above it. This session is not in the list: its working directory counts as
+   a live session. When even this listing comes back as a file, read only what step 2 needs from
+   it: the fields `sessionId`, `title`, `cwd`, `state` and `live` (`isArchived` in a listing with
+   archived sessions), for sessions whose `cwd` is under the repository's main checkout, for
+   example `jq --arg root "<main checkout>" '[.[] | select((.cwd // "") | startswith($root)) |
+   {sessionId, title, cwd, state, live}]' <file>`. Outside the app there is no session list:
+   every worktree but the main checkout counts as in use, and is removed only on the user's word.
 
 ## 2. Decide
 
@@ -69,8 +75,8 @@ stays has it checked out, and its tip is in the target. A branch whose changes a
 under other hashes, or whose upstream is `[gone]`, is reported as probably merged and deleted only
 on the user's word (`-D`). Every other branch stays.
 
-Show one table per repository: ID, worktree, branch or HEAD, sessions (linked as
-`[title](#local_<id>)`, archived or not), verdict and reason. Then a table of branches: ID, tip,
+Show one table per repository: ID, worktree, branch or HEAD, sessions that are not archived
+(linked as `[title](#local_<id>)`), verdict and reason. Then a table of branches: ID, tip,
 commits ahead of the target, where it is checked out, verdict and reason.
 
 ## 3. Apply
