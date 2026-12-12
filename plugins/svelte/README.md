@@ -21,12 +21,17 @@ claude plugin install svelte@agent-kit
 | --- | --- | --- | --- |
 | 1 | `svelte:runes` | `**/*.svelte`, `**/*.svelte.ts`, `**/*.svelte.js` | Runes only, one job per rune, read-only props, state placement, declarative templates, component size, reactivity, the Svelte MCP autofixer |
 | 2 | `svelte:a11y` | `**/*.svelte` | Semantic HTML, keyboard, focus, form-field ids and labels, hidden panels, icon-only controls, dialogs, tabs, status and live regions, disabled reasons |
-| 3 | `svelte:vitest` | `**/*.test.ts`, `**/*.spec.ts`, `**/*.test.js`, `**/*.spec.js`, `**/vite.config.ts`, `**/vitest.config.ts` | Vitest for new tests, no Node test runner APIs, migrate as you touch, run through the project script, test components through what a user sees |
+| 3 | `svelte:vitest` | `**/*.test.ts`, `**/*.spec.ts`, `**/*.test.js`, `**/*.spec.js`, `**/vite.config.ts`, `**/vitest.config.ts`, in a project with `svelte` in `package.json` | Vitest for new tests, no Node test runner APIs, migrate as you touch, run through the project script, test components through what a user sees |
 | 4 | `svelte:tailwind-styling` | `**/*.svelte`, `**/*.css`, `**/tailwind.config.*` | Utility first, no inline styles, extracting repeats, theme tokens over arbitrary values, class-based dark mode, readable class lists |
 
 A skill's description is listed in every session and its body loads only when the model calls it
 (see [spikes](../../docs/spikes.md), S2 and side finding 2). The skills fill what the project leaves
 open: the project's own rules and the surrounding code win where they differ.
+
+A plugin installed at user scope is enabled in every repo, Svelte or not. `paths:` cannot tell a
+Svelte project from another, so a skill whose globs reach beyond `.svelte` files names the projects
+it is for in its description and its first line: `svelte:vitest` only where `svelte` is a
+dependency, `svelte:tailwind-styling` only where the project uses Tailwind.
 
 ## What stays in the project
 

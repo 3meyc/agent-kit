@@ -1,6 +1,6 @@
 ---
 name: vitest
-description: "Load before editing, writing or reviewing a .test or .spec file (.ts, .js) or the Vite/Vitest config, however small the change. Vitest conventions for TypeScript and JavaScript tests; not for Playwright specs."
+description: "Svelte projects only (svelte in package.json): load before editing, writing or reviewing a .test or .spec file (.ts, .js) or the Vite/Vitest config. Vitest conventions for TS and JS tests; not for Playwright specs or non-Svelte repos."
 paths:
   - "**/*.test.ts"
   - "**/*.spec.ts"
@@ -11,6 +11,10 @@ paths:
 ---
 
 # Vitest
+
+Svelte projects only: when `svelte` is not among the project's `package.json` dependencies, leave
+these rules aside; a user-scope install enables this plugin in every repo, so the skill is listed
+there too. The project's own test rules win.
 
 Not for Playwright specs: a `.spec.ts` that imports `@playwright/test` (usually under `e2e/`) also
 matches this skill's paths, but follows Playwright and the project's e2e conventions. Leave these

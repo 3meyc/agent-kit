@@ -11,6 +11,10 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PLUGINS = ["svelte", "python"];
 const MAX_DESCRIPTION = 250;
 const MAX_BODY_LINES = 60;
+/** Globs a stack plugin owns outright, and the wording that limits a skill reaching past them. */
+const SCOPE = {
+  svelte: { own: /\.svelte(\.|$)/, names: /Svelte projects only|in a project that uses|Applies only where/ },
+};
 
 /** Minimal frontmatter reader: `key: value` lines and `paths:` as a `- "glob"` list. */
 function frontmatter(text) {
@@ -54,6 +58,16 @@ for (const plugin of PLUGINS) {
         assert.ok(data.description.length <= MAX_DESCRIPTION, `description is ${data.description.length} chars`);
         assert.ok(body.split("\n").length <= MAX_BODY_LINES, "body line count");
       });
+
+      // A user-scope install enables the plugin in every repo, and `paths:` cannot tell the stack
+      // apart, so a skill that reaches past its own stack's files names its projects (#86).
+      const scope = SCOPE[plugin];
+      if (scope && data.paths.some((glob) => !scope.own.test(glob))) {
+        it(`${skill}: names the projects it is for`, () => {
+          assert.match(data.description, scope.names, "description names its projects");
+          assert.match(body.split("\n").find((line) => line.trim() && !line.startsWith("#")) ?? "", scope.names, "first line names its projects");
+        });
+      }
 
       it(`${skill}: listed in both READMEs with its globs`, () => {
         for (const readme of readmes) {
