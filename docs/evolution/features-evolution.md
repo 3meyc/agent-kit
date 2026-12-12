@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.6.0
-last_verified: 2026-12-11
+version: 1.7.0
+last_verified: 2026-12-12
 ---
 
 # How the features grew
@@ -133,9 +133,16 @@ flowchart TD
     cacheGuard["[core] edit-guard covers the plugin cache<br/>an edit an update would erase names the repo instead"]
     targetGate --> gitlabForge --> fewerStops --> parentPages --> cacheGuard
   end
+  subgraph r29["28th and 29th stable, 12-11 → 12-12"]
+    lintFinal["[core] Lint on edit judges the final state<br/>a failure between edits is a note, the end of the turn checks again"]
+    worktreesRetire["[session] Worktrees retire cleanly<br/>merged branches go anywhere, a record the base holds is dropped, a reused folder keeps its own"]
+    kitLauncher["[core] kit runs in your own terminal<br/>kit tools offers a launcher that follows every update"]
+    webExt["[frameworks] web-ext for Manifest V3 extensions<br/>platform rules for an extension in any framework"]
+    lintFinal --> worktreesRetire --> kitLauncher --> webExt
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -144,10 +151,10 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages session
-  class shortNames frameworks
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire session
+  class shortNames,webExt frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
 ```
@@ -155,7 +162,7 @@ flowchart TD
 ## Legend
 
 1. **Releases** run top to bottom; boxes inside a release are in commit order. When each landed is in the **When** column of the Sources table.
-2. **Tags and colors**: the `[tag]` that opens a box names the plugin it changed: **core** blue, **sdlc** violet, **session** yellow, **frameworks** green (`svelte`, `python`), **styles** pink (output styles), **infrastructure** gray (the marketplace, packaging, docs). A dashed box is planned and turns solid once its work is on the base branch.
+2. **Tags and colors**: the `[tag]` that opens a box names the plugin it changed: **core** blue, **sdlc** violet, **session** yellow, **frameworks** green (`svelte`, `python`, `web-ext`), **styles** pink (output styles), **infrastructure** gray (the marketplace, packaging, docs). A dashed box is planned and turns solid once its work is on the base branch.
 3. Box text is what a user gets, not how it was built.
 
 ## Sources
@@ -164,7 +171,7 @@ flowchart TD
 | --- | --- | --- |
 | Five plugins | 2026-11-10 | CHANGELOG 2026-11-10, first `stable` |
 | /sweep, worktree-aware linting | 2026-11-10 | CHANGELOG 2026-11-10, second `stable` |
-| Version check reads the remote ref | 2026-11-11 | CHANGELOG 2026-11-11, third `stable` |
+| Version check reads the remote ref | 2026-11-11 | CHANGELOG 2026-11-11, third `stable`; CHANGELOG 2026-12-11, twenty-eighth `stable`: `fix(core): the update notice reads a cached stable again before it calls a plugin behind` (#75) |
 | Plugins at user scope only | 2026-11-11 | CHANGELOG 2026-11-11, fourth `stable` |
 | No false behind report | 2026-11-11 | CHANGELOG 2026-11-11, fifth `stable` |
 | kit doctor --strict in CI | 2026-11-11 | CHANGELOG 2026-11-11, sixth `stable` |
@@ -214,7 +221,11 @@ flowchart TD
 | Checks only you can make leave the inbox | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fifth `stable`; `feat(session): checks only the user can make never become owed work; triage drops Open` |
 | /session:cleanup | 2026-12-08 | CHANGELOG 2026-12-08, twenty-fifth `stable`; `feat(session): /session:cleanup removes finished worktrees and merged branches` (moved from a personal kit) |
 | Write to the target's gate | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(core): add the always-on rule to write to the target's gate` |
-| Landings and the CI wait work on GitLab | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(session): worktree-flow, ledger auto-close and close-out work on GitLab`; `feat(session): new forge-ci command (runs, wait, failed, newest --contains) for the post-push CI wait on GitHub and GitLab` |
+| Landings and the CI wait work on GitLab | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(session): worktree-flow, ledger auto-close and close-out work on GitLab`; `feat(session): new forge-ci command (runs, wait, failed, newest --contains) for the post-push CI wait on GitHub and GitLab`; CHANGELOG 2026-12-12, twenty-ninth `stable`: `fix(session): forge commands get past a proto shim that cannot resolve gh or glab` (#84) |
 | Fewer false shared-path stops | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `fix(session): a side session and the parent whose worktree it shares no longer block each other's commits`; `fix(session): the shared-path guard drops claims of sessions whose work landed in the base branch` (#83) |
 | Commits keep to their owner | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(session): a sub-session's commit of a top-level sdlc page is refused (exit 10), not only flagged`; `feat(session): concluding a merge through /git keeps the caller's body (--body-file)` (#79) |
 | edit-guard covers the plugin cache | 2026-12-11 | CHANGELOG 2026-12-11, twenty-seventh `stable`; `feat(core): edit-guard refuses edits inside Claude Code's plugin cache and marketplace clones, naming the plugin's repo` |
+| Lint on edit judges the final state | 2026-12-12 | CHANGELOG 2026-12-12, twenty-ninth `stable`; `fix(core): lint-on-edit reports the state between two edits as context, and blocks only on the final state` (#85) |
+| Worktrees retire cleanly | 2026-12-12 | CHANGELOG 2026-12-12, twenty-ninth `stable`; `fix(session): cleanup lists only sessions that are not archived, so the listing fits` (#81); `fix(session): cleanup deletes a merged branch when the target is checked out nowhere` (#80); `fix(session): worktree-flow remove retires a worktree whose only change is a ledger record the base holds` (#82); `fix(session): a reused worktree folder on a new branch is not shared with its previous owner` (#74) |
+| kit runs in your own terminal | 2026-12-12 | CHANGELOG 2026-12-12, twenty-ninth `stable`; `feat(core): kit tools offers a kit launcher for the user's own terminal` (#76) |
+| web-ext for Manifest V3 extensions | 2026-12-12 | CHANGELOG 2026-12-12, twenty-ninth `stable`; `feat(web-ext): a plugin for browser extensions on Manifest V3`; `fix(svelte): the vitest skill keeps to Svelte projects` (#86) |
