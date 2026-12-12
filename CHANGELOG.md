@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-12 — twenty-ninth `stable`
+
+`stable` points at the commit that adds this entry. Lint on edit judges the final state, worktrees retire cleanly, kit runs in your own terminal, forge-ci gets past a proto shim, and a new web-ext plugin for Manifest V3 extensions
+
 - web-ext: a new plugin for browser extensions on Chrome Manifest V3, so an extension in any framework gets the platform rules from agent-kit alone. `web-ext:manifest-v3` holds the rules (a service worker that may stop at any time, no remote or generated code, least privilege, `chrome.storage`, typed and validated messages, silent manifest gaps, content scripts as guests, bundle weight); `web-ext:debugging` diagnoses runtime failures by their error (a lost extension context, a missing receiver, CSP refusals, Vite HMR) with typed `chrome.*` patterns beside it; `web-ext:ui` covers an instant popup, injected UI in a Shadow DOM root and icon-only buttons with a translated label and tooltip. The path-scoped skills name Manifest V3 extensions in their description and first line, since a user-scope install lists them in every repo. Entry-point maps, product decisions, host pages and design language stay in the project or its overlay.
 
 - core: `kit` runs in the user's own terminal. Plugin `bin/` folders are on the PATH of Claude Code's Bash tool only, so a notice or skill that told the user to run `kit installs --clean` themselves met "command not found", and the plugin's path changes with every update (#76). `kit tools` now offers the kit launcher (`--only kit` for it alone), asking first like a tool: `~/.local/bin/kit` (`kit.cmd` and `kit.cjs` on Windows), which on each run reads Claude Code's install registry and runs the `kit` of the core plugin installed at user scope, so updates never move it. It says when that folder is not on PATH, rewrites only a launcher it wrote, and leaves any other `kit` there alone and named. `kit tools --check` reports a missing or older launcher.
