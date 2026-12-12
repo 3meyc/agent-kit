@@ -18,6 +18,7 @@ import {
   mergedCleanWorktrees,
   mergeIntoVerdict,
   mergeMessage,
+  missingFromBase,
   parseMergeTree,
   parseStatusZ,
   regeneratePlan,
@@ -1270,5 +1271,81 @@ describe("worktree-flow merge <from> into <branch>", () => {
   it("names a missing branch or commit", () => {
     expect(flow("merge", "dev", "into", "feat/none").stderr).toMatch(/no local branch feat\/none/);
     expect(flow("merge", "nope", "into", "feat/clean").stderr).toMatch(/nope names no commit/);
+  });
+});
+
+describe("missingFromBase", () => {
+  const record = "# s1\n\n## Next\n\n1. one\n2. two\n";
+
+  it("finds nothing missing when the base holds the record, as written or with items marked done since", () => {
+    expect(missingFromBase(record, record)).toEqual([]);
+    expect(missingFromBase(record, "# s1\n\n## Next\n\n1. (done 2026-12-12 ab12cd34) one\n2. two\n3. three\n")).toEqual([]);
+    expect(missingFromBase("# s1\r\n\r\n1. one  \r\n", "# s1\n1. one\n")).toEqual([]);
+  });
+
+  it("names the lines the base lacks, and every line when the base has no copy", () => {
+    expect(missingFromBase(record, "# s1\n\n## Next\n\n1. one\n")).toEqual(["2. two"]);
+    expect(missingFromBase(record, null)).toEqual(["# s1", "## Next", "1. one", "2. two"]);
+  });
+});
+
+// #82: a merged worktree whose only change is a modified ledger record.
+describe("worktree-flow remove with an uncommitted ledger record", () => {
+  let root;
+  const git = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8" });
+  const flow = (cwd, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
+  const RECORD = ".claude/ledger/s1.md";
+
+  /** A worktree on `name`, merged into dev, whose record differs from dev's copy as `worktreeCopy`. */
+  function merged(name, baseCopy, worktreeCopy) {
+    const main = join(root, "main");
+    const wt = join(root, name);
+    git(main, "worktree", "add", "-q", "-b", `claude/${name}`, wt, "dev");
+    writeFileSync(join(main, RECORD), baseCopy);
+    git(main, "-c", "commit.gpgsign=false", "commit", "-q", "-am", `record for ${name}`);
+    writeFileSync(join(wt, RECORD), worktreeCopy);
+    return wt;
+  }
+
+  beforeAll(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-ledger-")));
+    const main = join(root, "main");
+    spawnSync("git", ["init", "-q", "-b", "dev", main]);
+    git(main, "config", "user.email", "t@example.com");
+    git(main, "config", "user.name", "t");
+    writeFileSync(join(main, "kit.json"), JSON.stringify({ project: "my-app", baseBranch: "dev", ledger: true }));
+    mkdirSync(join(main, ".claude", "ledger"), { recursive: true });
+    writeFileSync(join(main, RECORD), "# s1\n");
+    git(main, "add", "-A");
+    git(main, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init");
+  });
+
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("reads a modified tracked record as a ledger record, not as a dirty file", () => {
+    const wt = merged("status", "# s1\n\n## Next\n\n1. (done 2026-12-12 ab12cd34) one\n", "# s1\n\n## Next\n\n1. one\n");
+    expect(git(wt, "status", "--porcelain").stdout).toMatch(/^ M \.claude\/ledger\/s1\.md/);
+    expect(flow(join(root, "main"), "status").stdout).toMatch(/claude\/status ← dev[^\n]*merged into dev; 1 ledger record\(s\) uncommitted/);
+  });
+
+  it("removes the worktree without --drop-ledger when the base holds the record, and says so", () => {
+    const wt = merged("held", "# s1\n\n## Next\n\n1. (done 2026-12-12 ab12cd34) one\n2. two\n", "# s1\n\n## Next\n\n1. one\n");
+    const result = flow(join(root, "main"), "remove", wt);
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`dropped ${RECORD}: dev holds every line of it`);
+    expect(existsSync(wt)).toBe(false);
+  });
+
+  it("refuses a record with lines the base lacks, naming them, and drops it only on --drop-ledger", () => {
+    const wt = merged("lacking", "# s1\n\n## Next\n\n1. one\n", "# s1\n\n## Next\n\n1. one\n2. only here\n");
+    const refused = flow(join(root, "main"), "remove", wt);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain(`${RECORD}, lines dev lacks:\n  2. only here`);
+    expect(existsSync(wt)).toBe(true);
+    const dropped = flow(join(root, "main"), "remove", wt, "--drop-ledger");
+    expect(dropped.status).toBe(0);
+    expect(dropped.stdout).toContain(`dropped ${RECORD}: 1 line(s) dev lacks, on --drop-ledger`);
+    expect(existsSync(wt)).toBe(false);
   });
 });

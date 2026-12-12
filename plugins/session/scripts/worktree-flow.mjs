@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";import { join, resolve } from "node:path";
 import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
 import { isDirectRun, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
@@ -349,14 +348,45 @@ function baseOf(branch, ref, root, cwd) {
 /**
  * Uncommitted files of a worktree, the ledger's apart. `-uall` lists each untracked file: the
  * collapsed form shows a new `.claude/` as one row, which is not inside the ledger folder, so a
- * worktree holding only an untracked ledger record would read as dirty.
+ * worktree holding only an untracked ledger record would read as dirty. `-z`, read raw: `git()`
+ * trims the output, and with it the leading space of a first ` M` line, so `slice(3)` cut the
+ * path of a modified record to `claude/ledger/…`, outside the ledger folder.
  */
 function dirtyCounts(path) {
-  const lines = (gitOut(["status", "--porcelain", "--untracked-files=all"], path) ?? "").split("\n").filter(Boolean);
-  const paths = lines.map((line) => line.slice(3));
+  const status = spawnSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], { cwd: path, encoding: "utf8" });
+  const entries = status.status === 0 ? parseStatusZ(status.stdout ?? "") : [];
   const kit = kitOf(path);
-  const ledger = paths.filter((p) => inLedger(p.replace(/\/$/, ""), kit)).length;
-  return { dirty: paths.length - ledger, dirtyLedger: ledger };
+  const ledgerEntries = entries.filter((entry) => inLedger(entry.path.replace(/\/$/, ""), kit));
+  return { dirty: entries.length - ledgerEntries.length, dirtyLedger: ledgerEntries.length, ledgerEntries };
+}
+
+/** A ledger line without the `(done <stamp>) ` mark `session-ledger --done` puts after its item number. */
+const undone = (line) => line.replace(/^(\s*(?:[-*]|\d+\.)\s+)\(done [^)]*\)\s*/, "$1");
+
+/**
+ * The lines of a worktree's ledger record that the base's copy lacks: none when the base holds
+ * every line as written, or as an item it has since marked done. Blank lines and trailing spaces
+ * do not count. Pure. @param {string} record @param {string | null} baseCopy @returns {string[]}
+ */
+export function missingFromBase(record, baseCopy) {
+  const lines = (text) => text.replace(/\r\n/g, "\n").split("\n").map((line) => line.trimEnd()).filter(Boolean);
+  const held = new Set(baseCopy === null ? [] : lines(baseCopy).flatMap((line) => [line, undone(line)]));
+  return lines(record).filter((line) => !held.has(line));
+}
+
+/**
+ * Each uncommitted ledger record of a worktree, against the copy `holder` (the branch it landed
+ * in) has: the lines the base lacks. A deleted record loses nothing.
+ * @param {{ path: string, ledgerEntries: Array<{ code: string, path: string }> }} tree @param {string} holder
+ */
+function ledgerAgainstBase(tree, holder) {
+  return tree.ledgerEntries.map((entry) => {
+    if (entry.code.includes("D")) return { path: entry.path, missing: [] };
+    const file = join(tree.path, entry.path);
+    const record = existsSync(file) ? readFileSync(file, "utf8") : "";
+    const shown = git(["show", `${holder}:${entry.path}`], tree.path);
+    return { path: entry.path, missing: missingFromBase(record, shown.ok ? shown.out : null) };
+  });
 }
 
 function upstreamAhead(branch, cwd) {
@@ -404,7 +434,7 @@ function collect(cwd) {
     const missing = !existsSync(tree.path);
     const ref = tree.branch ?? tree.head;
     const { base, source } = ref ? baseOf(tree.branch, ref, tree.path, cwd) : { base: null, source: null };
-    const counts = missing ? { dirty: 0, dirtyLedger: 0 } : dirtyCounts(tree.path);
+    const counts = missing ? { dirty: 0, dirtyLedger: 0, ledgerEntries: [] } : dirtyCounts(tree.path);
     const ahead = base && ref ? countRange(`${base}..${ref}`, cwd) : null;
     const behind = base && ref ? countRange(`${ref}..${base}`, cwd) : null;
     const unpushed = tree.branch ? upstreamAhead(tree.branch, cwd) : null;
@@ -836,13 +866,19 @@ function cmdRemove({ args, flags, cwd }) {
   if (!target) fail(`no worktree at or on "${args[0]}"`);
   if (!target.removable) fail(`refusing to remove ${target.path}: ${target.verdict}`);
   const dropLedger = target.dirtyLedger > 0;
-  if (dropLedger && !flags.has("--drop-ledger")) {
-    fail(
-      `${target.path} holds ${target.dirtyLedger} uncommitted ledger record(s); commit them there or pass --drop-ledger`,
-    );
+  // The branch the work landed in, as the verdict names it: its copy of a record decides whether dropping it loses anything.
+  const holder = target.landedIn && (!target.base || target.ahead !== 0) ? target.landedIn : target.base;
+  const records = dropLedger ? ledgerAgainstBase(target, holder) : [];
+  const lacking = records.filter((record) => record.missing.length > 0);
+  if (lacking.length > 0 && !flags.has("--drop-ledger")) {
+    const shown = lacking.map((record) => `${record.path}, lines ${holder} lacks:\n${record.missing.slice(0, 5).map((line) => `  ${line}`).join("\n")}${record.missing.length > 5 ? `\n  … ${record.missing.length - 5} more` : ""}`);
+    fail(`${target.path} holds uncommitted ledger record(s) with lines ${holder} lacks; commit them there, or pass --drop-ledger to lose them:\n${shown.join("\n")}`);
   }
   const removed = git(["worktree", "remove", ...(dropLedger ? ["--force"] : []), target.path], cwd);
   if (!removed.ok) fail(removed.err);
+  for (const record of records) {
+    console.log(record.missing.length ? `dropped ${record.path}: ${record.missing.length} line(s) ${holder} lacks, on --drop-ledger` : `dropped ${record.path}: ${holder} holds every line of it`);
+  }
   if (!target.branch) return console.log(`removed ${target.path}`);
   // Every commit of the branch is in its base (removable says so), so deleting it loses nothing.
   const dropped = git(["branch", "-D", target.branch], cwd);
@@ -1224,7 +1260,9 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
                                           (this branch's side, then the rule's command); stage
                                           each; other conflicts stay
   worktree-flow remove <path | branch> [--drop-ledger]
-                                          remove a clean worktree whose commits are all in its base
+                                          remove a clean worktree whose commits are all in its base;
+                                          an uncommitted ledger record the base holds is dropped,
+                                          one with lines the base lacks only on --drop-ledger
   worktree-flow stale-remote [--base <b>] [--landing] [--json] [<branch>...]
                                           list the named branches on origin (every claude/* when none)
                                           as stale (in origin/<base>, or a PR or MR merged into
