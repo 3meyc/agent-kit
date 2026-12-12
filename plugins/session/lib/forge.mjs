@@ -4,6 +4,9 @@
 // the command that closes an issue. GitHub goes through `gh`, GitLab through `glab`; the answers come
 // back in one shape, so a caller never branches on the forge. Node built-ins only; never throws.
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 /** @typedef {"github" | "gitlab"} ForgeKind */
 /**
@@ -71,18 +74,63 @@ export function changeLabel(kind, n, repo = null) {
 const glabRepo = (forge, repo = forge.repo) => ["-R", `https://${forge.host}/${repo}`];
 
 /**
+ * Version-manager shims: a script on PATH that stands for a tool and resolves its version from the
+ * folder it runs in, so it fails where nothing there declares the tool. Each entry: the manager,
+ * the error that tells its shim failed to resolve, the file that declares a tool, and the binary
+ * the manager installed for the whole machine, which runs the same from any folder.
+ * @type {Array<{ manager: string, fails: RegExp, declares: string, binary: (cli: string, env?: NodeJS.ProcessEnv) => string }>}
+ */
+export const SHIMS = [
+  {
+    manager: "proto",
+    fails: /\bproto::tool::\w+/,
+    declares: ".prototools",
+    binary: (cli, env = process.env) => join(env.PROTO_HOME || join(homedir(), ".proto"), "bin", process.platform === "win32" ? `${cli}.exe` : cli),
+  },
+];
+
+/** The shim whose resolve error `stderr` holds, or null. Pure. @param {string | null | undefined} stderr */
+export function shimOf(stderr) {
+  return SHIMS.find((shim) => shim.fails.test(stderr ?? "")) ?? null;
+}
+
+/**
+ * Why a shim stopped the CLI, and the fix. `binVar` names the variable that points the caller at
+ * the binary, when it has one. Pure. @param {(typeof SHIMS)[number]} shim @param {string} name
+ * @param {string} stderr @param {string} binary @param {string | null} binVar
+ */
+export function shimMessage(shim, name, stderr, binary, binVar) {
+  const code = shim.fails.exec(stderr)?.[0] ?? "";
+  const point = binVar ? `set ${binVar} to the ${name} binary` : `put the ${name} binary ahead of ${shim.manager}'s shims on PATH`;
+  return `${name} on PATH is ${shim.manager}'s shim and cannot resolve ${name} in this folder (${code}), and ${binary} does not exist: declare ${name} in a ${shim.declares} here, or ${point}`;
+}
+
+/** @param {string} cli @param {string[]} args @param {string | undefined} cwd @param {number} timeout */
+function spawnCli(cli, args, cwd, timeout) {
+  const [command, argv] = /\.m?js$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
+  return spawnSync(command, argv, { cwd, encoding: "utf8", timeout });
+}
+
+/**
  * Run the forge's CLI. `override` replaces the command (tests): a `.mjs` stand-in runs under node,
- * since Windows cannot spawn a shebang script.
+ * since Windows cannot spawn a shebang script. A version-manager shim that cannot resolve the CLI
+ * in `cwd` (SHIMS) gets one retry through the manager's machine-wide binary; without one, the
+ * error names the shim and the fix, `binVar` included when the caller reads one.
  * @param {Forge} forge @param {string[]} args
- * @param {{ cwd?: string, timeout?: number, override?: string | null }} [options]
+ * @param {{ cwd?: string, timeout?: number, override?: string | null, binVar?: string | null }} [options]
  * @returns {{ ok: true, stdout: string } | { ok: false, missing: boolean, error: string }}
  */
-export function runForge(forge, args, { cwd, timeout = 15000, override = null } = {}) {
+export function runForge(forge, args, { cwd, timeout = 15000, override = null, binVar = null } = {}) {
   const cli = override || forge.cli;
   if (!cli) return { ok: false, missing: true, error: "no GitHub or GitLab remote" };
-  const [command, argv] = /\.m?js$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
-  const result = spawnSync(command, argv, { cwd, encoding: "utf8", timeout });
   const name = forge.cli ?? cli;
+  let result = spawnCli(cli, args, cwd, timeout);
+  const shim = result.error || result.status === 0 ? null : shimOf(result.stderr);
+  if (shim) {
+    const binary = shim.binary(name);
+    if (!existsSync(binary)) return { ok: false, missing: false, error: shimMessage(shim, name, result.stderr, binary, binVar) };
+    result = spawnCli(binary, args, cwd, timeout);
+  }
   if (result.error) {
     const missing = /** @type {NodeJS.ErrnoException} */ (result.error).code === "ENOENT";
     return { ok: false, missing, error: missing ? `${name} not found` : `${name} failed (${result.error.message})` };

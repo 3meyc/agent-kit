@@ -234,7 +234,10 @@ evolution init
    the rest), and print a `glab issue note` then `glab issue close` line. Without the CLI, or when
    its token cannot read the repository, a state is reported unknown with that reason. The CI wait
    after a push goes through `forge-ci` the same way: a workflow run on GitHub, a pipeline on
-   GitLab, which needs a token that may read pipelines.
+   GitLab, which needs a token that may read pipelines. When the `gh` or `glab` on PATH is a proto
+   shim that cannot resolve the tool in this folder, the kit retries through proto's own binary
+   (`PROTO_HOME/bin`); without one, it names the shim and the fix: declare the tool in a
+   `.prototools`, or point `forge-ci` at the binary with `FORGE_CI_GLAB` (`FORGE_CI_GH`).
 
 ## 3. Take updates
 

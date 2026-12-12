@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- session: `forge-ci` and the other kit commands that ask `gh` or `glab` get past a proto shim. Where the CLI on PATH is proto's shim and no `.prototools` in the folder declares it, the shim refused with a raw `proto::tool::unknown_id` and `forge-ci` exited 3, though proto's own binary worked from the same folder (#84). A shim that cannot resolve the tool is now retried once through `PROTO_HOME/bin` (`~/.proto/bin` by default); without a binary there, the error names the shim and the fix: declare the tool in a `.prototools`, or set `FORGE_CI_GLAB` (`FORGE_CI_GH` on GitHub), which now name the binary `forge-ci` runs.
+
 ## 2026-12-11 — twenty-eighth `stable`
 
 `stable` points at the commit that adds this entry. The update notice no longer calls an updated plugin behind the previous release (#75); kit installs tests leave the machine's update cache alone

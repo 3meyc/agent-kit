@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -61,17 +61,18 @@ function standIn(name, answers) {
   return { file, calls: () => readFileSync(join(root, `${name}.calls`), "utf8") };
 }
 
-/** `main` with a stand-in, collecting what it prints. */
+/** `main` with a stand-in, collecting what it prints; `proto` is PROTO_HOME (none by default). */
 async function forgeCi(cwd, env, ...argv) {
-  const saved = { gh: process.env.FORGE_CI_GH, glab: process.env.FORGE_CI_GLAB };
+  const saved = { gh: process.env.FORGE_CI_GH, glab: process.env.FORGE_CI_GLAB, proto: process.env.PROTO_HOME };
   process.env.FORGE_CI_GH = env.gh ?? join(root, "no-such-gh");
   process.env.FORGE_CI_GLAB = env.glab ?? join(root, "no-such-glab");
+  process.env.PROTO_HOME = env.proto ?? join(root, "no-such-proto");
   const lines = [];
   try {
     const code = await main(argv, { cwd, out: (line) => lines.push(line) });
     return { code, out: lines.join("\n") };
   } finally {
-    for (const [key, name] of [["gh", "FORGE_CI_GH"], ["glab", "FORGE_CI_GLAB"]]) {
+    for (const [key, name] of [["gh", "FORGE_CI_GH"], ["glab", "FORGE_CI_GLAB"], ["proto", "PROTO_HOME"]]) {
       if (saved[key] === undefined) delete process.env[name];
       else process.env[name] = saved[key];
     }
@@ -156,6 +157,32 @@ describe("on a self-hosted GitLab (kit.json forge)", () => {
     const { code, out } = await forgeCi(at.dir, {}, "wait", "7", "--interval", "0");
     assert.equal(code, EXIT.unseen);
     assert.equal(out, "cannot read run 7: glab not found");
+  });
+
+  // What proto's shim prints where no .prototools declares the tool (#84).
+  const PROTO_FAIL = '{"code":"proto::tool::unknown_id","message":"Unable to proceed, glab is not a built-in plugin and has not been configured with [plugins] in a .prototools file."}';
+
+  test("a proto shim that cannot resolve glab here, with no proto binary, exits 3 naming the shim and the fix", async () => {
+    const shim = standIn("glab-shim", { ci: [{ fail: PROTO_FAIL }] });
+    const proto = join(root, "proto-empty");
+    const { code, out } = await forgeCi(at.dir, { glab: shim.file, proto }, "runs", "HEAD", "--retry", "0");
+    assert.equal(code, EXIT.unseen);
+    assert.match(out, /^cannot list the runs of \w{7}: glab on PATH is proto's shim and cannot resolve glab in this folder \(proto::tool::unknown_id\)/);
+    assert.match(out, /declare glab in a \.prototools here, or set FORGE_CI_GLAB to the glab binary$/);
+  });
+
+  // proto's bin holds a real executable, not a `.mjs`: a shell wrapper, which Windows cannot spawn.
+  test("a proto shim that cannot resolve glab here is retried through proto's own binary", { skip: process.platform === "win32" }, async () => {
+    const shim = standIn("glab-shim-retry", { ci: [{ fail: PROTO_FAIL }] });
+    const real = standIn("glab-real", { "ci list --sha": [[{ id: 7, status: "success", sha: at.head }]] });
+    const proto = join(root, "proto-home");
+    mkdirSync(join(proto, "bin"), { recursive: true });
+    writeFileSync(join(proto, "bin", "glab"), `#!/bin/sh\nexec "${process.execPath}" "${real.file}" "$@"\n`);
+    chmodSync(join(proto, "bin", "glab"), 0o755);
+    const { code, out } = await forgeCi(at.dir, { glab: shim.file, proto }, "runs", "HEAD", "--retry", "0");
+    assert.equal(code, 0);
+    assert.match(out, /^7 success pipeline 7$/m);
+    assert.match(real.calls(), new RegExp(`^ci list --sha ${at.head} `, "m"));
   });
 
   test("failed names each failed job's stage and the end of its log", async () => {

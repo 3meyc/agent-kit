@@ -37,6 +37,10 @@ Usage:
 The forge is origin's: github.com and gitlab.com by their host, any other host by kit.json forge;
 GitHub when neither says. A run is a workflow run on GitHub and a pipeline on GitLab.
 
+The CLI is the gh or glab on PATH, or the binary FORGE_CI_GH or FORGE_CI_GLAB names. A proto shim
+that cannot resolve the CLI in this folder is retried through proto's own binary (PROTO_HOME/bin);
+without one, exit 3 names the shim and the fix.
+
 Exit codes:
   0  success (runs, newest: found / contains)
   1  failed (runs: none yet; newest: does not contain)
@@ -78,14 +82,15 @@ export function runLine(run) {
 }
 
 /**
- * Origin's forge for `cwd`, with the stand-ins the tests set (`FORGE_CI_GH`, `FORGE_CI_GLAB`).
+ * Origin's forge for `cwd`, and the CLI binary `FORGE_CI_GH` or `FORGE_CI_GLAB` names in place of
+ * the one on PATH (a version-manager shim that cannot resolve here; the tests' stand-ins).
  * @param {string} cwd
  */
 function checkout(cwd) {
   const root = rootFor(cwd) ?? cwd;
   const forge = orGitHub(forgeOf(gitOut(["remote", "get-url", "origin"], cwd), readKit(root).forge));
-  const override = (forge.kind === "gitlab" ? process.env.FORGE_CI_GLAB : process.env.FORGE_CI_GH) || null;
-  return { forge, options: { cwd, override } };
+  const binVar = forge.kind === "gitlab" ? "FORGE_CI_GLAB" : "FORGE_CI_GH";
+  return { forge, options: { cwd, override: process.env[binVar] || null, binVar } };
 }
 
 /** @param {number | undefined} value @param {number} fallback */
