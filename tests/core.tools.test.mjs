@@ -1,10 +1,12 @@
 // Tests for `kit tools` (plugins/core/src/tools.mjs): the pure planning, matching and clean-up
 // helpers, the session-start note and its cache, and the command's paths that install nothing.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
+import { LAUNCHER_MARK, launcherFiles, launcherPlan, onPath, writeLauncher } from "../plugins/core/src/launcher.mjs";
 import {
   cachedToolsNote,
   compareVersions,
@@ -232,7 +234,9 @@ describe("kit tools command", () => {
 
   it("only reports with --check, and refuses an unknown tool or option", async () => {
     lines.length = 0;
-    assert.equal(await runTools(["--check"], { tools: absent, print }), 0);
+    const launcherDir = join(scratch, "check-bin");
+    writeLauncher(launcherDir, launcherFiles());
+    assert.equal(await runTools(["--check"], { tools: absent, print, launcherDir }), 0);
     assert.deepEqual(lines, ["kit tools: ghost missing -> 9.9.9", "kit tools: run `kit tools` to install the pinned versions"]);
     assert.equal(await runTools(["--only", "nope"], { tools: absent, print }), 1);
     assert.equal(await runTools(["--bogus"], { tools: absent, print }), 1);
@@ -252,6 +256,82 @@ describe("kit tools command", () => {
     assert.equal(await runTools(["--only", "ghost", "--no-index"], { tools: absent, print, interactive: true, ask, root: null }), 0);
     assert.deepEqual(asked, ["Install ghost 9.9.9? (test)"]);
     assert.ok(lines.includes("  skip    ghost"));
+  });
+});
+
+// #76: plugin bin/ folders are on Claude's Bash PATH only.
+describe("kit tools and the kit launcher", () => {
+  const ask = (answer, asked = []) => async (question) => (asked.push(question), answer);
+  const launch = async (args, deps) => {
+    const out = [];
+    const code = await runTools(["--only", "kit", "--no-index", ...args], { tools: {}, root: null, interactive: true, print: (line) => out.push(line), ...deps });
+    return { code, out };
+  };
+
+  it("writes a launcher that runs the user-scope core plugin's kit, read from the install registry", async () => {
+    const dir = join(scratch, "launch-bin");
+    const asked = [];
+    const { code, out } = await launch([], { launcherDir: dir, ask: ask(true, asked), pathEnv: "" });
+    assert.equal(code, 0);
+    assert.match(asked[0], /^Install the kit launcher in /);
+    assert.ok(out.some((line) => line.startsWith("  ok      kit — ")));
+    assert.ok(out.some((line) => /not on PATH: add it, then open a new shell/.test(line)));
+    const script = process.platform === "win32" ? "kit.cjs" : "kit";
+    assert.ok(existsSync(join(dir, script)));
+    if (process.platform === "win32") assert.match(readFileSync(join(dir, "kit.cmd"), "utf8"), /@node "%~dp0kit\.cjs" %\*/);
+
+    // A registry with a project copy and a user copy: the launcher runs the user copy's kit-cli.
+    const config = join(scratch, "launch-config");
+    const user = join(scratch, "launch-core-user");
+    const project = join(scratch, "launch-core-project");
+    for (const [root, word] of [[user, "user"], [project, "project"]]) {
+      mkdirSync(join(root, "src"), { recursive: true });
+      writeFileSync(join(root, "src", "kit-cli.mjs"), `export function main(args) { console.log("${word} " + args.join(" ")); return 3; }\n`);
+    }
+    mkdirSync(join(config, "plugins"), { recursive: true });
+    const registry = { version: 2, plugins: { "core@agent-kit": [{ scope: "project", projectPath: "/p", installPath: project }, { scope: "user", installPath: user }] } };
+    writeFileSync(join(config, "plugins", "installed_plugins.json"), JSON.stringify(registry));
+    const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+    const ran = spawnSync(process.execPath, [join(dir, script), "installs", "--clean"], { encoding: "utf8", env });
+    assert.equal(ran.stdout, "user installs --clean\n");
+    assert.equal(ran.status, 3);
+
+    // No user-scope copy: it says how to install one.
+    writeFileSync(join(config, "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "core@agent-kit": [registry.plugins["core@agent-kit"][0]] } }));
+    const none = spawnSync(process.execPath, [join(dir, script)], { encoding: "utf8", env });
+    assert.equal(none.status, 1);
+    assert.match(none.stderr, /no core plugin installed at user scope/);
+  });
+
+  it("keeps a launcher as written, rewrites an older one, and never a kit it did not write", async () => {
+    const dir = join(scratch, "launch-keep");
+    writeLauncher(dir, launcherFiles());
+    assert.equal(launcherPlan(dir).action, "keep");
+    const first = launcherFiles()[0].name;
+    writeFileSync(join(dir, first), `#!/bin/sh\n# ${LAUNCHER_MARK}\nold\n`);
+    assert.equal(launcherPlan(dir).action, "write");
+    writeFileSync(join(dir, first), "#!/bin/sh\nexec my-own-kit \"$@\"\n");
+    assert.equal(launcherPlan(dir).action, "foreign");
+    const asked = [];
+    const { code, out } = await launch([], { launcherDir: dir, ask: ask(true, asked) });
+    assert.equal(code, 0);
+    assert.deepEqual(asked, []);
+    assert.ok(out.some((line) => /skip {4}kit — .* is not the kit's launcher; remove it/.test(line)));
+    assert.match(readFileSync(join(dir, first), "utf8"), /my-own-kit/);
+  });
+
+  it("asks first, and writes nothing when declined or with no terminal to ask on", async () => {
+    const dir = join(scratch, "launch-declined");
+    const declined = await launch([], { launcherDir: dir, ask: ask(false) });
+    assert.ok(declined.out.includes("  skip    kit"));
+    const quiet = await launch([], { launcherDir: dir, interactive: false });
+    assert.match(quiet.out.at(-1) ?? "", /No terminal to ask on: run `kit tools --yes` \(or `--only kit --yes`\)/);
+    assert.equal(existsSync(dir), false);
+  });
+
+  it("knows the launcher's PATH folder however the entry is spelled", () => {
+    assert.equal(onPath("/home/me/.local/bin", ["/usr/bin", "/home/me/.local/bin/"].join(delimiter)), true);
+    assert.equal(onPath("/home/me/.local/bin", "/usr/bin"), false);
   });
 });
 

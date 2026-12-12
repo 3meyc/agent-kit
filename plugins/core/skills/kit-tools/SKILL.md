@@ -44,6 +44,11 @@ description: Install and set up the machine tools the kit's hooks use — rtk, C
    `~/.claude/settings.json` still runs `rtk hook claude` or `codegraph prompt-hook` itself, tell
    the user core runs both now and the entries can go (editing that file is the user's step).
 
+It also offers the kit launcher, `~/.local/bin/kit` (`--only kit` for it alone), so the `kit`
+commands a notice or a skill gives the user run in their own terminal too: each run it reads
+Claude Code's install registry and runs the user-scope core plugin's `kit`, so updates never move
+it. A `kit` there that the launcher did not write is left alone and named; say so.
+
 (`kit` is on the Bash PATH while the plugin is enabled; outside a session the same command is
 `node "${CLAUDE_PLUGIN_ROOT}/src/kit-cli.mjs" tools`, or `npx --yes npm@11 exec --yes -- github:3meyc/agent-kit#stable tools` in a
 plain terminal, where it asks before each install itself.)

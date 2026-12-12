@@ -267,7 +267,9 @@ claude plugin marketplace update agent-kit; claude plugin update core@agent-kit 
 5. Project-scope copies from earlier installs, or written by Claude Code itself, stay at their old
    version. Claude Code has no command that updates or removes one folder's copy reliably (§ 1), so
    the kit clears them. After the user-scope update, from a Claude session's shell (`kit` is on
-   its PATH), list them and clear them, then start a new session:
+   its PATH), or from your own terminal once `kit tools --only kit` has put the kit launcher in
+   `~/.local/bin` (it runs the user-scope core plugin's `kit`, whatever its version), list them
+   and clear them, then start a new session:
 
 ```bash
 kit installs

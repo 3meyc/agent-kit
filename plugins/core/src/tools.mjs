@@ -24,10 +24,13 @@ import { fileURLToPath } from "node:url";
 import { HOOK_ID as RTK_HOOK_ID } from "../hooks/rtk-rewrite.mjs";
 import { hookOff, readKit } from "../lib/kit-config.mjs";
 import { runInstalls } from "./installs.mjs";
+import { launcherPlan, onPath, writeLauncher } from "./launcher.mjs";
 import { defaultCacheFile } from "./update-check.mjs";
 
 export const TOOLS_FILE = fileURLToPath(new URL("../tools.json", import.meta.url));
 export const TOOLS_COMMAND = "kit tools";
+/** The name `--only` takes for the `kit` launcher (launcher.mjs), which is no pinned tool. */
+const LAUNCHER = "kit";
 
 /**
  * @typedef {{ repo: string; tag: string; checksums: string; binary: string; assets: Record<string, string> }} ReleaseSpec
@@ -339,6 +342,8 @@ export const TOOLS_USAGE = `Usage: kit tools [--yes] [--check] [--dry-run] [--on
 Install rtk, CodeGraph, Fallow and ripgrep at the kit's pins, asking before each (Y by default;
 --yes for all), clear old copies of them and stale plugin copies, and offer codegraph init for the
 repo. ripgrep is fine at any version from its minimum up, so a newer copy is kept.
+It also offers the kit launcher, ~/.local/bin/kit (--only kit), which runs the user-scope core
+plugin's kit in your own terminal; a kit there that it did not write is left alone.
 --check only reports tools off their pin; --dry-run prints the plan and changes nothing.`;
 
 /** @param {string[]} args @returns {ToolsOptions} */
@@ -400,18 +405,22 @@ export async function runTools(args, deps = {}) {
     return 0;
   }
   const all = deps.tools ?? readTools();
-  const unknown = (options.only ?? []).filter((name) => !Object.hasOwn(all, name));
+  const unknown = (options.only ?? []).filter((name) => !Object.hasOwn(all, name) && name !== LAUNCHER);
   if (unknown.length > 0) {
-    console.error(`kit tools: no tool named ${unknown.join(", ")} (known: ${Object.keys(all).join(", ")})`);
+    console.error(`kit tools: no tool named ${unknown.join(", ")} (known: ${[...Object.keys(all), LAUNCHER].join(", ")})`);
     return 1;
   }
   const tools = Object.fromEntries(Object.entries(all).filter(([name]) => !options.only || options.only.includes(name)));
   const steps = planTools(tools, probeVersion);
+  const launcherDir = deps.launcherDir ?? expandHome("~/.local/bin");
+  const launcherPlatform = deps.platform ?? process.platform;
+  const launcher = !options.only || options.only.includes(LAUNCHER) ? launcherPlan(launcherDir, launcherPlatform) : null;
 
   if (options.check) {
     const off = steps.filter((step) => step.action !== "keep");
     for (const step of off) print(`kit tools: ${step.name} ${step.now} -> ${step.pin}`);
-    if (off.length > 0) print(`kit tools: run \`${TOOLS_COMMAND}\` to install the pinned versions`);
+    if (launcher?.action === "write") print(`kit tools: ${LAUNCHER} launcher missing or out of date in ${launcherDir}`);
+    if (off.length > 0 || launcher?.action === "write") print(`kit tools: run \`${TOOLS_COMMAND}\` to install the pinned versions`);
     return 0;
   }
 
@@ -419,6 +428,7 @@ export async function runTools(args, deps = {}) {
   const ask = deps.ask ?? askYes;
   print(`kit tools · ${process.platform}-${process.arch}${options.dryRun ? " · dry run" : ""}`);
   for (const step of steps) print(`  ${step.action.padEnd(7)} ${step.name} — ${step.detail}`);
+  if (launcher) print(`  ${(launcher.action === "foreign" ? "skip" : launcher.action).padEnd(7)} ${LAUNCHER} — ${launcher.detail}`);
   const wanted = steps.filter((step) => step.action === "release" || step.action === "install");
   // Another manager's copy where npm writes the bin stops `npm install -g` with EEXIST, and the
   // clean-up below runs only after an install: clear such a copy first instead.
@@ -433,8 +443,10 @@ export async function runTools(args, deps = {}) {
   for (const [name, blocker] of blockers) {
     if (blocker?.clear) print(`  plan    ${name} — ${blocker.path} is ${blocker.owner}, where npm installs: ${blocker.clear.command} first`);
   }
-  if (!options.dryRun && !options.yes && !interactive && wanted.length > 0) {
-    print(`No terminal to ask on: run \`${TOOLS_COMMAND} --yes\` (or \`--only ${wanted.map((s) => s.name).join(",")} --yes\`) to install.`);
+  const writeLauncherStep = launcher?.action === "write";
+  if (!options.dryRun && !options.yes && !interactive && (wanted.length > 0 || writeLauncherStep)) {
+    const names = [...wanted.map((s) => s.name), ...(writeLauncherStep ? [LAUNCHER] : [])];
+    print(`No terminal to ask on: run \`${TOOLS_COMMAND} --yes\` (or \`--only ${names.join(",")} --yes\`) to install.`);
     return 0;
   }
 
@@ -471,6 +483,20 @@ export async function runTools(args, deps = {}) {
         if (left) warn(`          fix: ${left.hint}, then run \`${TOOLS_COMMAND}\` again`);
         for (const issue of spec.knownIssues ?? []) warn(`          ${issue}`);
         failed++;
+      }
+    }
+    if (writeLauncherStep && launcher) {
+      if (!options.yes && !(await ask(`Install the ${LAUNCHER} launcher in ${launcherDir}? (runs kit in your own terminal, not only in Claude's Bash)`))) {
+        print(`  skip    ${LAUNCHER}`);
+      } else {
+        try {
+          writeLauncher(launcherDir, launcher.files);
+          print(`  ok      ${LAUNCHER} — ${join(launcherDir, launcher.files[0].name)} runs the user-scope core plugin's kit`);
+          if (!onPath(launcherDir, deps.pathEnv, launcherPlatform)) print(`  note    ${LAUNCHER} — ${launcherDir} is not on PATH: add it, then open a new shell`);
+        } catch (error) {
+          warn(`  FAIL    ${LAUNCHER} — launcher not written: ${error instanceof Error ? error.message : error}`);
+          failed++;
+        }
       }
     }
   }
