@@ -1,6 +1,6 @@
 ---
 id: features-evolution
-version: 1.8.0
+version: 1.9.0
 last_verified: 2026-12-14
 ---
 
@@ -143,9 +143,14 @@ flowchart TD
   subgraph r30["30th stable, 12-14"]
     newPluginsF["[core] The session start names new kit plugins<br/>once each, with the line that installs them"]
   end
+  subgraph r31["31st stable, 12-14"]
+    triageLanes["[session] Close-out triage in three lanes<br/>do now, log, decide; kept work starts at once, nothing left in Next"]
+    backlogReview["[session] Backlog rows come due, never expire<br/>/backlog review asks again; a logged row has no date"]
+    triageLanes --> backlogReview
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -156,7 +161,7 @@ flowchart TD
   classDef planned stroke-dasharray:5 5
   class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview session
   class shortNames,webExt frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
@@ -233,3 +238,5 @@ flowchart TD
 | kit runs in your own terminal | 2026-12-12 | CHANGELOG 2026-12-12, twenty-ninth `stable`; `feat(core): kit tools offers a kit launcher for the user's own terminal` (#76); CHANGELOG 2026-12-14, thirtieth `stable`: the tools note names the launcher, in `feat(core): the session start names new kit plugins and the kit launcher` |
 | web-ext for Manifest V3 extensions | 2026-12-12 | CHANGELOG 2026-12-12, twenty-ninth `stable`; `feat(web-ext): a plugin for browser extensions on Manifest V3`; `fix(svelte): the vitest skill keeps to Svelte projects` (#86) |
 | The session start names new kit plugins | 2026-12-14 | CHANGELOG 2026-12-14, thirtieth `stable`; `feat(core): the session start names new kit plugins and the kit launcher` |
+| Close-out triage in three lanes | 2026-12-14 | CHANGELOG 2026-12-14, thirty-first `stable`; `feat(session): sort the close-out triage into do now, log and decide`; `fix(session): a sub-session started by a close-out pushes and waits for CI itself` |
+| Backlog rows come due, never expire | 2026-12-14 | CHANGELOG 2026-12-14, thirty-first `stable`; `feat(session): sort the close-out triage into do now, log and decide` |
