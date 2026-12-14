@@ -290,39 +290,59 @@ export function planTools(tools, probe, platform = process.platform, arch = proc
 
 /**
  * The one-line note for the session start: the tools that are missing or off their pin, and the
- * command that installs them; "" when all are at their pins. Pure.
+ * command that installs them; "" when all are at their pins. `launcher` adds the kit launcher
+ * when it is missing or out of date (#76), and `foreign` names a `kit` the launcher did not write,
+ * which `cachedToolsNote` passes once per version of that file. Pure.
  * @param {ToolStep[]} steps
+ * @param {{ launcher?: "missing" | "out of date" | null; foreign?: string | null }} [extra]
  */
-export function toolsNote(steps) {
+export function toolsNote(steps, { launcher = null, foreign = null } = {}) {
   const off = steps.filter((step) => step.action !== "keep");
-  if (off.length === 0) return "";
-  const list = off.map((step) => `${step.name} (${step.now === "missing" ? "missing" : `${step.now}, ${step.minimum ? `needs ${step.minimum}+` : `pin ${step.pin}`}`})`).join(", ");
-  return `## agent-kit tools\n\nOff the kit's pins: ${list}. Offer \`/core:kit-tools\` once, and until it runs, name a missing tool rather than fall back to a weaker one (grep for rg); kit.json \`hooks.off: ["tools-check"]\` silences it.`;
+  const items = off.map((step) => `${step.name} (${step.now === "missing" ? "missing" : `${step.now}, ${step.minimum ? `needs ${step.minimum}+` : `pin ${step.pin}`}`})`);
+  if (launcher) items.push(`the kit launcher (${launcher}), which runs \`kit\` in the user's own terminal`);
+  const parts = [];
+  if (items.length > 0) {
+    parts.push(`Off the kit's pins: ${items.join(", ")}. Offer \`/core:kit-tools\` once, and until it runs, name a missing tool rather than fall back to a weaker one (grep for rg);`);
+  }
+  if (foreign) {
+    parts.push(`${foreign} is a \`kit\` the kit's launcher did not write. Tell the user once: if it is an old hand-made wrapper, removing it and running \`kit tools --only kit\` puts the launcher there, which follows every update;`);
+  }
+  if (parts.length === 0) return "";
+  return `## agent-kit tools\n\n${parts.join(" ")} kit.json \`hooks.off: ["tools-check"]\` silences it.`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * `toolsNote` for the session start, probed at most once a day: three version probes cost up to a
- * second on Windows. The cache is keyed by the pins, so a kit update that moves one probes again,
- * and `kit tools` drops it after installing.
- * @param {{ cacheFile: string | null; tools?: Record<string, ToolSpec>; probe?: (command: string[]) => Probe; now?: number }} options
+ * second on Windows. The cache holds the probed steps, keyed by the pins, so a kit update that
+ * moves one probes again, and `kit tools` drops it after installing.
+ * The launcher is read on every call (a few file reads, no process): a foreign `kit` is named once
+ * per version of that file, remembered in the cache as `foreignSeen`.
+ * @param {{ cacheFile: string | null; tools?: Record<string, ToolSpec>; probe?: (command: string[]) => Probe; now?: number; launcherDir?: string; platform?: string }} options
  */
-export function cachedToolsNote({ cacheFile, tools = readTools(), probe = probeVersion, now = Date.now() }) {
+export function cachedToolsNote({ cacheFile, tools = readTools(), probe = probeVersion, now = Date.now(), launcherDir = expandHome("~/.local/bin"), platform = process.platform }) {
   const key = JSON.stringify(Object.entries(tools).map(([name, spec]) => [name, spec.pin, spec.minimum ?? null]));
+  /** @type {{ key?: string; at?: number; steps?: ToolStep[]; foreignSeen?: string | null }} */
+  let cached = {};
   if (cacheFile) {
     try {
-      const cached = JSON.parse(readFileSync(cacheFile, "utf8"));
-      if (cached.key === key && now - cached.at < DAY_MS && typeof cached.note === "string") return cached.note;
+      cached = JSON.parse(readFileSync(cacheFile, "utf8"));
     } catch {
       // no cache yet, or a broken one: probe
     }
   }
-  const note = toolsNote(planTools(tools, probe));
-  if (cacheFile) {
+  const fresh = cached.key === key && now - (cached.at ?? 0) < DAY_MS && Array.isArray(cached.steps);
+  const steps = fresh ? /** @type {ToolStep[]} */ (cached.steps) : planTools(tools, probe);
+  const plan = launcherPlan(launcherDir, platform);
+  const launcher = plan.action === "write" ? (plan.missing ? "missing" : "out of date") : null;
+  const foreignNew = plan.action === "foreign" && plan.fingerprint !== cached.foreignSeen;
+  const note = toolsNote(steps, { launcher, foreign: foreignNew ? plan.foreign : null });
+  const foreignSeen = plan.action === "foreign" ? plan.fingerprint : null;
+  if (cacheFile && (!fresh || foreignSeen !== (cached.foreignSeen ?? null))) {
     try {
       mkdirSync(dirname(cacheFile), { recursive: true });
-      writeFileSync(cacheFile, JSON.stringify({ key, at: now, note }));
+      writeFileSync(cacheFile, JSON.stringify({ key, at: fresh ? cached.at : now, steps, foreignSeen }));
     } catch {
       // a read-only data folder only costs the next session another probe
     }

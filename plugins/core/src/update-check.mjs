@@ -419,6 +419,65 @@ export function combinedUpdateCommand(items) {
 }
 
 /**
+ * Plugins a kit marketplace offers that this machine has installed at no scope and that no earlier
+ * session named. A new plugin reaches the local catalog with the marketplace update the update
+ * notice asks for, but nothing installs it or says it is there. Only marketplaces with a
+ * kit-style plugin installed (`isCommitVersioned`) count, so a large public catalog the user took
+ * one plugin from never floods the session. Pure.
+ * @param {{ installed: Record<string, any> }} state
+ * @param {(marketplace: string) => Array<{ name?: unknown, description?: unknown }> | null} catalog the marketplace's catalog entries, or null
+ * @param {Set<string>} offered `plugin@marketplace` ids named before
+ * @returns {Array<{ id: string, plugin: string, marketplace: string, description: string }>}
+ */
+export function newPlugins(state, catalog, offered) {
+  const installed = new Set(Object.entries(state.installed).filter(([, entries]) => Array.isArray(entries) && entries.length > 0).map(([id]) => id));
+  const kitMarkets = new Set();
+  for (const [id, entries] of Object.entries(state.installed)) {
+    const name = splitId(id);
+    if (name && Array.isArray(entries) && entries.some(isCommitVersioned)) kitMarkets.add(name.marketplace);
+  }
+  const found = [];
+  for (const marketplace of [...kitMarkets].sort()) {
+    for (const entry of catalog(marketplace) ?? []) {
+      if (typeof entry?.name !== "string") continue;
+      const id = `${entry.name}@${marketplace}`;
+      if (installed.has(id) || offered.has(id)) continue;
+      found.push({ id, plugin: entry.name, marketplace, description: typeof entry.description === "string" ? entry.description : "" });
+    }
+  }
+  return found;
+}
+
+/** A marketplace's catalog entries from its local clone (`installLocation`), or null. @param {{ marketplaces: Record<string, any> }} state */
+export function catalogReader(state) {
+  return (/** @type {string} */ marketplace) => {
+    const where = state.marketplaces[marketplace]?.installLocation;
+    const doc = typeof where === "string" ? readJson(join(where, ".claude-plugin", "marketplace.json")) : null;
+    return Array.isArray(doc?.plugins) ? doc.plugins : null;
+  };
+}
+
+/**
+ * The new plugins to name this session, recorded in `offeredFile` as named, so each is said once:
+ * the user installs it, or it stays theirs to ignore. Without a file to remember in, nothing is
+ * named, since it would repeat every session.
+ * @param {{ offeredFile: string | null; state?: ReturnType<typeof readPluginState>; catalog?: (marketplace: string) => any[] | null }} options
+ */
+export function offerNewPlugins({ offeredFile, state = readPluginState(), catalog = catalogReader(state) }) {
+  if (!offeredFile) return [];
+  const offered = new Set(readJson(offeredFile)?.offered ?? []);
+  const found = newPlugins(state, catalog, offered);
+  if (found.length === 0) return [];
+  try {
+    mkdirSync(dirname(offeredFile), { recursive: true });
+    writeFileSync(offeredFile, JSON.stringify({ offered: [...offered, ...found.map((item) => item.id)].sort() }));
+  } catch {
+    return [];
+  }
+  return found;
+}
+
+/**
  * Where remote SHAs are cached: the plugin's data folder when set (hooks), else the folder Claude
  * Code gives `core@agent-kit`, `plugins/data/core-agent-kit` (observed: `<plugin>-<marketplace>`),
  * so `kit doctor` run from a shell shares the hook's cache.

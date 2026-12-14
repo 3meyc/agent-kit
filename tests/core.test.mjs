@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import { codegraphQueryDir, syncWorktree } from "../plugins/core/hooks/codegraph-sync.mjs";
 import { lintCommandsFor, lintRootFor } from "../plugins/core/hooks/lint-edited-file.mjs";
-import { UPDATE_ROWS, updateText } from "../plugins/core/hooks/session-start.mjs";
+import { UPDATE_ROWS, newPluginsText, updateText } from "../plugins/core/hooks/session-start.mjs";
 import { dispatch } from "../plugins/core/hooks/shell-pre.mjs";
 import { OWN_HOOK as RTK_OWN_HOOK, run as runRtk } from "../plugins/core/hooks/rtk-rewrite.mjs";
 import { OWN_HOOK as CODEGRAPH_OWN_HOOK, indexedRoot, run as runCodegraphPrompt } from "../plugins/core/hooks/codegraph-prompt.mjs";
@@ -25,7 +25,7 @@ import { globMatcher, matchesAny, withFile } from "../plugins/core/src/lint-matc
 import { enabledForProject, findKitCopies, isClaudeProcess, ownedBy, pluginDirArgs, pluginRoots, relativeImports, sessionPluginDirs, testsOfOwned, textCopies, textLines } from "../plugins/core/src/kit-owned.mjs";
 import { optionValues, printCommands } from "../plugins/core/src/kit-cli.mjs";
 import { validate } from "../plugins/core/src/schema-check.mjs";
-import { checkUpdates, combinedUpdateCommand, pickRemoteSha, updateCommands } from "../plugins/core/src/update-check.mjs";
+import { catalogReader, checkUpdates, combinedUpdateCommand, newPlugins, offerNewPlugins, pickRemoteSha, updateCommands } from "../plugins/core/src/update-check.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const core = join(repo, "plugins", "core");
@@ -801,6 +801,60 @@ describe("update-check", () => {
       { encoding: "utf8", env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, CLAUDE_PLUGIN_DATA: "" } },
     );
     assert.equal(run.stdout.trim(), join(configDir, "plugins", "data", "core-agent-kit", "update-check.json"), run.stderr);
+  });
+});
+
+describe("new plugins in a kit marketplace", () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  const kitInstall = [{ scope: "user", version: sha.slice(0, 12), gitCommitSha: sha }];
+  const state = {
+    marketplaces: {},
+    installed: {
+      "core@agent-kit": kitInstall,
+      "svelte@agent-kit": kitInstall,
+      "docs@big-catalog": [{ scope: "user", version: "2.1.0" }],
+    },
+  };
+  const catalogs = {
+    "agent-kit": [{ name: "core" }, { name: "svelte" }, { name: "web-ext", description: "Browser extensions on Manifest V3" }, { name: "python" }],
+    "big-catalog": [{ name: "docs" }, { name: "one-of-many" }],
+  };
+  const catalog = (marketplace) => catalogs[marketplace] ?? null;
+
+  it("names a kit marketplace's plugins installed at no scope, never a versioned catalog's, nor one named before", () => {
+    const found = newPlugins(state, catalog, new Set(["python@agent-kit"]));
+    assert.deepEqual(found.map((item) => item.id), ["web-ext@agent-kit"]);
+    assert.equal(found[0].description, "Browser extensions on Manifest V3");
+  });
+
+  it("names each new plugin once, remembering it in the plugin's data folder", () => {
+    const offeredFile = join(scratch, "data", "plugins-offered.json");
+    const first = offerNewPlugins({ offeredFile, state, catalog });
+    // In the catalog's own order.
+    assert.deepEqual(first.map((item) => item.id), ["web-ext@agent-kit", "python@agent-kit"]);
+    assert.deepEqual(offerNewPlugins({ offeredFile, state, catalog }), []);
+    catalogs["agent-kit"].push({ name: "go" });
+    assert.deepEqual(offerNewPlugins({ offeredFile, state, catalog }).map((item) => item.id), ["go@agent-kit"]);
+    assert.deepEqual(offerNewPlugins({ offeredFile: null, state, catalog }), []);
+  });
+
+  it("reads a marketplace's catalog from its local clone", () => {
+    const clone = tempProject("catalog-clone", { ".claude-plugin/marketplace.json": { plugins: [{ name: "web-ext" }] } });
+    const read = catalogReader({ marketplaces: { "agent-kit": { installLocation: clone } } });
+    assert.deepEqual(read("agent-kit"), [{ name: "web-ext" }]);
+    assert.equal(read("unknown"), null);
+  });
+
+  it("words the note with one install line at user scope", () => {
+    const text = newPluginsText([
+      { id: "web-ext@agent-kit", plugin: "web-ext", marketplace: "agent-kit", description: "Browser extensions on Manifest V3" },
+      { id: "python@agent-kit", plugin: "python", marketplace: "agent-kit", description: "" },
+    ]);
+    assert.match(text, /^## agent-kit new plugins/);
+    assert.match(text, /^- web-ext@agent-kit: Browser extensions on Manifest V3$/m);
+    assert.match(text, /^- python@agent-kit$/m);
+    assert.match(text, /^ {4}claude plugin install web-ext@agent-kit --scope user; claude plugin install python@agent-kit --scope user$/m);
+    assert.equal(newPluginsText([]), "");
   });
 });
 

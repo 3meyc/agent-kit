@@ -6,6 +6,7 @@
 // the other tools `kit tools` places, in ~/.local/bin: `kit` (a node script) on macOS and Linux,
 // `kit.cmd` and the script it calls, `kit.cjs`, on Windows. A file there without the launcher's
 // mark is someone else's `kit` and is never overwritten.
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
@@ -70,16 +71,23 @@ export function launcherFiles(platform = process.platform) {
  * What installing the launcher into `dir` would do: `keep` (it is there as written), `write`
  * (missing or an older launcher), or `foreign` (a `kit` there that the kit did not write, named in
  * `detail`). Reads only. @param {string} dir @param {string} [platform]
- * @returns {{ action: "keep" | "write" | "foreign", detail: string, files: ReturnType<typeof launcherFiles> }}
+ * `missing` tells a launcher never written from an older one; `foreign` is the other `kit`'s path
+ * and `fingerprint` a short hash of its text, so a note about it can be said once per version.
+ * @returns {{ action: "keep" | "write" | "foreign", detail: string, files: ReturnType<typeof launcherFiles>, missing: boolean, foreign: string | null, fingerprint: string | null }}
  */
 export function launcherPlan(dir, platform = process.platform) {
   const files = launcherFiles(platform);
   const paths = files.map((file) => join(dir, file.name));
-  const foreign = paths.find((path) => existsSync(path) && !readFileSync(path, "utf8").includes(LAUNCHER_MARK));
-  if (foreign) return { action: "foreign", detail: `${foreign} is not the kit's launcher; remove it to let kit tools write one`, files };
+  const missing = !paths.some((path) => existsSync(path));
+  const foreign = paths.find((path) => existsSync(path) && !readFileSync(path, "utf8").includes(LAUNCHER_MARK)) ?? null;
+  const base = { files, missing, foreign, fingerprint: null };
+  if (foreign) {
+    const fingerprint = createHash("sha1").update(readFileSync(foreign)).digest("hex").slice(0, 12);
+    return { ...base, action: "foreign", detail: `${foreign} is not the kit's launcher; remove it to let kit tools write one`, fingerprint };
+  }
   const same = files.every((file, i) => existsSync(paths[i]) && readFileSync(paths[i], "utf8") === file.text);
-  if (same) return { action: "keep", detail: `${paths[0]} runs the user-scope core plugin's kit`, files };
-  return { action: "write", detail: `${paths[0]}, so kit runs in your own terminal`, files };
+  if (same) return { ...base, action: "keep", detail: `${paths[0]} runs the user-scope core plugin's kit` };
+  return { ...base, action: "write", detail: `${paths[0]}, so kit runs in your own terminal` };
 }
 
 /** Write the launcher's files into `dir`. @param {string} dir @param {ReturnType<typeof launcherFiles>} files */

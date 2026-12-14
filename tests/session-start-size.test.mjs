@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { rulesText, updateText } from "../plugins/core/hooks/session-start.mjs";
+import { newPluginsText, rulesText, updateText } from "../plugins/core/hooks/session-start.mjs";
 import { toolsNote } from "../plugins/core/src/tools.mjs";
 import { failureText } from "../plugins/session/scripts/worktree-setup-hook.mjs";
 
@@ -53,8 +53,10 @@ describe("session-start output size", () => {
       ref: "stable",
     }));
     const tools = ["rtk", "codegraph", "fallow", "ripgrep"].map((name) => ({ name, action: "install", now: "10.20.300", pin: "10.20.301", detail: "" }));
-    const text = `${updateText(lagging)}\n\n${toolsNote(tools)}\n`;
-    assert.ok(report("core session-start checks (12 lagging plugins + every tool off its pin)", text) <= KIT_HOOK_BUDGET);
+    const fresh = Array.from({ length: 8 }, (_, i) => ({ id: `plugin-with-a-long-name-${i}@marketplace-with-a-long-name`, plugin: "", marketplace: "", description: "x".repeat(200) }));
+    const extra = { launcher: /** @type {"missing"} */ ("missing"), foreign: "/home/someone-with-a-long-name/.local/bin/kit" };
+    const text = `${updateText(lagging)}\n\n${newPluginsText(fresh)}\n\n${toolsNote(tools, extra)}\n`;
+    assert.ok(report("core session-start checks (12 lagging, 8 new plugins, every tool and the launcher)", text) <= KIT_HOOK_BUDGET);
   });
 
   it("core: the hook as a process prints the rules within the budget", () => {

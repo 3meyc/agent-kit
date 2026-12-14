@@ -211,19 +211,46 @@ describe("kit tools session note", () => {
 
   it("probes at most once a day, and again when a pin moves", () => {
     const cacheFile = join(scratch, "data", "tools-check.json");
+    const launcherDir = join(scratch, "note-bin-kept");
+    writeLauncher(launcherDir, launcherFiles());
     let probes = 0;
     const probe = () => (probes++, { found: false, version: null });
     const set = { fallow: { pin: "3.36.0", command: ["fallow"], why: "", install: "npm i -g fallow@{pin}", package: "fallow" } };
-    const first = cachedToolsNote({ cacheFile, tools: set, probe, now: 1_000 });
+    const first = cachedToolsNote({ cacheFile, tools: set, probe, now: 1_000, launcherDir });
     assert.match(first, /fallow \(missing\)/);
-    assert.equal(cachedToolsNote({ cacheFile, tools: set, probe, now: 2_000 }), first);
+    assert.doesNotMatch(first, /launcher/);
+    assert.equal(cachedToolsNote({ cacheFile, tools: set, probe, now: 2_000, launcherDir }), first);
     assert.equal(probes, 1);
-    cachedToolsNote({ cacheFile, tools: set, probe, now: 1_000 + 25 * 60 * 60 * 1000 });
+    cachedToolsNote({ cacheFile, tools: set, probe, now: 1_000 + 25 * 60 * 60 * 1000, launcherDir });
     assert.equal(probes, 2);
-    cachedToolsNote({ cacheFile, tools: { fallow: { ...set.fallow, pin: "3.37.0" } }, probe, now: 1_000 + 25 * 60 * 60 * 1000 });
+    cachedToolsNote({ cacheFile, tools: { fallow: { ...set.fallow, pin: "3.37.0" } }, probe, now: 1_000 + 25 * 60 * 60 * 1000, launcherDir });
     assert.equal(probes, 3);
     assert.equal(toolsCacheFile(null), null);
     assert.equal(toolsCacheFile(join("d", "update-check.json")), join("d", "tools-check.json"));
+  });
+
+  // #76 follow-up: the launcher is easy to forget once a hand-made `kit` sits where it goes.
+  it("names a missing or older launcher every session, and a kit it did not write once per version of that file", () => {
+    const tools = {};
+    const probe = () => ({ found: true, version: "1.0.0" });
+    const cacheFile = join(scratch, "data", "tools-launcher.json");
+    const dir = join(scratch, "note-bin");
+    const note = () => cachedToolsNote({ cacheFile, tools, probe, now: 1_000, launcherDir: dir });
+
+    assert.match(note(), /Off the kit's pins: the kit launcher \(missing\)/);
+    writeLauncher(dir, launcherFiles());
+    assert.equal(note(), "");
+    const first = launcherFiles()[0].name;
+    writeFileSync(join(dir, first), `# ${LAUNCHER_MARK}\nold\n`);
+    assert.match(note(), /the kit launcher \(out of date\)/);
+
+    writeFileSync(join(dir, first), "#!/bin/sh\nexec my-own-kit \"$@\"\n");
+    const once = note();
+    assert.match(once, /is a `kit` the kit's launcher did not write/);
+    assert.match(once, /`kit tools --only kit`/);
+    assert.equal(note(), "");
+    writeFileSync(join(dir, first), "#!/bin/sh\nexec my-other-kit \"$@\"\n");
+    assert.match(note(), /did not write/);
   });
 });
 

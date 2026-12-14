@@ -8,10 +8,12 @@
  *    channel (the project's declared marketplace ref, else the registered one) now, up to
  *    `UPDATE_ROWS` and then a count, with the update commands (S8). Only the copy this session loads and the user-scope copy are named
  *    (S11); the update names `--scope user`, and a project-scope copy is cleared with
- *    `kit installs --clean`. Remote SHAs are cached for six hours in the plugin's data folder;
- *    offline or slow remotes print nothing.
+ *    `kit installs --clean`. Remote SHAs are cached in the plugin's data folder; offline or slow
+ *    remotes print nothing. Under the same id, a plugin a kit marketplace gained that this machine
+ *    has not installed is named once, with its install line (`plugins-offered.json` remembers).
  * 3. `tools-check` — one short note when rtk, CodeGraph, Fallow or ripgrep is missing or off the kit's pin
- *    (tools.json), offering `/core:kit-tools`; probed at most once a day.
+ *    (tools.json), or the kit launcher is missing or out of date, offering `/core:kit-tools`;
+ *    probed at most once a day. A `kit` the launcher did not write is named once per version.
  *
  * hooks.json runs it twice, `session-start.mjs rules` (duty 1) and `session-start.mjs checks`
  * (duties 2 and 3): Claude Code caps each hook's output on its own (docs/spikes.md S10), so the
@@ -26,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { isDirectRun, projectRoot, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit } from "../lib/kit-config.mjs";
 import { cachedToolsNote, toolsCacheFile } from "../src/tools.mjs";
-import { checkUpdates, combinedUpdateCommand, defaultCacheFile, updateCommands } from "../src/update-check.mjs";
+import { checkUpdates, combinedUpdateCommand, defaultCacheFile, offerNewPlugins, updateCommands } from "../src/update-check.mjs";
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -62,6 +64,26 @@ export function updateText(lagging) {
   if (misregistered.length > 0) {
     lines.push("", `This machine registered ${misregistered.join(", ")} at another ref, so these commands alone won't reach it; \`kit doctor\` gives the fix.`);
   }
+  return lines.join("\n");
+}
+
+/** Plugins the new-plugin note names one by one; the install line after them names every one. */
+export const NEW_PLUGIN_ROWS = 3;
+
+/**
+ * The note naming plugins a kit marketplace gained that this machine has not installed, with the
+ * line that installs them at user scope; "" when there are none.
+ * @param {ReturnType<typeof newPlugins>} found
+ */
+export function newPluginsText(found) {
+  if (found.length === 0) return "";
+  const lines = ["## agent-kit new plugins", "", "A kit marketplace offers plugins this machine has not installed. Tell the user once; installing is theirs (new session after):"];
+  for (const item of found.slice(0, NEW_PLUGIN_ROWS)) {
+    const about = item.description.length > 90 ? `${item.description.slice(0, 89)}…` : item.description;
+    lines.push(`- ${item.id}${about ? `: ${about}` : ""}`);
+  }
+  if (found.length > NEW_PLUGIN_ROWS) lines.push(`- and ${found.length - NEW_PLUGIN_ROWS} more, each named in the command below`);
+  lines.push("", `    ${found.map((item) => `claude plugin install ${item.id} --scope user`).join("; ")}`);
   return lines.join("\n");
 }
 
@@ -103,6 +125,12 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } 
       print(updateText(lagging.filter((item) => item.loaded || item.scope === "user")));
     } catch (error) {
       console.error(`core update-check: ${error instanceof Error ? error.message : error}`);
+    }
+    try {
+      const cache = defaultCacheFile();
+      print(newPluginsText(offerNewPlugins({ offeredFile: cache ? join(dirname(cache), "plugins-offered.json") : null })));
+    } catch (error) {
+      console.error(`core update-check (new plugins): ${error instanceof Error ? error.message : error}`);
     }
   }
   if (checks && !hookOff("tools-check", config) && input?.source !== "compact") {
