@@ -1,7 +1,7 @@
 ---
-description: Close out a worktree session — resume of done / follow-up / not-done work, triage of the follow-ups against the session's charter, then land on the base branch, propose the kept follow-ups as sessions, push on the user's word, and end with a where-what-why session resume before the archive. Runs after /sdlc:finish
+description: Close out a worktree session — resume of done / follow-up / not-done work, triage of the follow-ups in three lanes (do now, log, decide), then land on the base branch, start the sessions the triage kept, push on the user's word, and end with a where-what-why session resume before the archive. Runs after /sdlc:finish
 argument-hint: [slug] [land | land and push | land, push and archive] [with diagram]
-allowed-tools: Bash(worktree-flow:*), Bash(session-ledger:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git rev-parse:*), Bash(forge-ci:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/forge-ci.mjs:*), Bash(kit-repo:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/kit-repo.mjs:*), Bash(gh repo view:*)
+allowed-tools: Bash(worktree-flow:*), Bash(session-ledger:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git rev-parse:*), Bash(forge-ci:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/forge-ci.mjs:*), Bash(kit-repo:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/kit-repo.mjs:*), Bash(gh repo view:*), Bash(glab repo view:*), Bash(git remote get-url:*)
 ---
 
 Arguments: $ARGUMENTS
@@ -46,9 +46,10 @@ child it started (below), and what the user asked for in this conversation. Sort
 exactly one bucket and show the three as numbered lists, empty ones as "None":
 
 1. **Done** — asked for, built, verified. One line each, with the check that proved it.
-2. **Follow-ups** — real, self-contained work found along the way: deferred review findings,
-   enhancements, inherited defects. Each is a row of the triage table (below); only a Keep becomes
-   a session proposal (step 3).
+2. **Follow-ups** — every open `## Next` item of this session and its children, and the real,
+   self-contained work found along the way (deferred review findings, enhancements, inherited
+   defects, kit gaps), summarized as the rows F1…Fn of one triage table (below), each sorted into
+   a lane: do it now, log it, or decide it.
 3. **Not done** — asked for but missed, failed, or with a gate still open, each with why and its
    entry point (`/sdlc:build <slug>` …). Anything here blocks landing unless the user overrides.
 
@@ -72,20 +73,33 @@ the child's full last report (`mcp__ccd_session_mgmt__list_events` when the note
 **Charter.** A session that starts sub-sessions works from a charter: the numbered list of items
 it set out to do, in the user's own ids (T1, W2 …), written in its first reply and in its record's
 `## Intent` as `Charter: T1 …, T2 …`. The charter is fixed. An item joins it only on the user's
-word, marked `(added <date>)`; a follow-up never joins it by being found. A session with no charter
+word, marked `(added <date>)`; a follow-up never joins it by being found. The § 5 answer that
+accepts a Do now row (Triage, below) is that word for the row. A session with no charter
 in its record treats what the user asked for in this conversation as one. A session started by
 `/backlog pick` has its charter in its first prompt.
 
 **Triage.** The Follow-ups, this session's own and its children's, are one triage table, never a
-card each: built, asked and carried out exactly as `/backlog` § triage says. A Keep inside the
-charter and small is done here (Done); any other Keep becomes a § 3 session; a Defer becomes a row
-of `<sdlc>/backlog.md`; a Drop is only marked done; an Open (Claude has no verdict) is the user's
-to turn into one of those, and one left Open stays in `## Next`. The user settles the verdicts (§ 5) before
-anything is carried out. Kit gaps (below) are not rows: they go to the kit's issues.
+card each: built, asked and carried out exactly as `/backlog` § triage says, in three lanes. It
+aims to spend the context this session still has before the archive drops it, and to leave
+nothing behind:
+
+1. **Do now**: clear, needs no choice, and the context is here. Small: done here before the
+   landing (it then counts as Done). Bigger: a sub-session started after the landing (§ 3),
+   forked when the evidence lives in this conversation, fresh with a brief when it lives in files.
+2. **Log**: real and clear, not for now, and writing it down needs no decision. Opened here as an
+   issue in the kit's repo (a kit gap, below) or the project's own tracker, else written as a
+   `logged` backlog row; the resume names each `owner/repo#n`.
+3. **Decide**: needs the user. Keep starts a § 3 session; Defer and an Open left open become
+   backlog rows that `/backlog review` asks about again; Drop is only marked done.
+
+The user settles the lanes and verdicts (§ 5) before anything is carried out. Afterwards no
+triaged item is left in `## Next` of this session or its children's records, except a kit gap
+that could not be opened. A child with an open parent runs the lanes itself and leaves only its
+Decide rows to the parent (§ 3).
 
 **Kit gaps.** A follow-up whose fix belongs to a kit (a skill, hook, rule, recipe or script an
-installed plugin supplies from the plugin cache, not a file of this repo) is neither a `## Next`
-item nor a § 3 card: it is an issue in that kit's repo, the one list of every project's gaps.
+installed plugin supplies from the plugin cache, not a file of this repo) is a Log row, never a
+§ 3 session: it is an issue in that kit's repo, the one list of every project's gaps.
 For each:
 
 1. `kit-repo <plugin, plugin@marketplace or the kit file's path>` names the repo from the
@@ -94,7 +108,7 @@ For each:
    File, What happens, What should happen, Found in. When the kit's repo is public, Found in
    describes this project generically (stack, plugins, the stage that ran), never by name, link
    or domain detail.
-3. Show the drafts under Follow-ups; the § 5 question opens them. On that word,
+3. Show the drafts under the triage table; the § 5 question opens them. On that word,
    `gh issue create --repo <owner/repo> --label kit-gap --title "<title>" --body-file <draft in the scratch folder>`
    (a repo without the label takes it without, and the resume says so), and the record's
    `## Decisions` names each `owner/repo#n`.
@@ -206,7 +220,10 @@ before that; run it before starting a second session on the same files. Ledger r
 conflict (one file per session). The brief also reads every other worktree's unmerged records, so
 a file a neighbour touched there is flagged here too.
 
-1. Uncommitted session files: commit them first through `/git commit`, with the ledger record
+1. The triage's `do now: here` rows (§ 1, Triage) are done first, right after the § 5 answer, so
+   step 3's checks cover them and they land with the rest; the issues of its Log rows are opened
+   and its backlog rows written in the same pass (`/backlog` § triage item 4).
+   Then the uncommitted session files: commit them through `/git commit`, with the ledger record
    written (format: `/handoff`) — an uncommitted record is lost when the worktree goes. A child
    sharing its parent's worktree has no record to write: its record's text is the `for the
    parent:` item of its final report (§ 1 Main-session steps, item 4).
@@ -288,8 +305,10 @@ a file a neighbour touched there is flagged here too.
    landed on the base after this session's push (`git log origin/<base>..<base>` lists commits),
    is owed this session's push and CI wait.
    Name it in the resume and let the user decide; a click on "Land, push, archive" covers this
-   session's own push, not the children's. A § 3 card the user has not started does not hold the
-   archive: started later, it finds its parent archived and pushes itself (step 6). It ends this
+   session's own push, not the children's. A session § 3 started after this landing does not hold
+   the archive: it was cut from the landed base and owes this session nothing; once this session
+   is archived it finds its parent archived and pushes itself (step 6). Neither does a proposal
+   card an older close-out left that the user has not started. It ends this
    conversation, so it is the last call: the session resume (§ 6) is the message right before it.
 
 Outside the desktop app there are no session tools: skip the parts that need them, land, and say
@@ -297,25 +316,38 @@ what is left for the user to do (push, remove the worktree).
 
 ## 3. Follow-up sessions
 
-One `mcp__ccd_session__start_session` per follow-up the triage kept (§ 1, Triage) and the user's
-§ 5 answer did not change, `initiation: "own_initiative"`,
-`context: "fresh"`, `use_worktree: true` — after the landing when there is one, so the base
-already holds this work. A proposal card may be cut from the repository's default branch rather
-than `<base>` when the user starts it, which is why its first line must be the `adopt <base>` line
-below; `adopt` steps past the files the SessionStart hooks already wrote (`.codegraph/`, the
-ledger's `INDEX.md`). Its `prompt` names the files, what done looks like, and the entry point
-(`/sdlc:intent <new-slug>` for anything that needs an agreed outcome first), opening with
-`First run: worktree-flow adopt <base> — this worktree's base is <base>.`
-and closing with `When the work is done (after /sdlc:finish for an SDLC item), run /close-out; it lands your branch on <base>.`
-Every sub-session brief says who lands its branch, this one or its parent when notified, so a
-finished branch never waits on a question the user may archive away. Three proposals per turn at most; any further ones go to the record's `## Next`.
+The § 5 answer is the user's word for these sessions, so they are started, not proposed: a
+proposal card expires unseen after a week, and the item it carried would be gone from both the
+inbox and the backlog. One `mcp__ccd_session__start_session` per triage row (§ 1, Triage) whose
+lane the answer left as `do now: fork` or `do now: fresh`, or whose verdict it left as Keep,
+`initiation: "user_asked"`, `use_worktree: true`, after the landing when there is one, so the base
+already holds this work:
 
-A **child with an open parent** (§ 2 step 6) proposes no cards and runs no triage: each follow-up
-goes to its record's `## Next` with its What and `— why:` (`/handoff`), and its § 5 recap names
-them in a few words each, so the parent's note shows them; the parent triages them (§ 1, Triage).
+1. **Do now, `fork`**: `context: "fork"`. It inherits this conversation, so the evidence that made
+   the row clear (what was tried, read or ruled out) comes along. Its `prompt` is short: which row
+   (`F3: <What>`), what done looks like, and the opening and closing lines below.
+2. **Do now, `fresh`**, and **Keep**: `context: "fresh"`. Its `prompt` names the files, what done
+   looks like, and the entry point (`/sdlc:intent <new-slug>` for anything that needs an agreed
+   outcome first, which a Keep usually does), with the row's What, Why and Source as its charter.
+
+Every `prompt` opens with `First run: worktree-flow adopt <base> — this worktree's base is <base>.`
+(a new session's worktree may be cut from the repository's default branch rather than `<base>`;
+`adopt` steps past the files the SessionStart hooks already wrote, `.codegraph/` and the ledger's
+`INDEX.md`) and closes with
+`When the work is done (after /sdlc:finish for an SDLC item), run /close-out; it lands your branch on <base>.`
+Every sub-session brief says who lands its branch, this one or its parent when notified, so a
+finished branch never waits on a question the user may archive away. Three sessions per close-out
+at most: when the triage proposes more, it proposes them as fewer sessions with several rows each
+(one charter, `F2, F5`) instead, and says so in the table.
+
+A **child with an open parent** (§ 2 step 6) starts no sessions. It runs the lanes on its own
+follow-ups (`/backlog` § triage item 6): its Do now rows that fit here are done here, its Log rows
+are opened as issues (a `log: backlog` row becomes a `for the parent:` item), and only its Decide
+rows go to its record's `## Next` with their What and `— why:` (`/handoff`). Its § 5 recap names
+those in a few words each, so the parent's note shows them; the parent decides them (§ 1, Triage).
 Its Working together items go to the record's `## Working together` the same way (§ 1, Working
 together).
-A child whose parent is archived triages and proposes them here, as a top-level session does.
+A child whose parent is archived triages and starts them here, as a top-level session does.
 
 ## 4. Other worktrees
 
@@ -349,11 +381,13 @@ done empty the first button is "Land, push, archive" (message: land on `<base>`,
 wait for its CI run, then archive this session) and the second "Land only". In a child session
 (§ 2 step 6) the first is "Land and archive" (message: land on `<base>`, then archive this
 session; the parent pushes and waits for the CI run); with Not done items, the first button
-continues the work and the second lands anyway. Drafted kit gaps (§ 1) ride on the first button:
-its message also says to open them; the other answers leave them in `## Next` as not opened. The
-triage table (§ 1) is shown before the question and rides on the first button too: its message
-says "with the proposed verdicts"; the user answers by F-ids instead, lists and ranges alike
-(`F1 keep, F5–F7 drop`), and a row the answer does not name keeps its proposed verdict.
+continues the work and the second lands anyway. The triage table (§ 1) is shown before the
+question and rides on every landing button: its message says "with the proposed lanes and
+verdicts", which covers doing the `here` rows, opening the drafted issues of the Log rows (kit
+gaps and the project's own), writing the backlog rows and starting the § 3 sessions. The user
+answers by F-ids instead, lists and ranges alike (`F1 log, F3 fork, F4 keep, F5–F7 drop`), and a
+row the answer does not name keeps its proposal. A kit gap the answer drops or leaves unopened
+stays in `## Next` as not opened.
 Uncommitted session files (§ 2 step 1) ride on every landing button the same way: its message
 starts with committing them through `/git commit`, so the click accepts and commits in one
 answer. This branch on origin (§ 4) rides on the button that pushes: when the listing says it will
@@ -397,8 +431,9 @@ product or the way of working, not of git.
       checks this list to know what changed in how the repo is worked on.
    3. **Chores and small fixes** — one short line each, a few words after the "where"; a dozen at
       most, the rest folded into one line ("and four doc touch-ups").
-   4. **Follow-ups** — the same lines as the record's `## Next`, each with its entry point, and
-      the reason it was left.
+   4. **Follow-ups** — where each triaged row went that was not done here: the sessions started
+      (linked), the issues opened (`owner/repo#n`), the backlog rows written, and a kit gap left
+      unopened, each with the reason. A row done here belongs under the first or third list.
 
    An optional closing line, **Lessons**, names one or two things recorded in memory or in the
    record's Decisions that change how the next session works.

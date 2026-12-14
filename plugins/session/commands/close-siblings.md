@@ -40,12 +40,16 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
    branch is not finished.
 5. Per finished sub-session, its record's open `## Next` (found by its branch, when the project
    keeps a ledger): each item is a row of one triage table against this session's charter
-   (What, Why, Source, proposed Verdict: Keep, Open, Defer or Drop), exactly as `/backlog` § triage
-   says. After the user's § 6 answer: a Keep inside the charter and small is done here, after
-   the merges and before § 3's checks; any other Keep is proposed as a session of its own after
-   § 4's landing; a Defer becomes a row of `<sdlc>/backlog.md`, written in § 2 step 4. A
-   sub-session with an open parent proposes no cards of its own, so these items reach the user
-   only through this step. Its
+   (What, Why, Source, proposed Lane and, for a Decide row, Verdict: Keep, Open, Defer or Drop),
+   exactly as `/backlog`
+   § triage says. A sub-session already ran its own Do now and Log rows at its close-out, so most
+   of what reaches this step is Decide rows; an older record's items may be in any lane. After
+   the user's § 6 answer: a `do now: here` row is done here, after the merges and before § 3's
+   checks; a `fork` or `fresh` row and a Keep are started as sessions of their own after § 4's
+   landing (`/close-out` § 3); Log rows are opened as issues, or written as `logged` backlog rows;
+   a Defer or an Open left open becomes a backlog row, written in § 2 step 4. A sub-session with
+   an open parent starts no sessions of its own, so its Decide rows reach the user only through
+   this step. Its
    `mark done: <id8> <n>` and `for the parent: <file>: <edit>` items are the main-session edits
    it left to this session (`/close-out` § 1, Main-session steps); § 2 step 4 carries them out.
    A sub-session that shared this session's worktree has no record (#47): its last report (read
@@ -70,7 +74,7 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
 4. After the last merge, the main-session edits the sub-sessions left (§ 1 step 5), once, on the
    merged tree: `session-ledger --done <id8> <n>` for each `mark done:` item, the edit each
    `for the parent:` item names (a changelog line, a roadmap or `<sdlc>/*.md` tick, a release
-   note), the backlog rows of § 1 step 5's deferred items, then `session-ledger --done <child id8> <k>` for the item itself (add `--in-child` when
+   note), the backlog rows of § 1 step 5's logged, deferred and open items, then `session-ledger --done <child id8> <k>` for the item itself (add `--in-child` when
    this session is itself a sub-session). A changelog line comes
    from the merged branches' commit subjects when a child left none. A sub-session that shared
    this worktree gets its record written here from its report's `for the parent:` item:
@@ -163,8 +167,9 @@ with the buttons "Land, push, archive" (push, then wait for the CI run, § 4 ste
 archive" (no push); a child session offers only the second. When § 5's listing names stale
 remote branches, the recap names them and each button's message ends with "delete the stale
 remote branches <b1> <b2> …", so the same click covers them. The triage table (§ 1 step 5) rides
-on the buttons the same way: each message says "with the proposed verdicts", and the user answers
-by F-ids instead, lists and ranges alike (`F1 keep, F5–F7 drop`). The close list (§ 2 step 5)
+on the buttons the same way: each message says "with the proposed lanes and verdicts", and the
+user answers by F-ids instead, lists and ranges alike (`F1 log, F3 fork, F4 keep, F5–F7 drop`).
+The close list (§ 2 step 5)
 rides on the pushing button: its message adds "close <owner/repo#n …>", and the recap names the
 issues that stay open. The user's click authorizes exactly what its message says; the
 `git push --delete` and `gh issue close` (`glab issue close`) still go through the normal
@@ -186,7 +191,8 @@ words, not its commits), the base it landed on, the main-session edits made for 
 results (§ 3), pushed or not and the CI run's result, the issues closed and the ones left open
 (with why, or "closing on the next push"), archived sessions (linked), the ones
 left alone with the reason, the remote branches deleted and kept (with the reason), and the
-sub-sessions' follow-ups by verdict (kept: done here or proposed as a session; deferred: the
-backlog rows added; dropped, with the reason). Working together is not repeated here: it was
+sub-sessions' follow-ups by where they went (done here; started as a session, linked; opened as
+an issue, `owner/repo#n`; written to the backlog as logged, deferred or open; dropped, with the
+reason). Working together is not repeated here: it was
 asked before the landing. Only the proposed line for a repeat the user raised in their answer
 closes the report (`/close-out` § 6 item 8).

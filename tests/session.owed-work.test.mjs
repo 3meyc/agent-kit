@@ -17,11 +17,27 @@ test("a check only the user can make is said once and never written as owed work
 
 test("Open is the row Claude has no verdict for, and an old hand check is proposed Drop", () => {
   const backlog = command("backlog");
-  assert.match(backlog, /`☑︎ Keep, done here`, `□ Open`, `↓ Defer`, `☒︎ Drop`/);
+  assert.match(backlog, /`☑︎ Keep`, `□ Open`, `↓ Defer`, `☒︎ Drop`/);
   assert.match(backlog, /\*\*Open\*\* when Claude has no verdict/);
   assert.match(backlog, /given, or a check only the user can make/);
   assert.doesNotMatch(backlog, /Open\*\* for a check only the user can make/);
   for (const text of [command("close-siblings"), read("plugins/core/rules/always-on.md"), read("plugins/session/README.md")]) {
     assert.match(text, /Keep, (□ )?Open/);
   }
+});
+
+test("the triage sorts every row into do now, log or decide, and leaves nothing in ## Next", () => {
+  const backlog = command("backlog");
+  assert.match(backlog, /\*\*Do now\*\* when it is clear what to do/);
+  assert.match(backlog, /\*\*Log\*\* when it is real and clear but not for now/);
+  assert.match(backlog, /\*\*Decide\*\* when it needs the user/);
+  assert.match(backlog, /after it, no triaged item waits in `## Next`/);
+  // A due row is asked about again, never removed for its date.
+  assert.match(backlog, /It is never removed for being due/);
+  assert.doesNotMatch(backlog, /was not needed/);
+  // Kept and Do-now sessions start on the answer; a proposal card could expire unseen.
+  const closeOut = command("close-out");
+  assert.match(closeOut, /they are started, not proposed/);
+  assert.match(closeOut, /`initiation: "user_asked"`/);
+  assert.doesNotMatch(closeOut, /`initiation: "own_initiative"`/);
 });

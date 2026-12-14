@@ -199,9 +199,14 @@ describe("lintOnEdit, kitCommand and raw", () => {
   });
 
   it("keeps close-out feedback on unless closeOut.feedback is false", () => {
-    expect(normalizeKit({}).closeOut).toEqual({ feedback: true });
-    expect(normalizeKit({ closeOut: { feedback: false } }).closeOut).toEqual({ feedback: false });
-    expect(normalizeKit({ closeOut: { feedback: "no" } }).closeOut).toEqual({ feedback: true });
+    expect(normalizeKit({}).closeOut).toEqual({ feedback: true, tracker: "auto" });
+    expect(normalizeKit({ closeOut: { feedback: false } }).closeOut).toEqual({ feedback: false, tracker: "auto" });
+    expect(normalizeKit({ closeOut: { feedback: "no" } }).closeOut).toEqual({ feedback: true, tracker: "auto" });
+  });
+
+  it("sends the triage's Log lane to the backlog only when closeOut.tracker is backlog", () => {
+    expect(normalizeKit({ closeOut: { tracker: "backlog" } }).closeOut.tracker).toBe("backlog");
+    expect(normalizeKit({ closeOut: { tracker: "jira" } }).closeOut.tracker).toBe("auto");
   });
 
   it("reads parentFiles and regenerate rules, dropping unusable ones", () => {

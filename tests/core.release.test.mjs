@@ -169,19 +169,21 @@ describe("kit release", () => {
     const backlog = [
       "# Backlog",
       "",
-      "| Source | What | Why | Added | Until |",
-      "| --- | --- | --- | --- | --- |",
-      "| abc12345 1 | Bump the lockfile's dev tools | Left out of the refresh | 2025-12-01 | 2026-01-10 |",
-      "| abc12345 2 | Add the missing test for a \\| b | Found in review | 2025-11-01 | 2025-12-20 |",
+      "| Source | What | Why | Kind | Added | Until |",
+      "| --- | --- | --- | --- | --- | --- |",
+      "| abc12345 1 | Bump the lockfile's dev tools | Left out of the refresh | deferred | 2025-12-01 | 2026-01-10 |",
+      "| abc12345 2 | Add the missing test for a \\| b | Found in review | deferred | 2025-11-01 | 2025-12-20 |",
+      "| abc12345 3 | Export skips empty dates | A user loses rows | logged | 2025-11-01 | — |",
       "",
     ].join("\n");
     const { dir } = kitRepo("ride", { ...changelogKit(), "docs/sdlc/backlog.md": backlog });
     land(dir, { "CHANGELOG.md": CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n- core: a fix.\n") });
     const { code, out } = release(dir, ["--summary", "A fix."]);
     assert.equal(code, 0, out);
-    assert.match(out, /Could ride along: 2 open row\(s\) in docs\/sdlc\/backlog\.md, 1 past their Until; land any first, or release without them/);
+    assert.match(out, /Could ride along: 3 open row\(s\) in docs\/sdlc\/backlog\.md, 1 past their Until \(\/backlog review\); land any first, or release without them/);
     assert.match(out, /\n {3}- abc12345 1 · Bump the lockfile's dev tools · until 2026-01-10\n/);
-    assert.match(out, /\n {3}- abc12345 2 · Add the missing test for a \\\| b · until 2025-12-20 \(expired\)\n/);
+    assert.match(out, /\n {3}- abc12345 2 · Add the missing test for a \\\| b · until 2025-12-20 \(due\)\n/);
+    assert.match(out, /\n {3}- abc12345 3 · Export skips empty dates\n/);
     assert.match(out, /Ready:/);
   });
 

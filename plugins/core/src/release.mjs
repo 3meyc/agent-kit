@@ -228,9 +228,10 @@ export function evolutionLine(root, folder, since, tag) {
 
 /**
  * The open rows of a backlog table (`<sdlc>/backlog.md`, the session plugin's `/backlog`): Source,
- * What and Until by their header names, each marked expired when its Until is before `today`.
+ * What and Until by their header names, each marked due when its Until is before `today` (`/backlog
+ * review` asks about it again; a `logged` row's Until is `—` and is never due).
  * Pure. @param {string} content @param {string} today `YYYY-MM-DD`
- * @returns {{ source: string, what: string, until: string, expired: boolean }[]}
+ * @returns {{ source: string, what: string, until: string, due: boolean }[]}
  */
 export function backlogRows(content, today) {
   const { lines } = splitLines(content);
@@ -244,7 +245,7 @@ export function backlogRows(content, today) {
     if (!line.trim().startsWith("|")) break;
     const row = cells(line);
     const until = at("until") >= 0 ? (row[at("until")] ?? "") : "";
-    rows.push({ source: at("source") >= 0 ? (row[at("source")] ?? "") : "", what: row[at("what")] ?? "", until, expired: /^\d{4}-\d{2}-\d{2}$/.test(until) && until < today });
+    rows.push({ source: at("source") >= 0 ? (row[at("source")] ?? "") : "", what: row[at("what")] ?? "", until, due: /^\d{4}-\d{2}-\d{2}$/.test(until) && until < today });
   }
   return rows.filter((row) => row.what);
 }
@@ -266,10 +267,10 @@ export function rideAlongLines(root, sdlc, today) {
   }
   const rows = backlogRows(content, today);
   if (rows.length === 0) return null;
-  const expired = rows.filter((row) => row.expired).length;
+  const due = rows.filter((row) => row.due).length;
   return [
-    `Could ride along: ${rows.length} open row(s) in ${path}${expired ? `, ${expired} past their Until` : ""}; land any first, or release without them`,
-    ...rows.map((row) => `   - ${row.source ? `${row.source} · ` : ""}${row.what}${row.until ? ` · until ${row.until}${row.expired ? " (expired)" : ""}` : ""}`),
+    `Could ride along: ${rows.length} open row(s) in ${path}${due ? `, ${due} past their Until (/backlog review)` : ""}; land any first, or release without them`,
+    ...rows.map((row) => `   - ${row.source ? `${row.source} · ` : ""}${row.what}${/^\d{4}-\d{2}-\d{2}$/.test(row.until) ? ` · until ${row.until}${row.due ? " (due)" : ""}` : ""}`),
   ];
 }
 

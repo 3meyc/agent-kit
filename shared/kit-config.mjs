@@ -40,7 +40,7 @@ export const KIT_DEFAULTS = Object.freeze({
   regenerate: Object.freeze([]),
   hooks: Object.freeze({ off: Object.freeze([]) }),
   docsParity: Object.freeze({ ignore: Object.freeze([]) }),
-  closeOut: Object.freeze({ feedback: true }),
+  closeOut: Object.freeze({ feedback: true, tracker: "auto" }),
   devServer: null,
 });
 
@@ -158,7 +158,7 @@ export function regenerateRules(kit) {
  *   commands: Record<string, string>, lintOnEdit: Array<{ command: string, match: string[] }>,
  *   checks: Record<string, string[]>, preflight: ReturnType<typeof preflightSteps>,
  *   parentFiles: string[], regenerate: ReturnType<typeof regenerateRules>,
- *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
+ *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean, tracker: "auto" | "backlog" }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
  */
 
 /**
@@ -202,7 +202,7 @@ export function normalizeKit(raw, error = null) {
     regenerate: regenerateRules(kit),
     hooks: { off },
     docsParity: { ignore: strings(kit.docsParity?.ignore) },
-    closeOut: { feedback: kit.closeOut?.feedback !== false },
+    closeOut: { feedback: kit.closeOut?.feedback !== false, tracker: kit.closeOut?.tracker === "backlog" ? "backlog" : "auto" },
     devServer: kit.devServer && typeof kit.devServer === "object" ? kit.devServer : null,
     // The parsed file as written, for a caller that must tell "set" from "defaulted".
     raw,

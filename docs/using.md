@@ -360,21 +360,31 @@ item on its own when one of these rules says it is settled:
    session; `--dry-run` only lists them. Nothing is deleted. `session-ledger --archive` then moves
    the records that owe nothing.
 4. Give an item that matters only for a while an end date: `watch the error rate (until 2026-12-01)`.
-5. Auto-close settles items; triage decides the rest. `/backlog triage` shows the open items as
-   one table (What, Why, Source, a proposed verdict) and carries out your answer
-   (`F1 keep, F5–F7 drop`): a Keep becomes a session whose charter is that item, a Defer becomes a
-   row of `<paths.sdlc>/backlog.md` with an Until date 14 days out, a Drop is only marked done.
-   Each of these leaves the list. **Open** is a row Claude has no verdict for: the choice is
-   yours, and its Why says what it hangs on; one you leave Open stays in `## Next`. A check only
-   you can make (a live system behind your sign-in, a fetch only your VPN reaches, hand testing in
-   a built app) is never an item: the recap says it once as not run, and an old one still in
-   `## Next` is proposed Drop. The rows come in verdict order, Keep and Open first, then Defer,
-   then Drop, each keeping its id, and each verdict carries a text marker: `☑︎ Keep`, `□ Open`,
-   `↓ Defer`, `☒︎ Drop`. `/close-out` and `/close-siblings` run the same triage on
-   the follow-ups of the work they land, so `## Next` stays an inbox, not a backlog. `/backlog`
-   shows the backlog, `/backlog pick B3 B7` starts a session with those rows as its charter, and
-   `/backlog expire` removes rows past their date. Each `## Next` item ends with `— why: <who is
-   hurt if it is left undone>`; the triage reads it. The flow is drawn in the
+5. Auto-close settles items; triage sorts the rest. `/backlog triage` shows the open items as
+   one table (What, Why, Source, a proposed lane and, for a Decide row, a verdict) and carries
+   out your answer (`F1 log, F3 fork, F4 keep, F5–F7 drop`). Three lanes:
+   1. **Do now**: clear, needs no choice from you, and the context is in this session. A small
+      one is done before the landing; a bigger one starts as a sub-session, forked when its
+      evidence is in the conversation, fresh with a brief when it is in files.
+   2. **Log**: real and clear but not for now. It becomes an issue in the kit's repo (a kit gap)
+      or the project's own tracker, when it has a GitHub or GitLab remote and a signed-in CLI
+      (`kit.json` `closeOut.tracker: "backlog"` turns that off); else a `logged` row of
+      `<paths.sdlc>/backlog.md` that never comes due.
+   3. **Decide**: needs you. A Keep starts a session whose charter is that item, a Defer becomes
+      a `deferred` backlog row due 14 days out, an Open you leave open an `open` row, a Drop is
+      only marked done.
+
+   Each of these leaves the list: after the triage, `## Next` holds nothing it sorted but a kit
+   gap it could not open. A check only you can make (a live system behind your sign-in, a fetch
+   only your VPN reaches, hand testing in a built app) is never an item: the recap says it once
+   as not run, and an old one still in `## Next` is proposed Drop. The rows come in lane order,
+   each keeping its id, and each verdict carries a text marker: `☑︎ Keep`, `□ Open`, `↓ Defer`,
+   `☒︎ Drop`. `/close-out` and `/close-siblings` run the same triage on the follow-ups of the
+   work they land, and a sub-session runs Do now and Log itself, leaving only Decide rows to its
+   parent. `/backlog` shows the backlog, `/backlog pick B3 B7` starts a session with those rows
+   as its charter, and `/backlog review` asks about due rows again; nothing leaves the backlog on
+   a date alone. Each `## Next` item ends with `— why: <who is hurt if it is left undone>`; the
+   triage reads it. The flow is drawn in the
    [session README](../plugins/session/README.md#follow-ups-charter-triage-backlog).
 6. Change the question window in `kit.json`:
 

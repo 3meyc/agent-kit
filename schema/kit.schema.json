@@ -264,6 +264,12 @@
           "type": "boolean",
           "default": true,
           "description": "Show Working together before the landing question, so the user answers it with the landing choice: at most two first-person points from Claude (W1, W2: are we going the right way, what we missed, how we talk; what, where and why, with a suggestion; no flattery) and a line inviting the user's own. Every point goes into the session's ledger record under `## Working together`, whose newest items the session-start brief shows, so a repeated point is seen. `false` leaves it out."
+        },
+        "tracker": {
+          "type": "string",
+          "enum": ["auto", "backlog"],
+          "default": "auto",
+          "description": "Where the triage's Log lane writes a project follow-up (`/backlog` § triage). `auto`: an issue in the project's own repo when `origin` is a GitHub or GitLab remote and `gh` or `glab` can read it, else a `logged` row of `<paths.sdlc>/backlog.md`. `backlog`: always the backlog row, for a project whose team tracks work elsewhere. Kit gaps go to the kit's issues either way."
         }
       }
     },
