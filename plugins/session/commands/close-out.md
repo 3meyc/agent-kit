@@ -276,7 +276,9 @@ a file a neighbour touched there is flagged here too.
    card the user started after its proposer was archived, or a parent archived since. Such a
    session is top-level for this step and for § 5's buttons, and its base is an integration
    branch, not a `claude/*` one. So is a session whose parent works in another repository: that
-   parent cannot merge this branch. This test is the one every "child session" or "sub-session"
+   parent cannot merge this branch. So is a session a parent's close-out started (§ 3), whose
+   brief says so: that close-out is over, so the parent will never push for it, whether or not the
+   user archived it. This test is the one every "child session" or "sub-session"
    in the kit means; once it says child, record it with `worktree-flow role child`, so the kit's
    scripts see it too (`preflight` reminders, `session-ledger --done`, the commit's
    `parent-files:` line; without a record they take a `claude/*` base as the sign). `forge-ci` does
@@ -334,7 +336,7 @@ Every `prompt` opens with `First run: worktree-flow adopt <base> — this worktr
 (a new session's worktree may be cut from the repository's default branch rather than `<base>`;
 `adopt` steps past the files the SessionStart hooks already wrote, `.codegraph/` and the ledger's
 `INDEX.md`) and closes with
-`When the work is done (after /sdlc:finish for an SDLC item), run /close-out; it lands your branch on <base>.`
+`When the work is done (after /sdlc:finish for an SDLC item), run /close-out; it lands your branch on <base>. Your parent's close-out is over: at yours you are top-level, so you push <base> and wait for its CI run yourself.`
 Every sub-session brief says who lands its branch, this one or its parent when notified, so a
 finished branch never waits on a question the user may archive away. Three sessions per close-out
 at most: when the triage proposes more, it proposes them as fewer sessions with several rows each
