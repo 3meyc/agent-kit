@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-14 — thirtieth `stable`
+
+`stable` points at the commit that adds this entry. The session start names new kit plugins once, with their install line, and the kit launcher when it is missing
+
 - core: the session start names a plugin your kit marketplace gained that you have not installed, once, with the line that installs it at user scope. A new plugin reached the local catalog with the marketplace update the update notice asks for, and then nothing said it was there, so the `web-ext` plugin of the last release reached no one who did not read the changelog. Only marketplaces you already have a kit plugin from count, so a large public catalog never floods the session; the first run names every kit plugin you have not installed, later runs only the ones added since. It sits under the `update-check` id in `hooks.off`.
 - core: the session-start tools note names the kit launcher (#76) when it is missing or out of date, beside the tools off their pins, so a machine that never ran `kit tools --only kit` hears of it. A `kit` in `~/.local/bin` that the launcher did not write, such as an older hand-made wrapper, is named once per version of that file, with how to replace it; one kept on purpose is not raised again until it changes.
 
