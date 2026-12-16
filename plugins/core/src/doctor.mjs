@@ -20,10 +20,11 @@
 // a worktree nested in another checkout's `.claude/worktrees/` whose `.claude/` differs from that
 // checkout's, since sessions there read the outer one.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CORE_ROOT, enabledForProject, findKitCopies, ownMarketplace, pluginDependencies, pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
 import { KIT_FILE } from "../lib/kit-config.mjs";
+import { claudeDirDiffs, outerCheckout } from "../lib/worktree-settings.mjs";
 import { validate } from "./schema-check.mjs";
 import { surveyInstalls, tilde } from "./installs.mjs";
 import { checkUpdates, claudeDir, defaultCacheFile, readPluginState, recordApplies, repoRoot, samePath, sourceRef, splitId, updateCommands } from "./update-check.mjs";
@@ -249,43 +250,7 @@ export function checkInstalled(projectDir, state, loadedNames = new Set()) {
   return findings;
 }
 
-/** The checkout a worktree at `<checkout>/.claude/worktrees/<name>` sits in, or null. @param {string} dir */
-export function outerCheckout(dir) {
-  const match = /^(.*)[\\/]\.claude[\\/]worktrees[\\/][^\\/]+$/.exec(resolve(dir));
-  return match && existsSync(join(match[1], ".git")) ? match[1] : null;
-}
-
-/** JSON with sorted keys, so two files that differ only in key order compare equal. @param {unknown} value */
-function canonical(value) {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(/** @type {any} */ (value)[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
-/** What differs between two checkouts' `.claude/`: the shared settings, and the entries of its skill, agent, command and rule folders. */
-function claudeDirDiffs(outer, inner) {
-  const diffs = [];
-  const settings = (dir) => {
-    const file = readJson(join(dir, ".claude", "settings.json"));
-    return file.value === undefined ? (file.missing ? "missing" : "unreadable") : canonical(file.value);
-  };
-  if (settings(outer) !== settings(inner)) diffs.push(".claude/settings.json");
-  for (const folder of ["skills", "agents", "commands", "rules"]) {
-    const names = (dir) => {
-      try {
-        return new Set(readdirSync(join(dir, ".claude", folder)));
-      } catch {
-        return new Set();
-      }
-    };
-    const [a, b] = [names(outer), names(inner)];
-    const changed = [...[...b].filter((name) => !a.has(name)).map((name) => `+${name}`), ...[...a].filter((name) => !b.has(name)).map((name) => `-${name}`)];
-    if (changed.length > 0) diffs.push(`.claude/${folder} ${changed.sort().join(" ")}`);
-  }
-  return diffs;
-}
+export { outerCheckout };
 
 /** The git top level of `cwd`, or null outside git. @param {string} cwd */
 function gitTopLevel(cwd) {

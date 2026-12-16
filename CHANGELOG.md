@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- core: a session in a worktree under another checkout's `.claude/worktrees/` (the desktop app's default) hears in the first line of its session start when that checkout's `.claude/` differs from its branch's. Such a session reads the outer checkout's settings, skills and hooks, so a branch that switches plugins ran the old set without a word until someone ran `kit doctor` by hand. The line names the difference ("this branch enables x@m and disables y@m; this session runs the outer checkout's set"), the next the remedy: land the branch's `.claude/` on the outer checkout, or start the session outside it. It is `kit doctor`'s own comparison, moved to a shared file, and reads files only, so the session start stays off the network. `hooks.off: ["worktree-check"]` silences it.
+
 ## 2026-12-14 — thirty-first `stable`
 
 `stable` points at the commit that adds this entry. The close-out triage sorts follow-ups into do now, log and decide, and backlog rows come due instead of expiring

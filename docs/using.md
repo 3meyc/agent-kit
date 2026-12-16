@@ -148,7 +148,9 @@ Why user scope only ([spikes](spikes.md) S11, tried with Claude Code 2.1.300 and
    machine, that no kit-owned file (or a test of one) is copied into the repo, and whether an
    installed plugin the project uses lags its channel. In a worktree under another checkout's
    `.claude/worktrees/` it warns when that checkout's `.claude/` differs from the worktree's:
-   sessions there read the outer one (seen with the desktop app).
+   sessions there read the outer one (seen with the desktop app). The session start says the
+   same in its first line, without `kit doctor`: which plugins the branch enables or disables
+   that the session does not get, and the remedy (core hook `worktree-check`).
 4. For git hooks outside Claude, where plugin commands are not on PATH, add the kit as a dev
    dependency and call its `agent-kit` command, for example `agent-kit ledger-scan-secrets` in the
    pre-commit hook:

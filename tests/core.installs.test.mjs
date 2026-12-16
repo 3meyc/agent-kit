@@ -170,7 +170,7 @@ describe("kit doctor: what this machine runs for the project", () => {
     mkdirSync(join(dirs.inner, ".claude", "skills", "new-skill"), { recursive: true });
     const [finding] = checkNestedWorktree(dirs.inner, dirs.inner);
     assert.equal(finding.level, "warn");
-    assert.match(finding.text, /sessions here read the outer checkout's \.claude\/ settings, skills and hooks, which differ from this branch's \(\.claude\/settings\.json; \.claude\/skills \+new-skill\)/);
+    assert.match(finding.text, /sessions here read the outer checkout's \.claude\/ settings, skills and hooks, which differ from this branch's \(\.claude\/settings\.json: this branch enables extra@agent-kit; \.claude\/skills \+new-skill\)/);
     assert.doesNotMatch(finding.text, /This report reads/);
 
     const fromShell = checkNestedWorktree(dirs.main, join(dirs.inner, ".claude"));

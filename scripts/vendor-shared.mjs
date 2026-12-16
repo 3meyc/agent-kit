@@ -20,6 +20,7 @@ export const SHARED_TARGETS = {
   "kit-config.mjs": ["core", "sdlc", "session"],
   "kit-repo.mjs": ["core", "sdlc", "session"],
   "shell-edits.mjs": ["core", "session"],
+  "worktree-settings.mjs": ["core", "session"],
 };
 
 const sharedDir = join(root, "shared");

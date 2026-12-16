@@ -1,8 +1,13 @@
 /**
  * SessionStart hook of the core plugin. Its stdout is rendered into the session as context
  * (docs/spikes.md S1a), which is how the kit's always-on rules reach every session without a
- * copy in the project. Three duties, each with its own id for `kit.json` `hooks.off`:
+ * copy in the project. Four duties, each with its own id for `kit.json` `hooks.off`:
  *
+ * 0. `worktree-check` — first of all, two lines when the session runs in a worktree nested in
+ *    another checkout's `.claude/worktrees/` whose `.claude/` differs from that checkout's: the
+ *    session reads the outer one, so the first line names what this branch enables or disables
+ *    that the session does not get, the second the remedy. Silent when they match. The same
+ *    comparison as `kit doctor`'s (`lib/worktree-settings.mjs`), from file reads alone.
  * 1. `rules` — print `rules/always-on.md`.
  * 2. `update-check` — one short line per kit plugin whose installed commit differs from its
  *    channel (the project's declared marketplace ref, else the registered one) now, up to
@@ -15,10 +20,10 @@
  *    (tools.json), or the kit launcher is missing or out of date, offering `/core:kit-tools`;
  *    probed at most once a day. A `kit` the launcher did not write is named once per version.
  *
- * hooks.json runs it twice, `session-start.mjs rules` (duty 1) and `session-start.mjs checks`
+ * hooks.json runs it twice, `session-start.mjs rules` (duties 0 and 1) and `session-start.mjs checks`
  * (duties 2 and 3): Claude Code caps each hook's output on its own (docs/spikes.md S10), so the
  * rules keep the whole budget and a long update notice cannot push them past the cap. With no
- * argument it does all three.
+ * argument it does all four.
  *
  * Never blocks the session: every failure goes to stderr and the hook exits 0.
  */
@@ -29,6 +34,7 @@ import { isDirectRun, projectRoot, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit } from "../lib/kit-config.mjs";
 import { cachedToolsNote, toolsCacheFile } from "../src/tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile, offerNewPlugins, updateCommands } from "../src/update-check.mjs";
+import { worktreeSettingsNote } from "../lib/worktree-settings.mjs";
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -108,6 +114,15 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } 
     process.stdout.write(`${printed ? "\n" : ""}${text}\n`);
     printed = true;
   };
+  if (rules && !hookOff("worktree-check", config)) {
+    try {
+      // First, before the rules: a session that runs the outer checkout's plugins instead of its
+      // branch's must hear it before anything else. File reads only, no git or network.
+      print(worktreeSettingsNote([input?.cwd, process.cwd(), root]));
+    } catch (error) {
+      console.error(`core worktree-check: ${error instanceof Error ? error.message : error}`);
+    }
+  }
   if (rules && !hookOff("rules", config)) {
     try {
       // Written before the update check starts, so the rules reach the session even if the

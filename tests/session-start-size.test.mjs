@@ -72,6 +72,29 @@ describe("session-start output size", () => {
     assert.ok(report("core session-start (as run)", result.stdout) <= KIT_HOOK_BUDGET);
   });
 
+  it("core: the rules hook with the worst-case worktree note (40 plugins on, 40 off, every skill new) fits the budget", () => {
+    const main = join(scratch, "nested", "my-app-with-a-long-folder-name");
+    mkdirSync(join(main, ".claude"), { recursive: true });
+    const plugins = (prefix, on) => Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${prefix}-plugin-with-a-long-name-${i}@marketplace-with-a-long-name`, on]));
+    writeFileSync(join(main, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: plugins("old", true) }));
+    git(join(scratch, "nested"), "init", "-q", "-b", "main", "my-app-with-a-long-folder-name");
+    git(main, "add", "-A");
+    git(main, "commit", "-qm", "init");
+    git(main, "worktree", "add", "-q", ".claude/worktrees/inner", "-b", "inner");
+    const inner = join(main, ".claude", "worktrees", "inner");
+    writeFileSync(join(inner, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: plugins("new", true), hooks: {}, permissions: {} }));
+    for (let i = 0; i < 40; i += 1) mkdirSync(join(inner, ".claude", "skills", `skill-with-a-long-name-${i}`), { recursive: true });
+    const result = spawnSync(process.execPath, [join(repo, "plugins", "core", "hooks", "session-start.mjs"), "rules"], {
+      cwd: inner,
+      encoding: "utf8",
+      input: JSON.stringify({ source: "startup", cwd: inner }),
+      env: { ...process.env, CLAUDE_PROJECT_DIR: main, CLAUDE_CONFIG_DIR: join(scratch, "no-config"), CLAUDE_PLUGIN_DATA: join(scratch, "data") },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /^⚠︎ Worktree settings differ/, "the fixture no longer exercises the note");
+    assert.ok(report("core session-start rules (worst-case worktree note)", result.stdout) <= KIT_HOOK_BUDGET);
+  });
+
   it("session: the ledger brief of a crowded ledger fits the budget", () => {
     const project = join(scratch, "crowded");
     mkdirSync(project, { recursive: true });
