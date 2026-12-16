@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.9.0
-last_verified: 2026-12-14
+version: 1.10.0
+last_verified: 2026-12-16
 ---
 
 # How the features grew
@@ -148,9 +148,15 @@ flowchart TD
     backlogReview["[session] Backlog rows come due, never expire<br/>/backlog review asks again; a logged row has no date"]
     triageLanes --> backlogReview
   end
+  subgraph r32["32nd stable, 12-16"]
+    worktreeWarn["[core] A worktree session hears it runs the outer checkout's set<br/>the first line names what the branch enables and disables"]
+    processGate["[session] No sub-sessions before a process change lands<br/>worktree-flow process-gate names the files"]
+    pluginFit["[core] The session start names a stack plugin that does not fit<br/>with the line that switches it off there"]
+    worktreeWarn --> processGate --> pluginFit
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -159,9 +165,9 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate session
   class shortNames,webExt frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
@@ -240,3 +246,6 @@ flowchart TD
 | The session start names new kit plugins | 2026-12-14 | CHANGELOG 2026-12-14, thirtieth `stable`; `feat(core): the session start names new kit plugins and the kit launcher` |
 | Close-out triage in three lanes | 2026-12-14 | CHANGELOG 2026-12-14, thirty-first `stable`; `feat(session): sort the close-out triage into do now, log and decide`; `fix(session): a sub-session started by a close-out pushes and waits for CI itself` |
 | Backlog rows come due, never expire | 2026-12-14 | CHANGELOG 2026-12-14, thirty-first `stable`; `feat(session): sort the close-out triage into do now, log and decide` |
+| A worktree session hears it runs the outer checkout's set | 2026-12-16 | CHANGELOG 2026-12-16, thirty-second `stable`; `feat(core): name a worktree's settings mismatch in the session start's first line` |
+| No sub-sessions before a process change lands | 2026-12-16 | CHANGELOG 2026-12-16, thirty-second `stable`; `feat(session): hold sub-session starts until a process change is on the checkout they read` |
+| The session start names a stack plugin that does not fit | 2026-12-16 | CHANGELOG 2026-12-16, thirty-second `stable`; `feat(core): name an enabled stack plugin that does not fit the repo` |
