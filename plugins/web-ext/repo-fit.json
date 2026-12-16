@@ -1,0 +1,15 @@
+{
+  "$comment": "What a repo this plugin fits has, any one of these (core's plugin-fit check at session start, docs/changing.md): an extension manifest where builds keep it, or an extension build tool or typings in a package.json.",
+  "anyOf": [
+    { "file": "manifest.json" },
+    { "file": "src/manifest.json" },
+    { "file": "public/manifest.json" },
+    { "file": "manifest.config.ts" },
+    { "file": "manifest.config.js" },
+    { "dependency": "wxt" },
+    { "dependency": "@crxjs/vite-plugin" },
+    { "dependency": "plasmo" },
+    { "dependency": "webextension-polyfill" },
+    { "dependency": "@types/chrome" }
+  ]
+}

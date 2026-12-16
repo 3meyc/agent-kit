@@ -1,7 +1,7 @@
 /**
  * SessionStart hook of the core plugin. Its stdout is rendered into the session as context
  * (docs/spikes.md S1a), which is how the kit's always-on rules reach every session without a
- * copy in the project. Four duties, each with its own id for `kit.json` `hooks.off`:
+ * copy in the project. Five duties, each with its own id for `kit.json` `hooks.off`:
  *
  * 0. `worktree-check` — first of all, two lines when the session runs in a worktree nested in
  *    another checkout's `.claude/worktrees/` whose `.claude/` differs from that checkout's: the
@@ -9,6 +9,9 @@
  *    that the session does not get, the second the remedy. Silent when they match. The same
  *    comparison as `kit doctor`'s (`lib/worktree-settings.mjs`), from file reads alone.
  * 1. `rules` — print `rules/always-on.md`.
+ * 1a. `plugin-fit` — first in the checks hook: one line per enabled stack plugin whose
+ *    `repo-fit.json` the session's checkout matches none of (`src/plugin-fit.mjs`), with the
+ *    settings line that switches it off. Not in the rules hook, whose budget the rules fill.
  * 2. `update-check` — one short line per kit plugin whose installed commit differs from its
  *    channel (the project's declared marketplace ref, else the registered one) now, up to
  *    `UPDATE_ROWS` and then a count, with the update commands (S8). Only the copy this session loads and the user-scope copy are named
@@ -21,9 +24,9 @@
  *    probed at most once a day. A `kit` the launcher did not write is named once per version.
  *
  * hooks.json runs it twice, `session-start.mjs rules` (duties 0 and 1) and `session-start.mjs checks`
- * (duties 2 and 3): Claude Code caps each hook's output on its own (docs/spikes.md S10), so the
+ * (duties 1a, 2 and 3): Claude Code caps each hook's output on its own (docs/spikes.md S10), so the
  * rules keep the whole budget and a long update notice cannot push them past the cap. With no
- * argument it does all four.
+ * argument it does all five.
  *
  * Never blocks the session: every failure goes to stderr and the hook exits 0.
  */
@@ -35,6 +38,7 @@ import { hookOff, readKit } from "../lib/kit-config.mjs";
 import { cachedToolsNote, toolsCacheFile } from "../src/tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile, offerNewPlugins, updateCommands } from "../src/update-check.mjs";
 import { worktreeSettingsNote } from "../lib/worktree-settings.mjs";
+import { pluginFitNote } from "../src/plugin-fit.mjs";
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -130,6 +134,15 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } 
       print(rulesText());
     } catch (error) {
       console.error(`core rules: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  if (checks && !hookOff("plugin-fit", config)) {
+    try {
+      // First in this hook, after a compaction too: an enabled stack plugin the repo shows no sign
+      // of loads its skills anyway. In the checks hook, since the rules hook has no room left.
+      print(pluginFitNote({ projectDir: root, paths: [input?.cwd, process.cwd(), root] }));
+    } catch (error) {
+      console.error(`core plugin-fit: ${error instanceof Error ? error.message : error}`);
     }
   }
   if (checks && !hookOff("update-check", config) && input?.source !== "compact") {

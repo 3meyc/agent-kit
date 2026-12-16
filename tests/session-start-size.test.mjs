@@ -11,6 +11,7 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { newPluginsText, rulesText, updateText } from "../plugins/core/hooks/session-start.mjs";
 import { toolsNote } from "../plugins/core/src/tools.mjs";
+import { fitText } from "../plugins/core/src/plugin-fit.mjs";
 import { failureText } from "../plugins/session/scripts/worktree-setup-hook.mjs";
 
 /** Claude Code's cap on one hook's plain stdout, in characters (docs/spikes.md S10). */
@@ -93,6 +94,27 @@ describe("session-start output size", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /^⚠︎ Worktree settings differ/, "the fixture no longer exercises the note");
     assert.ok(report("core session-start rules (worst-case worktree note)", result.stdout) <= KIT_HOOK_BUDGET);
+  });
+
+  it("core: the checks hook with 30 unfit plugins, 12 lagging, 8 new plugins and every tool fits the budget", () => {
+    const unfit = Array.from({ length: 30 }, (_, i) => ({
+      id: `plugin-with-a-long-name-${i}@marketplace-with-a-long-name`,
+      where: ".claude/settings.local.json",
+      signals: [{ dependency: "a-dependency-with-a-long-name" }, { file: "a/long/path/to/a/config.file.ts" }, { extension: ".longext" }, { file: "x" }],
+    }));
+    const lagging = Array.from({ length: 12 }, (_, i) => ({
+      plugin: `plugin-with-a-long-name-${i}`,
+      marketplace: `marketplace-with-a-long-name-${i % 3}`,
+      scope: i % 2 ? "local" : "project",
+      installed: "0123456789abcdef0123456789abcdef01234567",
+      latest: "fedcba9876543210fedcba9876543210fedcba98",
+      ref: "stable",
+    }));
+    const tools = ["rtk", "codegraph", "fallow", "ripgrep"].map((name) => ({ name, action: "install", now: "10.20.300", pin: "10.20.301", detail: "" }));
+    const fresh = Array.from({ length: 8 }, (_, i) => ({ id: `plugin-with-a-long-name-${i}@marketplace-with-a-long-name`, plugin: "", marketplace: "", description: "x".repeat(200) }));
+    const extra = { launcher: /** @type {"missing"} */ ("missing"), foreign: "/home/someone-with-a-long-name/.local/bin/kit" };
+    const text = `${fitText(unfit)}\n\n${updateText(lagging)}\n\n${newPluginsText(fresh)}\n\n${toolsNote(tools, extra)}\n`;
+    assert.ok(report("core session-start checks (30 unfit plugins, 12 lagging, 8 new, every tool)", text) <= KIT_HOOK_BUDGET);
   });
 
   it("session: the ledger brief of a crowded ledger fits the budget", () => {

@@ -1,0 +1,9 @@
+{
+  "$comment": "What a repo this plugin fits has, any one of these (core's plugin-fit check at session start, docs/changing.md). Svelte in a package.json, at the root, in a direct subfolder or under packages/ or apps/.",
+  "anyOf": [
+    { "dependency": "svelte" },
+    { "dependency": "@sveltejs/kit" },
+    { "file": "svelte.config.js" },
+    { "file": "svelte.config.ts" }
+  ]
+}

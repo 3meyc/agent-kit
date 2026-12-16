@@ -1,0 +1,12 @@
+{
+  "$comment": "What a repo this plugin fits has, any one of these (core's plugin-fit check at session start, docs/changing.md): a Python project file, or a .py file at the root.",
+  "anyOf": [
+    { "file": "pyproject.toml" },
+    { "file": "requirements.txt" },
+    { "file": "setup.py" },
+    { "file": "setup.cfg" },
+    { "file": "Pipfile" },
+    { "file": "uv.lock" },
+    { "extension": ".py" }
+  ]
+}
