@@ -172,7 +172,9 @@ reads that record.
 
 Moves rows out of the backlog into one new session, whose charter they become.
 
-1. Refuse an unknown B-number, and refuse in a sub-session. A due row may be picked.
+1. Refuse an unknown B-number, and refuse in a sub-session. A due row may be picked. Run
+   `worktree-flow process-gate`; on exit 1 start nothing: name its files to the user and say this
+   session's process change must land on that checkout first (`/close-out` § 3, Process gate first).
 2. `mcp__ccd_session__start_session`, `initiation: "user_asked"` (the user named the rows),
    `context: "fresh"`, `use_worktree: true`. The `prompt` opens with
    `First run: worktree-flow adopt <base> — this worktree's base is <base>.`, then

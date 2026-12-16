@@ -76,7 +76,9 @@ it set out to do, in the user's own ids (T1, W2 …), written in its first reply
 word, marked `(added <date>)`; a follow-up never joins it by being found. The § 5 answer that
 accepts a Do now row (Triage, below) is that word for the row. A session with no charter
 in its record treats what the user asked for in this conversation as one. A session started by
-`/backlog pick` has its charter in its first prompt.
+`/backlog pick` has its charter in its first prompt. Before it starts a sub-session into a
+worktree, for a charter item mid-task as at § 3, it runs `worktree-flow process-gate` and starts
+none while that exits 1 (§ 3, Process gate first).
 
 **Triage.** The Follow-ups, this session's own and its children's, are one triage table, never a
 card each: built, asked and carried out exactly as `/backlog` § triage says, in three lanes. It
@@ -323,7 +325,18 @@ proposal card expires unseen after a week, and the item it carried would be gone
 inbox and the backlog. One `mcp__ccd_session__start_session` per triage row (§ 1, Triage) whose
 lane the answer left as `do now: fork` or `do now: fresh`, or whose verdict it left as Keep,
 `initiation: "user_asked"`, `use_worktree: true`, after the landing when there is one, so the base
-already holds this work:
+already holds this work.
+
+**Process gate first.** Before the first start, run `worktree-flow process-gate`. A sub-session in
+a worktree reads the `.claude/` of the checkout its worktree sits in, not its branch's, so a
+process change of this session (a record flagged `process-change`: settings, skills, agents,
+commands, rules, MCP config, `CLAUDE.md`, `kit.json`) that has not reached that checkout's working
+tree reaches no sub-session. Exit 0: start them. Exit 1: start none; tell the user the files it
+names and that the change must land there first (the landing on the branch that checkout has out
+does it), or that the sessions can start outside the checkout, and wait for their word. Never
+start them anyway and mention it afterwards.
+
+The sessions:
 
 1. **Do now, `fork`**: `context: "fork"`. It inherits this conversation, so the evidence that made
    the row clear (what was tried, read or ruled out) comes along. Its `prompt` is short: which row

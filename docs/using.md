@@ -387,7 +387,10 @@ item on its own when one of these rules says it is settled:
    as its charter, and `/backlog review` asks about due rows again; nothing leaves the backlog on
    a date alone. Each `## Next` item ends with `— why: <who is hurt if it is left undone>`; the
    triage reads it. The flow is drawn in the
-   [session README](../plugins/session/README.md#follow-ups-charter-triage-backlog).
+   [session README](../plugins/session/README.md#follow-ups-charter-triage-backlog). Before any of
+   these starts a session into a worktree, `worktree-flow process-gate` checks that this session's
+   process change (settings, skills, rules, `CLAUDE.md` …) is on the checkout the new session
+   reads its `.claude/` from; while it is not, nothing starts and you hear which files.
 6. Change the question window in `kit.json`:
 
 ```json
@@ -592,3 +595,4 @@ same brief, filled from the project's scope map.
 | 4 | `marketplace add …#stable` is refused: its source doesn't match its `extraKnownMarketplaces` entry | Add `"ref": "stable"` to that marketplace in `~/.claude/settings.json`, run `add` again, then `claude plugin update <plugin>@agent-kit --scope user` per plugin (§ 3) |
 | 5 | An update reports "already at the latest version", or a new session still runs the old kit | `kit installs`: a project-scope copy loads before the user copy or took the update; update at user scope, then `kit installs --clean` (§ 3) |
 | 6 | An answer shows a `mermaid` block as code, not a picture | A terminal shows the source; the desktop app's Code tab draws it (§ 10) |
+| 7 | A worktree session runs other plugins, skills or hooks than its branch sets | The session start's first line names the difference: the session reads the outer checkout's `.claude/`. Land the branch's `.claude/` there, or start the session outside the checkout (§ 2) |

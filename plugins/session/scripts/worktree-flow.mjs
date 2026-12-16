@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";import { join, resolve } from "node:path";
 import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
-import { isDirectRun, parseWorktrees } from "../lib/hook-utils.mjs";
+import { isDirectRun, isProcessPath, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
+import { describeSettingsDiff, outerCheckout, settingsDiff, tildePath } from "../lib/worktree-settings.mjs";
 import { escapeRegExp, inLedger, readKit } from "../lib/kit-config.mjs";
 import { backlogPath, ensureBacklogMerge, mergeBacklog, unionLineNote } from "./backlog-merge.mjs";
 import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
@@ -29,6 +30,8 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *                                    which branches on origin the base already holds; deletes nothing
  *   worktree-flow issues [--base <b>] [--json]
  *                                    the issues the landing's commits close or mention; closes nothing
+ *   worktree-flow process-gate       exit 1 when this branch's process files are not yet on the checkout
+ *                                    sub-sessions started into worktrees read (`cmdProcessGate`)
  *
  * A base comes from, in order: what `base <ref>` recorded (git config `branch.<name>.kitBase`), the
  * `base:` of the SDLC item whose `branch:` is this branch (`kit.json` `paths.sdlc`), else a
@@ -1194,6 +1197,91 @@ function cmdRegenerate({ flags, cwd }) {
   return undefined;
 }
 
+/**
+ * The process files this branch holds that the checkout at `outer` lacks: each of `paths` (repo
+ * relative) that `isProcessPath` matches and whose bytes differ between the two working trees, or
+ * that one side has and the other not. `.claude/settings.json` is compared as JSON and named by
+ * what it turns on and off. Pure but for the file reads.
+ * @param {string[]} paths @param {string} inner @param {string} outer
+ * @returns {{ path: string, detail: string }[]}
+ */
+export function unlandedProcessFiles(paths, inner, outer) {
+  const read = (file) => (existsSync(file) ? readFileSync(file) : null);
+  return [...new Set(paths)]
+    .filter((path) => isProcessPath(path))
+    .sort()
+    .flatMap((path) => {
+      if (path === ".claude/settings.json") {
+        const diff = settingsDiff(outer, inner);
+        return diff ? [{ path, detail: describeSettingsDiff(diff) }] : [];
+      }
+      const [mine, theirs] = [read(join(inner, path)), read(join(outer, path))];
+      if (mine === null && theirs === null) return [];
+      if (mine !== null && theirs !== null && mine.equals(theirs)) return [];
+      return [{ path, detail: mine === null ? "deleted on this branch" : theirs === null ? "new on this branch" : "differs" }];
+    });
+}
+
+/**
+ * The checkout a sub-session started into a worktree reads its `.claude/` from: the one this
+ * worktree sits in (`<outer>/.claude/worktrees/<name>`), else the repository's main checkout,
+ * where the desktop app puts its worktrees. Null when that is this checkout itself.
+ * @param {string} self this checkout's top level @param {string} cwd
+ */
+function subSessionCheckout(self, cwd) {
+  const main = parseWorktrees(gitOut(["worktree", "list", "--porcelain"], cwd) ?? "").find((tree) => tree.main && !tree.bare);
+  const outer = outerCheckout(self) ?? (main ? resolve(main.path) : null);
+  return outer && realOf(outer) !== realOf(self) ? outer : null;
+}
+
+const realOf = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
+/**
+ * `process-gate`: before a session starts sub-sessions into worktrees, whether its process change
+ * (the files that flag a ledger record `process-change`: settings, skills, agents, commands,
+ * rules, MCP config, CLAUDE.md, kit.json) is on the checkout those sub-sessions read. They read
+ * that checkout's `.claude/`, not this branch's (`kit doctor` § 2), so until the change lands
+ * there they run the old process. Compares working trees, so an uncommitted change counts on
+ * either side. Exit 1, naming the files, when a change is missing there.
+ */
+function cmdProcessGate({ cwd }) {
+  const top = gitOut(["rev-parse", "--show-toplevel"], cwd);
+  if (!top) fail("not in a git checkout");
+  const self = resolve(top);
+  const outer = subSessionCheckout(self, cwd);
+  if (!outer) {
+    console.log("process-gate: ok — sub-sessions started into worktrees read this checkout itself");
+    return;
+  }
+  // What this branch has that the outer checkout's HEAD lacks: the diff from their merge base,
+  // working tree included, plus untracked files. With no common history, every tracked file.
+  const outerHead = gitOut(["rev-parse", "--verify", "--quiet", "HEAD"], outer);
+  const base = outerHead && gitOut(["merge-base", "HEAD", outerHead], self);
+  const listed = base ? git(["diff", "--name-only", "-z", base], self) : git(["ls-files", "-z"], self);
+  if (!listed.ok) fail(listed.err);
+  const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"], self);
+  const paths = [...listed.out.split("\0"), ...(untracked.ok ? untracked.out.split("\0") : [])].filter(Boolean);
+  const missing = unlandedProcessFiles(paths, self, outer);
+  const where = tildePath(outer);
+  if (missing.length === 0) {
+    console.log(`process-gate: ok — ${where} has this branch's process files, which sub-sessions read`);
+    return;
+  }
+  const branch = gitOut(["symbolic-ref", "--quiet", "--short", "HEAD"], outer);
+  console.log(`process-gate: ⚠︎ this branch's process change is not on ${where} yet, and sub-sessions started into worktrees read that checkout's .claude/, not this branch's:`);
+  missing.forEach(({ path, detail }, i) => console.log(`  ${i + 1}. ${path}: ${detail}`));
+  console.log(
+    `Land the change there first (${branch ? `land this branch on ${branch}, the branch ${where} has checked out` : `${where} is on a detached HEAD: check out the base there and land this branch on it`}), then start them; or start them outside the checkout (use_worktree: false shares this one). Until then they run the old process.`,
+  );
+  process.exitCode = 1;
+}
+
 const COMMANDS = {
   status: cmdStatus,
   resolve: cmdResolve,
@@ -1208,6 +1296,7 @@ const COMMANDS = {
   remove: cmdRemove,
   "stale-remote": cmdStaleRemote,
   issues: cmdIssues,
+  "process-gate": cmdProcessGate,
 };
 
 /** The flags each command reads; any other is refused, so a typo such as `land --dryrun` never lands. */
@@ -1271,6 +1360,11 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
                                           the issues the commits <base>..HEAD close or mention, each
                                           with its state on the forge and what is left to do after the
                                           push; read-only, it closes nothing
+  worktree-flow process-gate              before starting sub-sessions into worktrees: exit 1, naming
+                                          the files, when this branch's process files (.claude/
+                                          settings, skills, agents, commands, rules, .mcp.json,
+                                          CLAUDE.md, AGENTS.md, kit.json) differ from the checkout
+                                          those sub-sessions read; read-only
 
 With no command it runs status. The base is the recorded one (base <ref>), else the SDLC item's
 base:, else a guess: the branch holding most of this one, kit.json baseBranch (default dev) first
@@ -1298,12 +1392,19 @@ forge closes an issue from a commit only when the commit reaches the default bra
 on another base leaves it open: issues prints the gh issue close command (glab issue note and
 close on GitLab) for each such one, to run after the push on the user's word.
 
+process-gate compares working trees: this one against the checkout a new worktree session reads
+its .claude/ from (the one this worktree sits in, under .claude/worktrees/, else the main
+checkout). It checks the process files this branch changed since their merge base, uncommitted
+and untracked ones included. A sub-session there runs the outer checkout's settings, skills and
+hooks, not this branch's, so the change must land there first.
+
 Flags:
   --help, -h   print this and exit 0 (any command)
 
 Exit codes:
   0  done (or help printed)
-  1  usage error, git error, or a refusal (the message names the cause; land --report exits 0 on a refusal)
+  1  usage error, git error, or a refusal (the message names the cause; land --report exits 0 on a refusal);
+     for process-gate, a process change the sub-sessions' checkout lacks
 `;
 
 /**

@@ -46,7 +46,8 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
    of what reaches this step is Decide rows; an older record's items may be in any lane. After
    the user's § 6 answer: a `do now: here` row is done here, after the merges and before § 3's
    checks; a `fork` or `fresh` row and a Keep are started as sessions of their own after § 4's
-   landing (`/close-out` § 3); Log rows are opened as issues, or written as `logged` backlog rows;
+   landing (`/close-out` § 3), and only once `worktree-flow process-gate` exits 0: a process change
+   the merged branches carry reaches a new worktree session only from the checkout it reads; Log rows are opened as issues, or written as `logged` backlog rows;
    a Defer or an Open left open becomes a backlog row, written in § 2 step 4. A sub-session with
    an open parent starts no sessions of its own, so its Decide rows reach the user only through
    this step. Its

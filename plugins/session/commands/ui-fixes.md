@@ -36,7 +36,9 @@ record "add the scope map at `paths.uiScopes`" in the ledger record's `## Next`.
    (`session-ledger --record` prints the path) and the titles of its linked sessions
    (`list_sessions {"linked": true}`), plus one. None found → ask for the id and stop.
 3. **Branch.** `git branch --show-current` is the base. Uncommitted work stays here, so if the
-   area's files hold uncommitted edits, say so and ask whether to commit first.
+   area's files hold uncommitted edits, say so and ask whether to commit first. Then run
+   `worktree-flow process-gate`: on exit 1 start nothing, name its files to the user and say this
+   session's process change must land on that checkout first (`/close-out` § 3, Process gate first).
 4. **Start.** Load `mcp__ccd_session__start_session` if it is deferred, then call it with
    `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <base>`,
    `title: "<id>: <Scope> UI fixes and enhancements"`, `name` `<id>-<scope>-ui` in lower case,
