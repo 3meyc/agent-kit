@@ -37,8 +37,8 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 
 1. Implement the planned outcome within the project's design rules (Project bindings).
    For a bug, first run a reproducing test and observe its expected failure.
-2. Run the step's check and applicable project checks (`kit.json` `commands`). Preserve
-   behavioral assertions; explain any correction to an incorrect test. Never weaken a test to
+2. Run the step's check and applicable project checks (`kit.json` `commands`) through core's
+   check runner (Project bindings: Checks). Preserve behavioral assertions; explain any correction to an incorrect test. Never weaken a test to
    pass. A test committed red first stays as committed for the rest of its step: a correction
    to it needs a `FORCED` deviation naming the test and why, which the verifier checks
    against git history.
@@ -77,8 +77,8 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 ## Complete
 
 1. When all implementation steps are committed, run the plan's Proof and required
-   project checks. Reuse results only when they cover the unchanged revision and scope.
-   Commit any final record updates before delegation.
+   project checks, the checks through core's check runner. Reuse results only when they cover
+   the unchanged revision and scope. Commit any final record updates before delegation.
 2. **Shared state** (the plan has an actor and interleaving table): before simplification, give
    a fresh read-only sub-agent the item, base and revision and ask it to break the concurrency
    model: interleavings the table misses, a second entry path, a read with a side effect, a
