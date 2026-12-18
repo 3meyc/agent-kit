@@ -524,8 +524,9 @@ function unwrapOnce(rest) {
 }
 
 function dropWrapper(name, rest) {
-  // `rtk proxy <cmd>` runs `<cmd>` unfiltered; read as a command named `proxy`, a script it ran went unattributed.
-  return name === "rtk" && rest[1] === "proxy" ? rest.slice(2) : rest.slice(1);
+  // `rtk bypass <cmd>` (and its deprecated alias `rtk proxy`) runs `<cmd>` unfiltered; read as a
+  // command named `bypass`, a script it ran went unattributed.
+  return name === "rtk" && (rest[1] === "bypass" || rest[1] === "proxy") ? rest.slice(2) : rest.slice(1);
 }
 
 /** Index of the first word after the leading options; an option matching `valueOption` takes the next word. */

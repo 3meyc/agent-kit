@@ -30,6 +30,10 @@
 
 1. Write to the target's gate: code bound for a stricter target (another repo, a platform with tighter lint, size or coverage limits) meets that target's gate from its first line, not only this repo's, so it is not refactored twice. The numbers live with the target (its `kit.json`, an overlay skill), never here.
 
+## Checks
+
+1. Run the project's checks (`kit.json` commands and check suites, a build, a test run) through `/core:check` or the `core:check-runner` agent, not in your own shell: only its pass/fail line per step and each failure's `path:line — cause` reach the context. On a failure read the named lines, fix them and re-run through it; one narrowed command (one test file, one file's lint or type check) may run inline when the cause is too thin. A whole suite runs inline only when the agent cannot start or the user asks to see the log; say which.
+
 ## Tooling limits
 
 Sub-agents, kit scripts and the environment refuse some actions on purpose: a refusal is a guard, and going around it is the user's decision. Check the table before planning work there.

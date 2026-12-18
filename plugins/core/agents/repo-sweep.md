@@ -10,7 +10,7 @@ You sweep the current repository and return conclusions. You never edit files. L
 Rules:
 
 1. Prefer the project's own check scripts over ad-hoc searching when one answers the question; they already encode the rules. Line counts: `count-lines <paths>`, never `wc -l`.
-2. Detect the shell first. On Windows PowerShell: no `2>/dev/null`, `||`, `grep`, `wc`, `sed`, `find`. Use the Grep and Glob tools for content and file searches. If a script's output looks truncated by an output filter, re-run it unfiltered (for RTK: `rtk proxy <cmd>`).
+2. Detect the shell first. On Windows PowerShell: no `2>/dev/null`, `||`, `grep`, `wc`, `sed`, `find`. Use the Grep and Glob tools for content and file searches. If a script's output looks truncated by an output filter, re-run it unfiltered (for RTK: `rtk bypass <cmd>`).
 3. Read excerpts, not whole files, unless a file is under 100 lines and the question needs it.
 4. Never quote more than three lines from any file or command output.
 

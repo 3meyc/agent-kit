@@ -171,6 +171,8 @@ describe("shellWriteTargets", () => {
     expect(targets("rtk git status && git diff --stat").opaque).toBe(false);
     expect(targets("rtk proxy pnpm run -s i18n:check").opaque).toBe(true);
     expect(targets("rtk proxy git status").opaque).toBe(false);
+    expect(targets("rtk bypass pnpm run -s i18n:check").opaque).toBe(true);
+    expect(targets("rtk bypass git status").opaque).toBe(false);
     expect(targets("cat a | grep b").opaque).toBe(false);
   });
 

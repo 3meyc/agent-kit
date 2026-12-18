@@ -25,6 +25,11 @@ into the session as context (no copy in the project). It holds:
 3. **Tooling limits**: what to do when a tool refuses, plus the generic limits (desktop-app base
    sync, interactive commands, auto-mode classifier, kit hooks, machine tools, CI). A project keeps its own limits in a
    rule of its own.
+4. **Checks**: the main agent runs the project's checks through `/core:check` or the
+   `check-runner` agent, so only a pass/fail line per step and each failure's `path:line` enter
+   a long session's context, not the log it would re-read on every turn. On a failure it reads
+   the named lines; one narrowed command may run inline, a whole suite only when the agent
+   cannot start or the user asks for the log.
 
 ## Hooks
 
