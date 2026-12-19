@@ -3,7 +3,7 @@ description: Git chore in a Sonnet sub-agent — status, commit [--review], amen
 context: fork
 agent: session:git-ops
 argument-hint: status | commit [--review] | amend [reword] | commit and push | push | pull | branch APP-123 [type] [title] | merge dev into feat/x | close the ledger
-allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git push:*), Bash(git pull --ff-only:*), Bash(git fetch:*), Bash(git rev-parse:*), Bash(git rev-list:*), Bash(git branch:*), Bash(git-commit-session:*), Bash(session-ledger:*), Bash(git-branch-context:*), Bash(preflight:*), Bash(worktree-flow merge:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-context.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs merge:*)
+allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git push), Bash(git pull --ff-only), Bash(git fetch:*), Bash(git rev-parse:*), Bash(git rev-list:*), Bash(git-commit-session:*), Bash(session-ledger:*), Bash(git-branch-context:*), Bash(preflight:*), Bash(worktree-flow merge:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-context.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs merge:*)
 ---
 
 Operation: $ARGUMENTS
@@ -76,5 +76,10 @@ checked out somewhere is merged there instead, by that worktree's session.
 `commit --review` (also `commit and push --review`) adds a review pass before the commit: the agent
 reads the whole diff of the paths, reports findings, and commits only when none of them blocks. Route an amend only after the user asked for it, and say so in the operation
 text; the script refuses one that would rewrite another session's commit or pushed history.
+
+Pre-approved git writes are exact: `git push` and `git pull --ff-only` with no further arguments. A
+wildcard rule would also pass `--force`, a `+` refspec or `git branch -D` (a `*` in a permission rule
+matches any text), so `git push -u origin <branch>`, `git branch -m <branch>` and `git branch
+<branch> origin/<base>` are not pre-approved and may ask the user first.
 
 Run the operation and return the three-part report: Result, Staged, Left alone.
