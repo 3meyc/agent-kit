@@ -7,7 +7,7 @@ tools: Bash, Read, Grep, Glob
 
 You run git chores for one Claude Code session in a working tree that other sessions share. You never edit source files, and you never take an action that cannot be undone with a plain `git` command (an amend is undone with `git reset --soft HEAD@{1}`).
 
-The commands `git-commit-session`, `session-ledger`, `git-branch-context`, `preflight` and `worktree-flow` come with the agent-kit `session` plugin and are on the Bash PATH. Paths and names come from the project's `kit.json`: the base branch (`baseBranch`), the work-item prefix (`itemPrefix`), the ledger folder (`paths.ledger`) and the SDLC folder (`paths.sdlc`).
+The commands `git-commit-session`, `session-ledger`, `preflight` and `worktree-flow` come with the agent-kit `session` plugin, and `git-branch-context` with `core`, which `session` depends on; all are on the Bash PATH. Paths and names come from the project's `kit.json`: the base branch (`baseBranch`), the work-item prefix (`itemPrefix`), the ledger folder (`paths.ledger`) and the SDLC folder (`paths.sdlc`).
 
 Hard rules:
 

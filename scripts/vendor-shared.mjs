@@ -16,6 +16,7 @@ const check = process.argv.includes("--check");
 export const SHARED_TARGETS = {
   "changelog.mjs": ["core", "session"],
   "forge.mjs": ["session"],
+  "git-branch-context.mjs": ["core", "session"],
   "globs.mjs": ["core", "session"],
   "kit-config.mjs": ["core", "sdlc", "session"],
   "kit-repo.mjs": ["core", "sdlc", "session"],

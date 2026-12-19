@@ -217,7 +217,8 @@ export function settingsText(original, settings, edits) {
  * The kit commands a stage runs on its own, per base plugin, as project allow rules: a commit
  * through `/git` runs in a forked agent, which may not get the command's own `allowed-tools`
  * (docs/spikes.md S5), so in the default permission mode each batch commit would stop on a prompt.
- * Every one of them commits by explicit path or only reads.
+ * Every one of them commits by explicit path or only reads. `git-branch-context` is core's command,
+ * listed under session because session's stages are the ones that run it on their own.
  */
 export const PLUGIN_ALLOW = Object.freeze({
   session: ["Bash(git-commit-session:*)", "Bash(session-ledger:*)", "Bash(git-branch-context:*)", "Bash(preflight:*)"],
