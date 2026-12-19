@@ -42,11 +42,16 @@ function tempProject(name, files = {}) {
   return dir;
 }
 
+// An empty config folder stands in for `~/.claude`, so the developer's own user settings (an
+// enabled stack plugin, say) cannot change what a hook prints; a test that needs some passes its own.
+const emptyConfig = join(scratch, "empty-claude-config");
+mkdirSync(emptyConfig, { recursive: true });
+
 function runHook(script, payload, env = {}, args = []) {
   return spawnSync(process.execPath, [join(core, "hooks", script), ...args], {
     encoding: "utf8",
     input: JSON.stringify(payload),
-    env: { ...process.env, CLAUDE_PLUGIN_DATA: join(scratch, "data"), ...env },
+    env: { ...process.env, CLAUDE_PLUGIN_DATA: join(scratch, "data"), CLAUDE_CONFIG_DIR: emptyConfig, KIT_PLUGIN_DIRS: "", ...env },
   });
 }
 
@@ -549,6 +554,14 @@ describe("session-start", () => {
     const rules = readFileSync(join(core, "rules", "always-on.md"), "utf8");
     for (const word of ["Fallow health baseline", "lefthook", "worktree-flow", "git-commit-session", "VPN"]) {
       assert.equal(rules.includes(word), false, word);
+    }
+  });
+
+  it("check-runner keeps its order, no-extra-command and seconds rules", () => {
+    // A caller may list a step that writes a file and the step that reads it: the order is the contract.
+    const runner = readFileSync(join(core, "agents", "check-runner.md"), "utf8");
+    for (const promise of ["wait for its result before you start the next", "not even a read-only one", "never leave them out"]) {
+      assert.ok(runner.includes(promise), promise);
     }
   });
 
