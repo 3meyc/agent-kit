@@ -16,6 +16,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - session: a claim from a session with no `Session-Id` commit (files attributed by mtime, commits made by hand) lapses once its branch is merged into `HEAD` or the base branch, or once the branch is gone after a squash merge and its tree holds no edit; it had held for up to 14 days (#116).
 - session: `session-ledger --record` writes the session's record from its live transcript when none exists yet, so `/handoff` and the record step before a first-turn commit fill a record instead of stopping, and the commit no longer takes the template as it is. When a committed record's Intent or Next still holds the template's text, the commit's `session record:` line says so (#87).
 - session: a close-out commit no longer records the question the user just answered as an open Next item: the recap's question counts as open only while no prompt followed it. A placeholder is now told by its exact text, so a Next the session wrote as one italic line is kept rather than refilled from the recap (#111).
+- session: `git-ops` writes a `ref:` footer only for an id the branch name or the operation already holds in the work-item form, as written; it no longer glues the item prefix onto a plan's row id, and says in its report when it left an id-like token out (#88).
 
 ## 2026-12-16 — thirty-second `stable`
 
