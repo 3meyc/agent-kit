@@ -12,7 +12,7 @@ Files this session edited and still dirty (the only paths you may commit, plus a
 
 !`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs --files`
 
-This session's record (the eight characters after the date are the id for `--session`; empty when the project keeps no ledger or before the first record exists — then use the session id itself, or omit `--session`):
+This session's record (the eight characters after the date are the id for `--session`; written now when the session has none yet; empty when the project keeps no ledger or the session has nothing to record — then use the session id itself, or omit `--session`):
 
 !`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs --record`
 

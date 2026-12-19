@@ -86,8 +86,9 @@ keeps its own record as before.
 
 The steps:
 
-1. **No record path above** (it says "no record yet": the Stop hook has not run in this session)
-   — say so, and ask the user to run `/handoff` again next turn. Stop here. When it says instead
+1. **No record path above** (it says "no record yet": the session has edited and decided nothing
+   worth a record; `--record` writes one from the live transcript as soon as it has) — say so.
+   Stop here. When it says instead
    that this session shares another's worktree, do steps 3 to 6 in the reply rather than in a
    file: the `for the parent:` item, with the sections, is the record, and the reply's last item.
 2. Read the record. Leave the front matter (`flags`, `commits`, `pending`) and `## Files` alone —

@@ -35,7 +35,7 @@ Built the fill. Nothing committed yet.
 
 ## Decisions
 
-_Choices worth not re-litigating._
+_Choices worth not re-litigating, with the reason inline — including what was rejected and why._
 
 ## Next
 
@@ -54,7 +54,7 @@ flags: []
 
 ## Intent
 
-_What this session was for, and what it found._
+_What this session was for, and what it found. One or two lines._
 
 ## Decisions
 
@@ -62,7 +62,7 @@ _What this session was for, and what it found._
 
 ## Next
 
-_Imperative call to action._
+_Imperative call to action for whoever picks this up. \`None.\` when nothing is owed._
 
 ## Files (1)
 
@@ -131,7 +131,7 @@ describe("applySummary", () => {
 });
 
 describe("needsSummary", () => {
-  const UNWRITTEN = RECORD.replace("- Keep the adapter → **it is cheaper than a rewrite**", "_Choices worth not re-litigating._");
+  const UNWRITTEN = RECORD.replace("- Keep the adapter → **it is cheaper than a rewrite**", "_Choices worth not re-litigating, with the reason inline — including what was rejected and why._");
 
   it("is true only for a record nobody wrote: false once a recap filled it or the session wrote any section", () => {
     expect(needsSummary(UNWRITTEN)).toBe(true);
@@ -174,7 +174,7 @@ describe("summarizeRecord", () => {
   /** A record as `--transcript` first writes it: every section still the hook's placeholder. */
   const UNWRITTEN = RECORD.replace(
     "- Keep the adapter → **it is cheaper than a rewrite**",
-    "_Choices worth not re-litigating._",
+    "_Choices worth not re-litigating, with the reason inline — including what was rejected and why._",
   );
   const REPLY = "TITLE: Model title\n## Intent\nMODEL INTENT\n## Decisions\n- MODEL DECISION\n## Next\n- MODEL NEXT";
   let dir = "";
@@ -200,9 +200,9 @@ describe("summarizeRecord", () => {
     const { attempt, text } = summarizeWhile((before) => {
       handWritten = before
         .replace("date: 2026-09-19\n", 'date: 2026-09-19\ntitle: "Hand title"\n')
-        .replace("_What this session was for, and what it found._", "Hand intent.")
-        .replace("_Choices worth not re-litigating._", "- Hand decision")
-        .replace("_Imperative call to action._", "None.");
+        .replace("_What this session was for, and what it found. One or two lines._", "Hand intent.")
+        .replace("_Choices worth not re-litigating, with the reason inline — including what was rejected and why._", "- Hand decision")
+        .replace("_Imperative call to action for whoever picks this up. `None.` when nothing is owed._", "None.");
       return handWritten;
     });
     expect(attempt).toBe(0);
@@ -213,7 +213,7 @@ describe("summarizeRecord", () => {
   it("drops the whole summary once the session wrote any section while the model ran (#72)", () => {
     let handWritten = "";
     const { attempt, text } = summarizeWhile((before) => {
-      handWritten = before.replace("_What this session was for, and what it found._", "Hand intent.");
+      handWritten = before.replace("_What this session was for, and what it found. One or two lines._", "Hand intent.");
       return handWritten;
     });
     expect(attempt).toBe(0);

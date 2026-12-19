@@ -57,7 +57,7 @@ function commitSession(
 function fakeLedger(
   status,
   output = "",
-  { refresh, files = [] } = {},
+  { refresh, files = [], recordText = "record\n" } = {},
 ) {
   const dir = `${repo}-hooks`;
   mkdirSync(dir, { recursive: true });
@@ -79,7 +79,7 @@ if (args[0] === "--refresh") {
     const record = line.split("\\t")[1];
     if (record) {
       mkdirSync(dirname(record), { recursive: true });
-      writeFileSync(record, "record\\n");
+      writeFileSync(record, ${JSON.stringify(recordText)});
     }
     console.log(line);
   }
@@ -525,6 +525,38 @@ require("node:module").syncBuiltinESMExports();`,
     git("commit", "-q", "-m", "older record", "--", ".claude/ledger/2026-09-27-aaaaaaaa.md");
     const second = commitSession(["mine.txt"], "test: record again", { args: ["--session", "aaaaaaaa"], env: hooks.env });
     expect(second.stdout).toContain("session record: .claude/ledger/2026-09-27-aaaaaaaa.md (updated)");
+  });
+
+  // #87: the record a session's first commit takes along may still hold the template's hints.
+  it("names the sections the committed record still holds as placeholders", () => {
+    writeFileSync(join(repo, "mine.txt"), "changed\n");
+    const recordText = [
+      "---",
+      "id: aaaaaaaa-1111",
+      "---",
+      "",
+      "## Intent",
+      "",
+      "_What this session was for, and what it found. One or two lines._",
+      "",
+      "## Decisions",
+      "",
+      "- kept the old flag",
+      "",
+      "## Next",
+      "",
+      "_Imperative call to action for whoever picks this up. `None.` when nothing is owed._",
+      "",
+    ].join("\n");
+    const hooks = fakeLedger(0, "", { refresh: ["aaaaaaaa-1111\t.claude/ledger/2026-09-27-aaaaaaaa.md"], recordText });
+
+    const result = commitSession(["mine.txt"], "test: record", { args: ["--session", "aaaaaaaa"], env: hooks.env });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      "session record: .claude/ledger/2026-09-27-aaaaaaaa.md (new, written by this commit's refresh; " +
+        "Intent, Next still placeholders: fill them with /handoff and commit the record again)",
+    );
   });
 
   it("carries one trailer per id after a resume", () => {

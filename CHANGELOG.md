@@ -14,6 +14,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - core: `kit tools` tries a release download once more after a network error and names the cause; a bare "fetch failed" on the second download had left ripgrep uninstalled on Windows.
 - session: `git-commit-session` takes the record a conversation wrote before it was forked, rewound or continued in the desktop app as its own, so its files no longer need `--allow-shared`. The earlier id comes from the conversation's own transcript (the lines a fork copies keep it; a continuation summary names its file) and counts only on the same branch; another session's claim still stops the commit (#107).
 - session: a claim from a session with no `Session-Id` commit (files attributed by mtime, commits made by hand) lapses once its branch is merged into `HEAD` or the base branch, or once the branch is gone after a squash merge and its tree holds no edit; it had held for up to 14 days (#116).
+- session: `session-ledger --record` writes the session's record from its live transcript when none exists yet, so `/handoff` and the record step before a first-turn commit fill a record instead of stopping, and the commit no longer takes the template as it is. When a committed record's Intent or Next still holds the template's text, the commit's `session record:` line says so (#87).
+- session: a close-out commit no longer records the question the user just answered as an open Next item: the recap's question counts as open only while no prompt followed it. A placeholder is now told by its exact text, so a Next the session wrote as one italic line is kept rather than refilled from the recap (#111).
 
 ## 2026-12-16 — thirty-second `stable`
 

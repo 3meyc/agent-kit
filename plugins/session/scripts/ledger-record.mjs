@@ -166,6 +166,27 @@ export function renderRecord(r, authored, previous = { files: [], commits: [] })
   return lines.join("\n");
 }
 
+/** Each authored section's placeholder, exactly as `renderRecord` writes it. */
+const PLACEHOLDER_OF = new Map(AUTHORED_SECTIONS.map(([heading, hint]) => [heading, `_${hint}_`]));
+const PLACEHOLDERS = new Set(PLACEHOLDER_OF.values());
+
+/** The trimmed body under `## <heading>`, up to the next `## `; null when the record has no such section. */
+function sectionBody(text, heading) {
+  const at = text.search(new RegExp(`^## ${heading}\\s*$`, "m"));
+  if (at === -1) return null;
+  return text.slice(at).split("\n").slice(1).join("\n").split(/^## /m)[0].trim();
+}
+
+/**
+ * The authored sections that still hold the hook's placeholder, in record order: what a commit
+ * says about a record nobody has filled yet (#87).
+ * @param {string} text The record, with `\n` line ends.
+ * @returns {string[]}
+ */
+export function placeholderSections(text) {
+  return [...PLACEHOLDER_OF].filter(([heading, hint]) => sectionBody(text, heading) === hint).map(([heading]) => heading);
+}
+
 /**
  * Sections a session wrote by hand, plus the H1's title when it carries one. The hook must never
  * overwrite these, so every rewrite reads them back first.
@@ -182,11 +203,10 @@ export function parseAuthoredSections(text) {
   const ALIASES = { "Open threads": "Next", Outcome: "Intent", Result: "Intent" };
   const headings = [...AUTHORED_SECTIONS.map(([h]) => h), ...OPTIONAL_SECTIONS, ...Object.keys(ALIASES)];
   for (const heading of headings) {
-    const at = text.search(new RegExp(`^## ${heading}\\s*$`, "m"));
-    if (at === -1) continue;
-    const body = text.slice(at).split("\n").slice(1).join("\n").split(/^## /m)[0].trim();
-    // A placeholder is the hook's own hint, not something a session wrote.
-    if (!body || /^_.*_$/s.test(body)) continue;
+    const body = sectionBody(text, heading);
+    // A placeholder is the hook's own hint, not something a session wrote. It is told by its exact
+    // text (#111): a session's own one-line italic Next is written. Old headings had other hints.
+    if (!body || PLACEHOLDERS.has(body) || (heading in ALIASES && /^_.*_$/s.test(body))) continue;
     const target = ALIASES[heading] ?? heading;
     // A section still under its current name wins over one carried across from an old name.
     if (!authored.has(target) || heading === target) authored.set(target, body);
@@ -206,16 +226,19 @@ export const RECAP_MARKER = "_(from the session's last recap)_";
  * where the session wrote neither: the recap already says what was done and what is left, and it
  * costs nothing, where the summarizer costs an inference and only sees the transcript. A written
  * section is never touched; a marked one follows the latest recap. The title comes from the
- * recap's first sentence when the record has none, so the index names the session.
- * @param {Map<string, string>} authored @param {{ recap: string, ask?: string | null }} recap
+ * recap's first sentence when the record has none, so the index names the session. The recap's
+ * question is an open item only while no user prompt followed it (`answered`): a close-out commit
+ * runs after the user answered it (#111).
+ * @param {Map<string, string>} authored
+ * @param {{ recap: string, ask?: string | null, answered?: boolean }} recap
  * @returns {Map<string, string>} a new map
  */
-export function fillFromRecap(authored, { recap, ask }) {
+export function fillFromRecap(authored, { recap, ask, answered = false }) {
   const filled = new Map(authored);
   const derived = (heading) => !filled.has(heading) || filled.get(heading).startsWith(RECAP_MARKER);
   if (derived("Intent")) filled.set("Intent", `${RECAP_MARKER}\n${recap.trim()}`);
-  if (derived("Next"))
-    filled.set("Next", `${RECAP_MARKER}\n${ask?.trim() ? `1. Open question at Stop: ${ask.trim()}` : "None."}`);
+  const open = !answered && ask?.trim();
+  if (derived("Next")) filled.set("Next", `${RECAP_MARKER}\n${open ? `1. Open question at Stop: ${ask.trim()}` : "None."}`);
   const title = filled.get("title") ?? sentenceTitle(recap);
   if (title) filled.set("title", title);
   return filled;

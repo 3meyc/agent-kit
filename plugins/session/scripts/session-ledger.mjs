@@ -355,12 +355,12 @@ function readUserBlocks(state, entry, content) {
   for (const block of content) {
     // The summarizer's session is no record: stop at its marker, as reading on could throw.
     if (state.summarizer) return;
-    if (block.type === "text" && !entry.isMeta && !entry.isSidechain) readPrompt(state, block.text);
+    if (block.type === "text" && !entry.isMeta && !entry.isSidechain) readPrompt(state, block.text, entry.timestamp);
     else if (block.type === "tool_result") readToolResult(state, block, entry);
   }
 }
 
-function readPrompt(state, raw) {
+function readPrompt(state, raw, at) {
   const text = conversationText(raw);
   if (!text || text.startsWith("[Request interrupted")) return;
   if (/^This session is being continued from a previous conversation/.test(text)) {
@@ -375,6 +375,7 @@ function readPrompt(state, raw) {
     return;
   }
   state.record.prompts.push(text);
+  if (at && at > (state.record.lastPromptAt ?? "")) state.record.lastPromptAt = at;
 }
 
 function readToolResult(state, block, entry) {
@@ -492,6 +493,8 @@ function finishRecord(state) {
   // readers compute it from git instead (`ledger-claims.mjs`).
   if (record.edited.some((path) => isProcessPath(path))) record.flags.push("process-change");
   if (record.continued) record.flags.unshift("continued");
+  // A prompt after the last recap answered its question: no open item at commit time (#111).
+  if (record.recap && record.lastPromptAt && record.lastPromptAt > record.recap.at) record.recap.answered = true;
   return record;
 }
 
@@ -517,8 +520,10 @@ function emptyRecord(id) {
     /** Matched against the closing message, so they change every turn; rendered only without a Next. */
     phraseFlags: [],
     memoryFiles: new Set(),
-    /** @type {{ at: string, recap: string, ask: string | null } | null} the last `wrap_up` call */
+    /** @type {{ at: string, recap: string, ask: string | null, answered?: boolean } | null} the last `wrap_up` call; `answered` once a prompt followed it */
     recap: null,
+    /** @type {string | null} timestamp of the newest prompt the user typed */
+    lastPromptAt: null,
     commits: [],
     models: new Set(),
     toolCalls: 0,
@@ -801,20 +806,25 @@ function logHosted(record, host) {
   appendHookLog(HOOK_LOG_NAME, [new Date().toISOString(), `no record for ${record.id}: shares the worktree of ${host}`, `root:${ROOT}`].join("\t"), ROOT);
 }
 
-/** @param {string} transcriptPath */
-function refreshRecord(transcriptPath) {
+/**
+ * Write a session's record from its live transcript; the path is null for a session that gets none.
+ * @param {string} transcriptPath @returns {{ id: string, path: string | null }}
+ */
+function recordFromTranscript(transcriptPath) {
   const root = rootOf(transcriptPath);
   const record = parseTranscript(transcriptPath, root);
   // A session sharing another's worktree hands its record's text to its parent instead (#47).
   const hosted = record && record.id === process.env.CLAUDE_CODE_SESSION_ID && hostOf(record, transcriptPath, root);
+  if (!record || isTrivial(record) || !KIT.ledger || hosted) return { id: basename(transcriptPath, ".jsonl"), path: null };
+  return { id: record.id, path: recordRel(writeRecord(record).path) };
+}
+
+/** @param {string} transcriptPath */
+function refreshRecord(transcriptPath) {
   // A session too small for a record still owns its commit: print its id, so the trailer is set.
   // So does every session of a project that keeps no ledger.
-  if (!record || isTrivial(record) || !KIT.ledger || hosted) {
-    console.log(`${basename(transcriptPath, ".jsonl")}\t`);
-    return;
-  }
-  const { path } = writeRecord(record);
-  console.log(`${record.id}\t${recordRel(path)}`);
+  const { id, path } = recordFromTranscript(transcriptPath);
+  console.log(`${id}\t${path ?? ""}`);
 }
 
 /**
@@ -1291,7 +1301,9 @@ function prefixesOrOwn(prefixes) {
 
 /**
  * `--record` prints the path of a session's own record, so a session can write its summary
- * without reconstructing `<date>-<id8>.md` by hand.
+ * without reconstructing `<date>-<id8>.md` by hand. Before the first Stop there is none yet, so it
+ * writes it from the live transcript (#87): `/handoff` and a first-turn commit then fill a record
+ * rather than commit the template.
  */
 function runRecord(args) {
   const prefix = flagOperands(args, "--record")[0] ?? process.env.CLAUDE_CODE_SESSION_ID;
@@ -1301,16 +1313,29 @@ function runRecord(args) {
   }
   const match = recordsFor(prefix.slice(0, 8))[0];
   const host = match ? null : ownHost(prefix);
+  const written = match || host ? null : recordOnDemand(prefix);
   if (match) console.log(recordRel(match.path));
+  else if (written) console.log(written);
   else if (host) {
     console.error(
       `session-ledger --record: this session shares the worktree of ${host.slice(0, 8)} and gets no record here; end its final report with a "for the parent:" item holding the record's title, Intent, Decisions and Next, which the parent writes into its ledger`,
     );
   } else {
     console.error(
-      `session-ledger --record: no record yet for ${prefix.slice(0, 8)}; the Stop hook writes it at the end of the turn, and git-commit-session writes and commits it with this session's next commit`,
+      `session-ledger --record: no record yet for ${prefix.slice(0, 8)}: the session has edited and decided nothing worth one, or the project keeps no ledger`,
     );
   }
+}
+
+/** The record path `--record` just wrote from this checkout's transcript of the session, or null. */
+function recordOnDemand(prefix) {
+  const { paths, foreign } = sessionTranscripts(prefix, transcriptDirs(ROOT));
+  if (foreign) return null;
+  for (const transcriptPath of paths) {
+    const { path } = recordFromTranscript(transcriptPath);
+    if (path) return path;
+  }
+  return null;
 }
 
 /**

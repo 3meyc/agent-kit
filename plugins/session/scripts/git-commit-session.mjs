@@ -6,7 +6,7 @@ import { isatty } from "node:tty";
 import { fileURLToPath } from "node:url";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { escapeRegExp, readKit } from "../lib/kit-config.mjs";
-import { doneMarks } from "./ledger-record.mjs";
+import { doneMarks, placeholderSections } from "./ledger-record.mjs";
 import { recordCommit } from "./preflight.mjs";
 import { isChildSession, parentFilesLine, parentOwned, topLevelSdlc } from "./session-role.mjs";
 
@@ -281,13 +281,23 @@ function changedFiles(paths) {
 /**
  * One line per session record a commit takes along, saying whether the refresh wrote it now. The
  * record is not in the caller's file list (`session-ledger --record` may have just said there is
- * none), so the commit names it instead of adding a file nobody asked about.
+ * none), so the commit names it instead of adding a file nobody asked about. A record whose Intent
+ * or Next still holds the template's placeholder says so (#87): the caller quotes the line, and the
+ * session fills them. Decisions may stay empty: a session may decide nothing.
  * @param {string[]} records
  */
 function recordLines(records) {
   if (records.length === 0) return [];
   const untracked = new Set(statusEntries(records).filter((entry) => entry.code === "??").map((entry) => entry.path));
-  return records.map((path) => `session record: ${path} (${untracked.has(path) ? "new, written by this commit's refresh" : "updated"})`);
+  return records.map((path) => {
+    const state = untracked.has(path) ? "new, written by this commit's refresh" : "updated";
+    const text = existsSync(join(top, path)) ? readFileSync(join(top, path), "utf8").replace(/\r\n/g, "\n") : "";
+    const unfilled = placeholderSections(text).filter((heading) => heading !== "Decisions");
+    const note = unfilled.length
+      ? `; ${unfilled.join(", ")} still placeholders: fill them with /handoff and commit the record again`
+      : "";
+    return `session record: ${path} (${state}${note})`;
+  });
 }
 
 /** @typedef {{ code: string, path: string, from?: string }} StatusEntry `from` only on a rename or copy */

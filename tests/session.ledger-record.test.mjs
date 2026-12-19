@@ -14,6 +14,7 @@ import {
   parseFrontMatter,
   parseNextItems,
   parsePrevious,
+  placeholderSections,
   renderRecord,
   resolveRecordPath,
 } from "../plugins/session/scripts/ledger-record.mjs";
@@ -112,9 +113,26 @@ describe("parseAuthoredSections", () => {
     expect([...authored]).toEqual([["Intent", "Did a thing."]]);
   });
 
+  // #111: a placeholder is the hint's exact text, so a session's own italic line counts as written.
+  it("keeps a section the session wrote as one italic line", () => {
+    const next = "_None open: the close-out triage placed every item (Decisions 4)._";
+    const text = renderRecord(record(), new Map([["Next", next]]));
+    expect(parseAuthoredSections(text).get("Next")).toBe(next);
+  });
+
   it("carries old headings across to their current names", () => {
     const authored = parseAuthoredSections('title: "Old"\n\n## Outcome\n\nDone.\n\n## Open threads\n\nShip it.\n');
     expect(Object.fromEntries(authored)).toEqual({ title: "Old", Intent: "Done.", Next: "Ship it." });
+  });
+});
+
+// #87: what a commit says about a record nobody has filled yet.
+describe("placeholderSections", () => {
+  it("names each section that still holds the hook's placeholder, by its exact text", () => {
+    expect(placeholderSections(renderRecord(record(), new Map()))).toEqual(["Intent", "Decisions", "Next"]);
+    const some = renderRecord(record(), new Map([["Intent", "Did a thing."], ["Next", "_None open._"]]));
+    expect(placeholderSections(some)).toEqual(["Decisions"]);
+    expect(placeholderSections("no sections at all\n")).toEqual([]);
   });
 });
 
@@ -176,6 +194,12 @@ describe("fillFromRecap", () => {
       Decisions: "- kept",
     });
     expect(authored.get("Next")).toContain("old?");
+  });
+
+  // #111: the close-out question the user already answered is no open Next item.
+  it("says None. when a later prompt answered the recap's question", () => {
+    const filled = fillFromRecap(new Map(), { ...recap, answered: true });
+    expect(filled.get("Next")).toBe(`${RECAP_MARKER}\nNone.`);
   });
 
   it("renders a marked section as authored, so a re-render reads it back and fills it again", () => {

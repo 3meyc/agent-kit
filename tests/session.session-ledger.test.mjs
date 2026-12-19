@@ -668,6 +668,19 @@ describe("session-ledger fills placeholders from the session's last wrap_up reca
     expect(existsSync(summarizerRan)).toBe(false);
   });
 
+  // #111: a close-out commit runs after the user answered the recap's question.
+  it("records no open question once a later prompt answered it", () => {
+    writeJsonl(transcript, [
+      prompt(later(1)),
+      edit("mine.md", later(2)),
+      wrapUp("Triage done; ready to land.", "Land on the base with the proposed lanes?", later(3)),
+      { type: "user", timestamp: later(4), sessionId: ID, message: { content: "yes, land it" } },
+    ]);
+    const text = recordText();
+    expect(text).toContain(`## Next\n\n${MARKER}\nNone.\n`);
+    expect(text).not.toContain("Open question at Stop");
+  });
+
   it("keeps a section the session wrote, re-fills a marked one from a newer recap, and says None. without an ask", () => {
     writeJsonl(transcript, [prompt(later(1)), edit("mine.md", later(2)), wrapUp("First recap.", "Go on?", later(3))]);
     const first = recordText();
@@ -1130,6 +1143,42 @@ describe("session-ledger records across trees", () => {
     expect(record).toContain("- mine.md");
     expect(record).not.toContain(".claude/worktrees/");
     expect(record).not.toMatch(/process-change/);
+  });
+});
+
+// #87: a session's first turn has no record until Stop, so `/handoff` had nothing to fill and the
+// first commit took the template's placeholders.
+describe("session-ledger --record before the first Stop", () => {
+  const run = (id) => {
+    const env = { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_CODE_SESSION_ID: id };
+    delete env.CLAUDE_CODE_CHILD_SESSION;
+    return spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), "--record"], {
+      cwd: repo,
+      encoding: "utf8",
+      env,
+    });
+  };
+
+  it("writes the record from the live transcript and prints its path", () => {
+    writeJsonl(join(transcriptDir(), `${ID}.jsonl`), [
+      { type: "user", timestamp: later(0), cwd: repo, sessionId: ID, message: { content: "fix the two config files" } },
+      { ...edit("mine.md", later(1)), cwd: repo },
+    ]);
+    const result = run(ID);
+    const path = result.stdout.trim();
+    expect(path).toMatch(/^\.claude\/ledger\/\d{4}-\d{2}-\d{2}-aaaaaaaa\.md$/);
+    const text = readFileSync(join(repo, path), "utf8");
+    expect(text).toContain("## Intent");
+    expect(text).toContain("- mine.md");
+  });
+
+  it("still says there is no record for a session too small for one", () => {
+    writeJsonl(join(transcriptDir(), `${ID}.jsonl`), [
+      { type: "user", timestamp: later(0), cwd: repo, sessionId: ID, message: { content: "hi" } },
+    ]);
+    const result = run(ID);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("no record yet");
   });
 });
 
