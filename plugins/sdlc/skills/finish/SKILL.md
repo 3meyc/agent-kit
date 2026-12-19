@@ -52,11 +52,12 @@ unfinished work precisely; preserve unrelated edits and report any gate still pe
    Fix a gap here, within scope, before the review.
 4. Run the affected checks through core's check runner (Project bindings: Checks) and commit
    the fixes by the commit flow (Project bindings) as soon as they pass, without asking: the
-   go-ahead for finish covers its fix and archive commits (Project bindings: Commit approval). A preflight that cannot run is reported as pending,
-   never as passed. A sub-session runs `check`, `lint` and the tests that cover the changed
-   files, not the whole suite or the build (Project bindings: Checks), and leaves another
-   session's ledger record, `kit.json` `parentFiles` and top-level `<sdlc>/*.md` files to the
-   parent, listing each edit in its record's `## Next` (Project bindings: Sub-session).
+   go-ahead for finish covers its fix and archive commits (Project bindings: Commit approval).
+   A preflight that cannot run is reported as pending, never as passed. A sub-session runs
+   `check`, `lint` and the tests that cover the changed files, not the whole suite or the build
+   (Project bindings: Checks), and leaves another session's ledger record, `kit.json`
+   `parentFiles` and top-level `<sdlc>/*.md` files to the parent, listing each edit in its
+   record's `## Next` (Project bindings: Sub-session).
 5. A document the intent's Scope excludes, or limits to a note ("a status banner only"), still
    owes the rest: record it as a follow-up (Project bindings: Follow-ups), so the deferred
    rewrite has an owner instead of going stale unnoticed.

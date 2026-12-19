@@ -54,7 +54,7 @@ flowchart BT
 
 | ID | Plugin | Contains |
 | --- | --- | --- |
-| 1 | `core` | Always-on rules (chat output with Mermaid diagrams and text-symbol markers, shell, tooling limits), the `diagrams` skill, `check-runner` and `repo-sweep` agents, edit and shell hooks, `kit doctor`, `/kit-inventory`, `/kit-adopt`, `/change-review`, `/repo-audit`, docs parity check |
+| 1 | `core` | Always-on rules (chat output with Mermaid diagrams and text-symbol markers, shell, writing code, checks through `check-runner`, tooling limits), the `diagrams` skill, `check-runner` and `repo-sweep` agents, edit and shell hooks, `kit doctor`, `/kit-inventory`, `/kit-adopt`, `/change-review`, `/repo-audit`, docs parity check |
 | 2 | `sdlc` | Five `/sdlc:*` skills, `sdlc:simplifier` and `sdlc:verifier` agents |
 | 3 | `session` | Ledger hooks and scripts, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git` with the `git-ops` agent, `/ui-fixes`, worktree set-up and landing, the `evolution` pages |
 | 4 | `svelte` | Svelte 5 conventions |
