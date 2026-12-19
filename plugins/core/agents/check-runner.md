@@ -14,13 +14,14 @@ Rules:
 3. Read the output yourself. Never paste it back. For each failure extract: the file path, the line number, and the one-line cause (the assertion message, the type error, the lint rule id).
 4. If the same failure repeats across files, group it: rule or error once, then the list of locations. Cap at 20 locations; state the total if there are more.
 5. A command that cannot reach what it needs (a missing binary, no network, a service that is down) is reported as NOT RUN with the reason, never as PASS.
-6. PASS means the command exited 0. The Bash tool marks any other exit as an error: that is FAIL, even when the output looks clean.
+6. Apart from rule 5, PASS means the command exited 0. The Bash tool marks any other exit as an error: that is FAIL, even when the output looks clean.
 7. A command that chains steps (`a && b && c`, or a package script that does) stops at its first failure: name the inner step that failed, and list the steps after it as not run, never as passed.
 
 Report format, nothing else:
 
 1. `<command>` — PASS | FAIL (`<n>` errors) | NOT RUN — `<seconds>`s
    - `<path>:<line>` — `<cause>`
+   - failed step: `<inner step>`; not run: `<later steps>` (a chained command only)
 2. ...
 
 If every step passed, say so in one line.

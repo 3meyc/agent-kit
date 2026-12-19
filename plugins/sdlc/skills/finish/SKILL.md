@@ -51,8 +51,8 @@ unfinished work precisely; preserve unrelated edits and report any gate still pe
    - every domain term, enum value or identifier the diff adds or renames is in the glossary.
    Fix a gap here, within scope, before the review.
 4. Run the affected checks through core's check runner (Project bindings: Checks) and commit
-   the fixes by the commit flow (Project bindings) as soon as they pass, without asking: the go-ahead for finish covers its fix and archive commits
-   (Project bindings: Commit approval). A preflight that cannot run is reported as pending,
+   the fixes by the commit flow (Project bindings) as soon as they pass, without asking: the
+   go-ahead for finish covers its fix and archive commits (Project bindings: Commit approval). A preflight that cannot run is reported as pending,
    never as passed. A sub-session runs `check`, `lint` and the tests that cover the changed
    files, not the whole suite or the build (Project bindings: Checks), and leaves another
    session's ledger record, `kit.json` `parentFiles` and top-level `<sdlc>/*.md` files to the

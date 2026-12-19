@@ -32,7 +32,7 @@
 
 ## Checks
 
-1. Run the project's checks (`kit.json` commands and check suites, a build, a test run) through `/core:check` or the `core:check-runner` agent, not in your own shell: only its pass/fail line per step and each failure's `path:line — cause` reach the context. On a failure read the named lines, fix them and re-run through it; one narrowed command (one test file, one file's lint or type check) may run inline when the cause is too thin. A whole suite runs inline only when the agent cannot start or the user asks to see the log; say which.
+1. Run the project's checks (`kit.json` `check`, `lint`, `test`, `build` and check suites) through `/core:check` or the `core:check-runner` agent, not in your own shell: only its pass/fail line per step and each failure's `path:line — cause` reach the context. On a failure read the named lines, fix them and re-run through it; one narrowed command (one test file, one file's lint or type check) may run inline when the cause is too thin. A whole suite runs inline only when the agent cannot start or the user asks to see the log; say which.
 
 ## Tooling limits
 

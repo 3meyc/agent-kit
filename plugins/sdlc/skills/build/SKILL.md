@@ -38,8 +38,8 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 1. Implement the planned outcome within the project's design rules (Project bindings).
    For a bug, first run a reproducing test and observe its expected failure.
 2. Run the step's check and applicable project checks (`kit.json` `commands`) through core's
-   check runner (Project bindings: Checks). Preserve behavioral assertions; explain any correction to an incorrect test. Never weaken a test to
-   pass. A test committed red first stays as committed for the rest of its step: a correction
+   check runner (Project bindings: Checks). Preserve behavioral assertions; explain any
+   correction to an incorrect test. Never weaken a test to pass. A test committed red first stays as committed for the rest of its step: a correction
    to it needs a `FORCED` deviation naming the test and why, which the verifier checks
    against git history.
 3. Retain concise evidence: one line in the plan per step (command → result). Put longer
