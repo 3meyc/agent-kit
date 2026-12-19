@@ -11,6 +11,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - session: `/close-out` and `/close-siblings` run the merged-tree checks through core's check runner, with the same exceptions as sdlc's; a step the runner will not run because it rewrites files (a `lint` that applies fixes) is run inline, its fixes committed, and the checks run again (#109).
 - tests: the core hook tests run with an empty config folder, so a stack plugin enabled in the developer's own user settings no longer fails the session-start tests (#108).
 - ci: `actions/checkout` and `actions/setup-node` move to v7, built for Node 24 (#114).
+- core: `kit tools` tries a release download once more after a network error and names the cause; a bare "fetch failed" on the second download had left ripgrep uninstalled on Windows.
 
 ## 2026-12-16 — thirty-second `stable`
 

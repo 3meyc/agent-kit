@@ -463,3 +463,31 @@ describe("kit tools unpacking", () => {
     assert.equal(tarCommand("darwin", {}, () => true), "tar");
   });
 });
+
+describe("kit tools download", () => {
+  const dead = () => Object.assign(new TypeError("fetch failed"), { cause: new Error("ECONNRESET") });
+
+  it("tries a network error once more, and names the cause when it fails again", async () => {
+    const { download } = await import("../plugins/core/src/tools.mjs");
+    let calls = 0;
+    const flaky = async () => {
+      calls += 1;
+      if (calls === 1) throw dead();
+      return new Response("ok");
+    };
+    assert.equal((await download("https://example.com/a", { fetcher: flaky })).toString(), "ok");
+    assert.equal(calls, 2);
+    await assert.rejects(download("https://example.com/a", { fetcher: async () => { throw dead(); } }), /example\.com\/a: fetch failed \(ECONNRESET\)/);
+  });
+
+  it("does not retry an HTTP status", async () => {
+    const { download } = await import("../plugins/core/src/tools.mjs");
+    let calls = 0;
+    const missing = async () => {
+      calls += 1;
+      return new Response("", { status: 404 });
+    };
+    await assert.rejects(download("https://example.com/a", { fetcher: missing }), /HTTP 404/);
+    assert.equal(calls, 1);
+  });
+});

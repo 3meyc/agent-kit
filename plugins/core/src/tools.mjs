@@ -744,11 +744,25 @@ export function tarCommand(platform = process.platform, env = process.env, exist
   return exists(system) ? system : "tar";
 }
 
-/** @param {string} url */
-async function download(url) {
-  const response = await fetch(url, { redirect: "follow" });
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
+/**
+ * Fetch a release file. A network error (not an HTTP status) is tried once more: a connection kept
+ * from an earlier download can be dead by the time the next one starts. The error names the cause,
+ * which Node's bare "fetch failed" hides. Exported for tests.
+ * @param {string} url @param {{ fetcher?: typeof fetch, tries?: number }} [options]
+ */
+export async function download(url, { fetcher = fetch, tries = 2 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    let response;
+    try {
+      response = await fetcher(url, { redirect: "follow" });
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      if (attempt < tries) continue;
+      const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : "";
+      throw new Error(`${url}: ${error instanceof Error ? error.message : String(error)}${cause}`);
+    }
+    throw new Error(`${url}: HTTP ${response.status}`);
+  }
 }
 
 /** @param {string} dir @param {string} file @returns {string | null} */
