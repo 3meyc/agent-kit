@@ -94,7 +94,10 @@ The sub-sessions ran `check`, `lint` and the tests their changes touched; the st
 whole tree run here, once, after the merges and before § 4's push:
 
 1. **Checks.** The commands in `kit.json` `commands` on the merged tree: `check`, `lint`, the
-   whole `test` suite, and `build`; or the project's own `/check` command when it has one.
+   whole `test` suite, and `build`; or the project's own `/check` command when it has one. They
+   run through the `core` plugin's check runner, with the exceptions `/close-out` § 2 step 3
+   gives (one narrowed command inline; a whole command only when the agent cannot start or the
+   user asks for the log; a step it reports NOT RUN because it rewrites files, inline).
 2. **Main-session preflight.** Each step `preflight status --scope main` lists with commits since
    its last run: `preflight run <id>` when it has a command, else what its description says
    (a docs-review skill, say) over the diff since `git merge-base HEAD <base>`, then

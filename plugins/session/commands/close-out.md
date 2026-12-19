@@ -249,7 +249,13 @@ a file a neighbour touched there is flagged here too.
 3. Run the project's checks on the branch as it will land (after the base is merged in): every
    command in `kit.json` `commands` that CI also runs (`check`, `lint`, `test`, `build`), or the
    project's own `/check` command when it has one, so a failure is caught here rather than on the
-   base. A child session (step 6) runs `check`, `lint` and the tests that cover the files it
+   base. They run through the `core` plugin's check runner (`/core:check` or the
+   `core:check-runner` agent), so only its pass/fail lines and failing `path:line` reach this
+   session: one narrowed command (one test file, one file's lint) inline when a reported cause is
+   too thin to act on, a whole command inline only when that agent cannot start or the user asks
+   for the log, and the resume says which. A step the runner reports NOT RUN because its only
+   form rewrites files (a `lint` that applies fixes) is run inline by this session, its fixes
+   committed through `/git commit`, and the checks run again. A child session (step 6) runs `check`, `lint` and the tests that cover the files it
    changed; its parent runs the whole suite and `build` on the merged tree (`/close-siblings`
    § 3), and the resume names them as deferred to the parent. A failure the session introduced
    is fixed and committed first; one it did not (the base already fails) is named in the resume.
