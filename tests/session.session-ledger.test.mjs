@@ -1542,6 +1542,137 @@ describe("session-ledger --conflicts on sessions whose work already landed", () 
     expect(held.stdout).toContain("ffffffff");
   });
 
+  // #116: a session whose files the ledger attributes by mtime made no `Session-Id` commit; its
+  // branch merged into the base and its worktree is gone, so its claim guards nothing.
+  it("drops the claim of a merged branch that carries no Session-Id commit", () => {
+    const UNTAGGED = "abababab-1111-2222-3333-444444444444";
+    const base = gitIn(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+    writeFileSync(join(repo, "kit.json"), JSON.stringify({ project: "t", ledger: true, baseBranch: base }));
+    writeFileSync(join(repo, "pnpm-lock.yaml"), "base\n");
+    git("add", ".");
+    git(...COMMIT, "-m", "set-up");
+    gitIn(repo, "checkout", "-q", "-b", "claude/mine");
+
+    const tree = join(repo, ".claude", "worktrees", "lock");
+    gitIn(repo, "worktree", "add", "-q", "-b", "claude/lock", tree, base);
+    writeFileSync(join(tree, "pnpm-lock.yaml"), "the other session's lock\n");
+    gitIn(tree, "add", "pnpm-lock.yaml");
+    gitIn(tree, ...COMMIT, "-m", "lock refresh, no trailer");
+    gitIn(repo, "fetch", "-q", ".", `claude/lock:${base}`);
+    gitIn(repo, "worktree", "remove", "--force", tree);
+    transcript(tree, UNTAGGED);
+    record(UNTAGGED, "claude/lock", "pnpm-lock.yaml");
+
+    writeFileSync(join(repo, "pnpm-lock.yaml"), "this session's lock\n");
+    expect(conflicts("pnpm-lock.yaml").status).toBe(0);
+
+    // The same branch, not merged, still claims the path.
+    gitIn(repo, "branch", "-f", base, `${base}~1`);
+    const held = conflicts("pnpm-lock.yaml");
+    expect(held.status).toBe(2);
+    expect(held.stdout).toContain("abababab");
+  });
+
+  it("drops the claim of a squash-merged branch that was deleted with its worktree", () => {
+    const SQUASHED = "acacacac-1111-2222-3333-444444444444";
+    const base = gitIn(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+    writeFileSync(join(repo, "kit.json"), JSON.stringify({ project: "t", ledger: true, baseBranch: base }));
+    writeFileSync(join(repo, "pnpm-lock.yaml"), "base\n");
+    git("add", ".");
+    git(...COMMIT, "-m", "set-up");
+    gitIn(repo, "checkout", "-q", "-b", "claude/mine");
+
+    const tree = join(repo, ".claude", "worktrees", "squashed");
+    gitIn(repo, "worktree", "add", "-q", "-b", "claude/squashed", tree, base);
+    commitAs(tree, SQUASHED, "pnpm-lock.yaml");
+    // A squash merge: one new commit on the base with the branch's tree, none of its commits.
+    const treeId = gitIn(repo, "rev-parse", "claude/squashed^{tree}").stdout.trim();
+    const squash = gitIn(repo, ...COMMIT.slice(0, 6), "commit-tree", treeId, "-p", base, "-m", "squash").stdout.trim();
+    gitIn(repo, "update-ref", `refs/heads/${base}`, squash);
+    gitIn(repo, "worktree", "remove", "--force", tree);
+    gitIn(repo, "branch", "-D", "claude/squashed");
+    transcript(tree, SQUASHED);
+    record(SQUASHED, "claude/squashed", "pnpm-lock.yaml");
+
+    writeFileSync(join(repo, "pnpm-lock.yaml"), "this session's lock\n");
+    expect(conflicts("pnpm-lock.yaml").status).toBe(0);
+  });
+
+  describe("a conversation forked or continued from an earlier session (#107)", () => {
+    const EARLIER = "9a9a9a9a-1111-2222-3333-444444444444";
+    const OTHER = "9b9b9b9b-1111-2222-3333-444444444444";
+    const FORK = "mine0000-1111-2222-3333-444444444444";
+    const branchNow = () => gitIn(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+    const setUp = () => {
+      writeFileSync(join(repo, "forked.md"), "base\n");
+      git("add", ".");
+      git(...COMMIT, "-m", "set-up");
+    };
+    /** The committing session's transcript: `before` lines, then one prompt of its own. */
+    const forkTranscript = (before, ownText = "carry on") => {
+      const branch = branchNow();
+      writeJsonl(join(transcriptDir(), `${FORK}.jsonl`), [
+        ...before.map((line) => ({ cwd: repo, gitBranch: branch, ...line })),
+        { type: "user", timestamp: later(1), cwd: repo, gitBranch: branch, sessionId: FORK, message: { content: ownText } },
+      ]);
+    };
+    const copied = (id) => ({ type: "user", timestamp: later(-600), sessionId: id, message: { content: "earlier work" } });
+
+    it("takes the earlier record whose lines the fork copied as its own", () => {
+      setUp();
+      transcript(repo, EARLIER);
+      record(EARLIER, branchNow(), "forked.md");
+      forkTranscript([copied(EARLIER)]);
+      writeFileSync(join(repo, "forked.md"), "the conversation's edit\n");
+      const result = conflicts("forked.md");
+      expect(result.stdout).toBe("");
+      expect(result.status).toBe(0);
+
+      // Another session's claim on the same path still stops the commit.
+      transcript(repo, OTHER);
+      record(OTHER, branchNow(), "forked.md");
+      const other = conflicts("forked.md");
+      expect(other.status).toBe(2);
+      expect(other.stdout).toContain("9b9b9b9b");
+      expect(other.stdout).not.toContain("9a9a9a9a");
+    });
+
+    it("takes the live session a continued conversation names as its own", () => {
+      setUp();
+      writeJsonl(join(transcriptDir(), `${EARLIER}.jsonl`), [
+        { type: "user", timestamp: later(-900), cwd: repo, gitBranch: branchNow(), sessionId: EARLIER, message: { content: "earlier work on forked.md" } },
+        { ...edit("forked.md", later(-800)), cwd: repo, gitBranch: branchNow(), sessionId: EARLIER },
+      ]);
+      const summary =
+        "This session is being continued from a previous conversation that ran out of context. " +
+        `If you need specific details, read the full transcript at: /tmp/projects/x/${EARLIER}.jsonl`;
+      forkTranscript([], summary);
+      // A second own prompt: the summary alone is no prompt, and a record needs one.
+      const path = join(transcriptDir(), `${FORK}.jsonl`);
+      writeFileSync(
+        path,
+        readFileSync(path, "utf8") +
+          JSON.stringify({ type: "user", timestamp: later(2), cwd: repo, gitBranch: branchNow(), sessionId: FORK, message: { content: "carry on" } }) +
+          "\n",
+      );
+      writeFileSync(join(repo, "forked.md"), "the conversation's edit\n");
+      const result = conflicts("forked.md");
+      expect(result.stdout).toBe("");
+      expect(result.status).toBe(0);
+    });
+
+    it("keeps the claim of an earlier session that ran on another branch", () => {
+      setUp();
+      transcript(repo, EARLIER);
+      record(EARLIER, "claude/elsewhere", "forked.md");
+      forkTranscript([copied(EARLIER)]);
+      writeFileSync(join(repo, "forked.md"), "the conversation's edit\n");
+      const result = conflicts("forked.md");
+      expect(result.status).toBe(2);
+      expect(result.stdout).toContain("9a9a9a9a");
+    });
+  });
+
   // `git-commit-session` fails closed on any exit but 0 or 2, so one hand-typed title in any record
   // used to stop every commit in the checkout with a raw JSON error.
   it("reads a record whose title was typed without quotes", () => {

@@ -33,7 +33,8 @@ import { isChildSession, parentFilesLine, parentOwned, topLevelSdlc } from "./se
  *    one of the paths (it cannot be split per file; a person decides). Skipped without a session id,
  *    with `--no-claims`, and in `--close-ledger` (below). A side session started in its parent's
  *    worktree and that parent are not rivals: neither one's edits stop the other's commit
- *    (`familyTest` in `ledger-claims.mjs`); two side sessions of one parent still are.
+ *    (`familyTest` in `ledger-claims.mjs`); two side sessions of one parent still are. Nor is the
+ *    record a forked or continued conversation wrote under its earlier id on the same branch (#107).
  * 2. `git add -N` for paths git does not know yet, since `--only` rejects an unknown pathspec;
  *    intent-to-add puts no content in the shared index.
  * 3. a held `index.lock` is waited for and retried once, never deleted: it belongs to a live git

@@ -81,13 +81,19 @@ export function latestEdits(sources) {
  * lists no files for a merge commit, so such a claim never closed (c593a7ce: `run-checks.yml`).
  *
  * Landed means: the session ran on another branch than this checkout's (the same branch may be
- * the same working tree, whose uncommitted edits the commit would take), at least one commit
- * carries its `Session-Id` and each of them is in `HEAD` or the base branch, and no tree that may still hold
+ * the same working tree, whose uncommitted edits the commit would take), its work is in `HEAD` or the
+ * base branch, and no tree that may still hold
  * its edits has `path` dirty: the tree the session ran in, whatever branch that tree is on now (a
  * checkout that switched branches carries its dirty files along, and that checkout may be this
  * one), and the worktree now on the session's branch. A tree that is no longer a worktree holds
  * nothing. Without its transcript the session's tree is unknown, so a worktree on its branch keeps
  * the claim even when clean: the edits may sit in a tree that switched away.
+ *
+ * Its work is in: every commit carrying its `Session-Id` is in `HEAD` or the base branch. A session
+ * with no such commit (its files attributed by mtime, its commits made by hand) is judged by its
+ * branch instead (#116): landed once the branch is merged into `HEAD` or the base branch, or once
+ * the branch is gone and its transcript names the tree it ran in (a squash merge whose branch was
+ * deleted: nothing can commit from it, and only that tree can still hold its edits).
  * @param {{ id: string, branch?: string }} record
  * @param {string} path
  * @param {{
@@ -97,8 +103,11 @@ export function latestEdits(sources) {
  *   sessionTree: (id: string) => string | null,
  *   branchTree: (branch: string) => string | null,
  *   dirtyIn: (tree: string) => Set<string> | null,
+ *   branchState?: (branch: string) => "merged" | "gone" | "open",
  * }} git `unmerged`: session ids with a commit reachable neither from `HEAD` nor from the base
- *   branch (work that landed in the base after this branch was cut is landed); `sessionTree`: the tree
+ *   branch (work that landed in the base after this branch was cut is landed); `branchState`: the
+ *   local branch is merged into `HEAD` or the base branch, does not exist, or neither (the default,
+ *   which keeps a claim without `Session-Id` commits); `sessionTree`: the tree
  *   the session's transcript ran in, null when no transcript is found; `branchTree`: the worktree
  *   checked out on that branch, null when none is; `dirtyIn` is null when that tree's status could
  *   not be read, which keeps the claim.
@@ -106,12 +115,16 @@ export function latestEdits(sources) {
 export function landedElsewhere(
   record,
   path,
-  { currentBranch, hasCommits, unmerged, sessionTree, branchTree, dirtyIn },
+  { currentBranch, hasCommits, unmerged, sessionTree, branchTree, dirtyIn, branchState = () => "open" },
 ) {
   const branch = record.branch;
   if (!branch || branch === "unknown" || branch === "HEAD" || branch === currentBranch) return false;
-  if (!hasCommits(record.id) || unmerged.has(record.id)) return false;
+  if (unmerged.has(record.id)) return false;
   const tree = sessionTree(record.id);
+  if (!hasCommits(record.id)) {
+    const state = branchState(branch);
+    if (state === "open" || (state === "gone" && tree === null)) return false;
+  }
   const onBranch = branchTree(branch);
   if (tree === null && onBranch !== null) return false;
   for (const root of new Set([tree, onBranch])) {
@@ -127,15 +140,21 @@ export function landedElsewhere(
  * session that hosts it in a shared worktree, and the sessions it hosts there (`noteHost` in
  * `ledger-utils.mjs`). A side session started in its parent's worktree edits files for the parent,
  * which lands them, so neither one's edits are a rival claim on the other's commit. Two side
- * sessions of one host are not linked: each may commit the other's half-done edit. Pure.
+ * sessions of one host are not linked: each may commit the other's half-done edit. The sessions
+ * the committing one continues are its own too (#107): a conversation forked, rewound or continued
+ * in the desktop app runs under a new id, and its earlier records are the same conversation's work.
+ * Pure.
  * @param {string[]} ownPrefixes the committing session's id prefixes
  * @param {Map<string, string>} hosts hosted session id → host id, as `readHosts` gives them
+ * @param {Iterable<string>} [earlier] ids the committing session continues, on its own branch
+ *   (`continues` of its parsed transcript)
  * @returns {(id: string) => boolean}
  */
-export function familyTest(ownPrefixes, hosts) {
+export function familyTest(ownPrefixes, hosts, earlier = []) {
   const isOwn = (id) => ownPrefixes.some((prefix) => prefix && id.startsWith(prefix));
   const ownHosts = new Set([...hosts].filter(([hosted]) => isOwn(hosted)).map(([, host]) => host));
-  return (id) => !isOwn(id) && (ownHosts.has(id) || isOwn(hosts.get(id) ?? ""));
+  const continued = new Set(earlier);
+  return (id) => !isOwn(id) && (continued.has(id) || ownHosts.has(id) || isOwn(hosts.get(id) ?? ""));
 }
 
 /**

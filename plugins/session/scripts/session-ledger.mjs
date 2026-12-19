@@ -277,6 +277,8 @@ function parseTranscript(transcriptPath, root = ROOT, { foreign = false } = {}) 
     shell: createShellEditTracker(),
     // The summarizer's own `claude -p` session: never a record.
     summarizer: false,
+    /** A line with this session's own id was read: copied lines after it are no fork prefix. */
+    ownLineSeen: false,
   };
 
   // A foreign session's sub-agents ran beside it, so its own tree decides which of their files count.
@@ -305,8 +307,13 @@ function readEntry(state, entry) {
   const { record } = state;
   // A side chat opens as a copy of its parent's transcript under a new id, and the copied lines
   // keep the parent's sessionId: that history is the parent's work, so the fork must not claim it.
-  // Sub-agent lines carry their parent's id, which is this file's, and stay.
-  if (entry.sessionId && entry.sessionId !== record.id) return;
+  // Sub-agent lines carry their parent's id, which is this file's, and stay. The ids of those
+  // copied lines, before this session's first own line, are the conversation it continues (#107).
+  if (entry.sessionId && entry.sessionId !== record.id) {
+    if (!state.ownLineSeen) record.continues.add(entry.sessionId);
+    return;
+  }
+  if (entry.sessionId) state.ownLineSeen = true;
   noteEntryTime(record, entry);
   // A turn run from another tree is that tree's work, recorded by the hook that runs there. A
   // session that enters a worktree and later leaves it (or removes it) would otherwise have this
@@ -358,6 +365,9 @@ function readPrompt(state, raw) {
   if (!text || text.startsWith("[Request interrupted")) return;
   if (/^This session is being continued from a previous conversation/.test(text)) {
     state.record.continued = true;
+    // The summary names the earlier conversation's transcript file: that session is this one's past.
+    const earlier = text.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl/);
+    if (earlier && earlier[1] !== state.record.id) state.record.continues.add(earlier[1]);
     return;
   }
   if (text.includes(SUMMARIZER_MARKER)) {
@@ -492,6 +502,8 @@ function emptyRecord(id) {
     ended: null,
     branch: null,
     continued: false,
+    /** @type {Set<string>} earlier sessions this conversation continues (a fork's copied lines, a continuation summary); never rendered */
+    continues: new Set(),
     compactions: 0,
     prompts: [],
     decisions: [],
@@ -915,16 +927,28 @@ function printConflicts(ownPrefixes, paths, allowed) {
     if (!meta?.id) continue;
     records.push({ ...meta, day: name.slice(0, 10), mtimeMs: statSync(file).mtimeMs });
   }
+  const parsed = new Map();
+  const parse = (path, foreign = false) => {
+    if (!parsed.has(path)) parsed.set(path, parseQuietly(path, { foreign }));
+    return parsed.get(path);
+  };
   const listed = (path, foreign = false) => ({
     id: basename(path, ".jsonl"),
+    path,
     mtimeMs: statSync(path).mtimeMs,
-    editedAt: () => parseQuietly(path, { foreign })?.editedAt ?? null,
+    editedAt: () => parse(path, foreign)?.editedAt ?? null,
   });
   const transcripts = listTranscripts().map((path) => listed(path));
+  /** @type {{ continues: Set<string>, branch: string | null }[]} */
+  const ownRecords = [];
   // A committing session from another checkout: its edits here are what a later edit is judged by.
   for (const prefix of ownPrefixes) {
     const { paths: own, foreign } = sessionTranscripts(prefix, [TRANSCRIPT_DIR]);
     if (foreign) transcripts.push(...own.map((path) => listed(path, true)));
+    for (const path of own) {
+      const record = parse(path, foreign);
+      if (record) ownRecords.push(record);
+    }
     ownHost(prefix);
   }
   const claims = collectClaims({
@@ -936,11 +960,34 @@ function printConflicts(ownPrefixes, paths, allowed) {
     lastCommitSec,
     landed: landedTest(),
     dirty,
-    family: familyTest(ownPrefixes, readHosts(ROOT)),
+    family: familyTest(ownPrefixes, readHosts(ROOT), continuedHere(ownRecords, records, transcripts, parse)),
   });
   const shared = sharedPaths(paths, claims, dirty, allowed);
   for (const line of formatShared(shared)) console.log(line);
   if (shared.length) process.exitCode = 2;
+}
+
+/**
+ * The earlier sessions the committing one continues (#107) that ran on its own branch: a fork,
+ * rewind or continuation of the same conversation in this tree. An earlier session on another
+ * branch worked elsewhere, so its claim stays. Its branch comes from its record, else its transcript;
+ * one with neither known is taken as the same conversation's.
+ * @param {{ continues: Set<string>, branch: string | null }[]} ownRecords the committing session's parsed transcripts
+ * @param {{ id: string, branch?: string }[]} records @param {{ id: string, path: string }[]} transcripts
+ * @param {(path: string) => { branch: string | null } | null} parse
+ */
+function continuedHere(ownRecords, records, transcripts, parse) {
+  const here = new Set();
+  for (const own of ownRecords) {
+    const branch = own.branch ?? (gitText(["rev-parse", "--abbrev-ref", "HEAD"])?.trim() || null);
+    for (const id of own.continues) {
+      const listed = transcripts.find((transcript) => transcript.id === id);
+      const earlierBranch =
+        records.find((record) => record.id === id)?.branch ?? (listed ? parse(listed.path)?.branch : null) ?? null;
+      if (earlierBranch === null || branch === null || earlierBranch === branch) here.add(id);
+    }
+  }
+  return here;
 }
 
 /** Git output, or null when the command fails. */
@@ -983,7 +1030,20 @@ function landedTest() {
     const transcripts = transcriptsById(transcriptDirs(main));
     const treeOf = new Map();
     const dirtyByTree = new Map();
+    const stateOf = new Map();
     return {
+      // #116: a session with no `Session-Id` commit is judged by its branch.
+      branchState: (branch) => {
+        if (!stateOf.has(branch)) {
+          const ref = `refs/heads/${branch}`;
+          let state = "open";
+          if (gitText(["rev-parse", "--verify", "--quiet", ref]) === null) state = "gone";
+          else if (["HEAD", ...bases].some((into) => gitText(["merge-base", "--is-ancestor", ref, into]) !== null))
+            state = "merged";
+          stateOf.set(branch, state);
+        }
+        return stateOf.get(branch);
+      },
       currentBranch: gitText(["rev-parse", "--abbrev-ref", "HEAD"])?.trim() || null,
       hasCommits: (id) => facts().commitsBySession.has(id),
       unmerged: new Set(parseCommitLog(outside).commitsBySession.keys()),

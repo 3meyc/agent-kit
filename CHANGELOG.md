@@ -12,6 +12,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - tests: the core hook tests run with an empty config folder, so a stack plugin enabled in the developer's own user settings no longer fails the session-start tests (#108).
 - ci: `actions/checkout` and `actions/setup-node` move to v7, built for Node 24 (#114).
 - core: `kit tools` tries a release download once more after a network error and names the cause; a bare "fetch failed" on the second download had left ripgrep uninstalled on Windows.
+- session: `git-commit-session` takes the record a conversation wrote before it was forked, rewound or continued in the desktop app as its own, so its files no longer need `--allow-shared`. The earlier id comes from the conversation's own transcript (the lines a fork copies keep it; a continuation summary names its file) and counts only on the same branch; another session's claim still stops the commit (#107).
+- session: a claim from a session with no `Session-Id` commit (files attributed by mtime, commits made by hand) lapses once its branch is merged into `HEAD` or the base branch, or once the branch is gone after a squash merge and its tree holds no edit; it had held for up to 14 days (#116).
 
 ## 2026-12-16 — thirty-second `stable`
 

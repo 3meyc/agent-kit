@@ -188,6 +188,14 @@ describe("familyTest", () => {
     expect(familyTest(["host"], new Map([["host", "host"]]))("host")).toBe(false);
     expect(familyTest([""], hosts)("host")).toBe(false);
   });
+
+  // #107: a forked or continued conversation's earlier sessions are its own.
+  it("links the earlier sessions the committing one continues, and only those", () => {
+    const family = familyTest(["fork"], new Map(), ["earlier-1"]);
+    expect(family("earlier-1")).toBe(true);
+    expect(family("stranger")).toBe(false);
+    expect(familyTest(["earlier-1"], new Map(), ["earlier-1"])("earlier-1")).toBe(false);
+  });
 });
 
 describe("parseCommitLog", () => {
@@ -383,6 +391,27 @@ describe("claims of sessions whose work already landed", () => {
   it("keeps the claim of a session with no commits, whose edits no commit holds", () => {
     const record = { ...merged, id: "no-commits" };
     expect(collectClaims(input([record]))).toHaveLength(1);
+  });
+
+  // #116: a session with no `Session-Id` commit is judged by its branch.
+  it("drops the claim of a session with no commits once its branch is merged", () => {
+    const record = { ...merged, id: "no-commits" };
+    expect(collectClaims(input([record], { ...facts, branchState: () => "merged" }))).toEqual([]);
+    expect(collectClaims(input([record], { ...facts, branchState: () => "open" }))).toHaveLength(1);
+  });
+
+  it("drops it once its branch is gone and its tree is known and clean, never with the tree unknown", () => {
+    const record = { ...merged, id: "no-commits" };
+    expect(collectClaims(input([record], { ...facts, branchState: () => "gone" }))).toEqual([]);
+    const unknown = { ...facts, branchState: () => "gone", sessionTree: () => null };
+    expect(collectClaims(input([record], unknown))).toHaveLength(1);
+    const dirty = { ...facts, branchState: () => "gone", dirtyIn: dirtyOnly(facts.sessionTree()) };
+    expect(collectClaims(input([record], dirty))).toHaveLength(1);
+  });
+
+  it("keeps a merged-branch session's claim while another ref holds one of its commits", () => {
+    const record = { ...merged, id: "unmerged-session" };
+    expect(collectClaims(input([record], { ...facts, branchState: () => "merged" }))).toHaveLength(1);
   });
 
   it("keeps the claim of a session on this checkout's branch, which may share this working tree", () => {
