@@ -194,7 +194,7 @@ revision, and record what it reported. A skill that fails or cannot run leaves t
 A skill whose `description` says `Main session only.` runs once, in the parent, on the merged
 tree: a wide audit or a docs review against the item base, which each sub-session would otherwise
 repeat on overlapping diffs. In a sub-session (Project bindings) it is skipped, not pending: record
-`deferred to the parent: <skill>` in the plan's Review. The parent's `/close-siblings` § 3 runs it
+`deferred to the parent: <skill>` in the plan's Review. The parent's `/close-siblings` runs it in its Check
 against the merge base of its branch and its base; in a session with no parent the point runs it
 as usual. A per-commit audit (`commands.commitAudit`) stays in every session.
 

@@ -407,7 +407,7 @@ export function hostedRules(host) {
     `This session shares the worktree of session ${host.slice(0, 8)}, which owns its \`.claude/\`: the Stop hook`,
     "writes no ledger record for it. End your final report with a `for the parent:` item holding the record's",
     "text — title, ## Intent, ## Decisions (rejected approaches too), ## Next (each item opens with its entry",
-    "point); the parent writes the record from it (/close-siblings § 2 step 4, /close-out § 1).",
+    "point); the parent writes the record from it (/close-siblings after its merges, /close-out in its Main-session steps).",
   ];
 }
 
