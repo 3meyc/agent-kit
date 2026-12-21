@@ -38,17 +38,42 @@ export function section(text, heading) {
   return lines.slice(start, end).join("\n");
 }
 
+/**
+ * The text between a file's `# ` title and its first `## ` heading: the definitions every section
+ * of that file uses (`<base>`, "the report"), printed once before its first section. Null when empty.
+ */
+export function preamble(text) {
+  const lines = text.split("\n");
+  const first = lines.findIndex((line) => line.startsWith("## "));
+  const body = lines
+    .slice(0, first < 0 ? lines.length : first)
+    .filter((line) => !line.startsWith("# "))
+    .join("\n")
+    .trim();
+  return body || null;
+}
+
 /** @param {string[]} names @param {string} [root] @returns {{ text: string, unknown: string[], missing: string[] }} */
 export function render(names, root = PLUGIN_ROOT) {
   const unknown = names.filter((name) => !Object.hasOwn(SECTIONS, name));
   const missing = [];
   const parts = [];
+  const introduced = new Set();
   for (const name of names) {
     if (!Object.hasOwn(SECTIONS, name)) continue;
     const [file, heading] = SECTIONS[name];
-    const body = section(readFileSync(join(root, file), "utf8"), heading);
-    if (body === null) missing.push(name);
-    else parts.push(body);
+    const text = readFileSync(join(root, file), "utf8");
+    const body = section(text, heading);
+    if (body === null) {
+      missing.push(name);
+      continue;
+    }
+    if (!introduced.has(file)) {
+      introduced.add(file);
+      const intro = preamble(text);
+      if (intro) parts.push(intro);
+    }
+    parts.push(body);
   }
   return { text: parts.join("\n\n"), unknown, missing };
 }

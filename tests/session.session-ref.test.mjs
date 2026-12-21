@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { main, render, section, SECTIONS } from "../plugins/session/scripts/session-ref.mjs";
+import { main, preamble, render, section, SECTIONS } from "../plugins/session/scripts/session-ref.mjs";
 import { REF_LINE } from "./session/loaded-command.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -58,6 +58,16 @@ test("a section ends at the next heading and keeps the asked order", () => {
   assert.equal(section(text, "C"), null);
   const { text: out } = render(["triage", "child"]);
   assert.ok(out.indexOf("## Triage") < out.indexOf("## Child or top-level"));
+});
+
+test("the reference's definitions print once, before its first section", () => {
+  assert.equal(preamble("# T\n\nDefs here.\n\n## A\n\none\n"), "Defs here.");
+  assert.equal(preamble("# T\n\n## A\n"), null);
+  const text = render(["landing", "triage", "tools"]).text.replace(/[ \n]+/g, " ");
+  const defs = text.indexOf("`<base>` is the branch the work lands on");
+  assert.ok(defs >= 0 && defs < text.indexOf("## Landing"), "definitions come first");
+  assert.equal(text.split("`<base>` is the branch the work lands on").length, 2, "printed once");
+  assert.doesNotMatch(render(["landing"]).text, /^# /m);
 });
 
 test("an unknown name exits 2 and names the known ones", () => {

@@ -1,11 +1,12 @@
 # Closing procedures
 
-The procedures the closing commands share, each written once. A command prints the sections it
-follows when it loads (`session-ref <names>`, see `scripts/session-ref.mjs`) and cites them by
-name; desktop-app tools go by their short names from `host-tools.md` (Host tools): Child or top-level, Landing, Push, CI wait, Close list, Triage, Backlog file, Follow-up
-sessions, Working together. `<base>` is the branch the work lands on, `<sdlc>` and `<ledger>` the
-`kit.json` `paths.sdlc` and `paths.ledger`; "the report" is the command's resume or closing report,
-and "the question" its one closing question.
+The procedures the closing commands share, each written once (`references/closing.md` in the
+session plugin). A command prints the sections it follows when it loads (`scripts/session-ref.mjs
+<names>`, which prints these lines first) and cites them by name: Child or top-level, Landing,
+Push, CI wait, Close list, Triage, Backlog file, Follow-up sessions, Working together.
+Desktop-app tools go by their short names (Host tools). In every section, `<base>` is the branch
+the work lands on; `<sdlc>` and `<ledger>` are `kit.json` `paths.sdlc` and `paths.ledger`; "the
+report" is the command's resume or closing report, and "the question" its one closing question.
 
 ## Child or top-level
 
