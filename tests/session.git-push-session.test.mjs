@@ -91,7 +91,7 @@ test("pushes a named branch that is not checked out, and sets its upstream", () 
   assert.equal(gitIn(remote, "rev-parse", "--verify", "--quiet", "refs/heads/feat/z").status, 1);
 });
 
-test("takes one existing local branch name and nothing else, so a wildcard rule passes nothing more", () => {
+test("takes one existing local branch name and refuses every other argument of its own", () => {
   gitIn(repo, "branch", "feat/y", "main");
   const refused = [["--force"], ["-f"], ["+main"], ["main:main"], ["origin", "main"], ["feat/y", "--force"], ["no-such-branch"]];
   for (const args of refused) {

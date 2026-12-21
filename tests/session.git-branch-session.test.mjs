@@ -1,7 +1,8 @@
 // `git-branch-session`: the branch create and rename `/git` pre-approves. A permission rule's `*`
 // matches any text, so `Bash(git branch -m *)` also passes `--force` and `Bash(git branch * origin/*)`
-// passes `git branch -D x origin/y`; this command checks its own arguments, so its wildcard rule
-// passes nothing more. It never deletes, never forces and never switches branches.
+// passes `git branch -D x origin/y`; this command refuses unexpected arguments of its own (what
+// the matcher does with a chained second command is docs/spikes.md S12). It never deletes, never
+// forces and never switches branches.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

@@ -2,8 +2,9 @@
  * `git-branch-session`: create or rename a branch, never forced, never deleting, never switching.
  * `/git` pre-approves this command instead of `git branch`: a permission rule's `*` matches any
  * text, so `Bash(git branch -m *)` also passes `--force` and `Bash(git branch * origin/*)` passes
- * `git branch -D x origin/y`. This command's own rule may be a wildcard because it checks its
- * arguments before git runs.
+ * `git branch -D x origin/y`. This command refuses any argument of its own it does not expect
+ * before git runs; whether the permission matcher also stops a second command chained after it is
+ * unverified (docs/spikes.md S12).
  *
  *   git-branch-session create <name> <start>   # a new branch at <start>, without switching to it
  *   git-branch-session rename <name>           # rename the current branch

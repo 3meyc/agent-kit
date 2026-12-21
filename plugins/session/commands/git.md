@@ -80,7 +80,9 @@ text; the script refuses one that would rewrite another session's commit or push
 Pre-approved git writes are `git-push-session`, `git-branch-session`, and `git pull --ff-only` and
 `git fetch origin` exactly as written (a `+` refspec after either would overwrite a local branch). A wildcard rule on `git push` or `git branch` would also pass `--force`, a `+`
 refspec or `git branch -D` (a `*` in a permission rule matches any text), so both go through
-commands that check their own arguments before git runs. `git-push-session [<branch>]` pushes the
+commands that refuse any argument of their own they do not expect before git runs. That guards
+only their own arguments: whether these rules reach this forked agent at all, and whether the
+matcher stops a second command chained after one, are unverified (docs/spikes.md S12). `git-push-session [<branch>]` pushes the
 current branch, or the one local branch it names, to its upstream (setting one on `origin` when
 there is none) and never forces. `git-branch-session create <name> <start>` makes a branch at
 `<start>` without switching to it, and `git-branch-session rename <name>` renames the current one;

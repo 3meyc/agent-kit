@@ -1,9 +1,10 @@
 /**
  * `git-push-session`: push a branch, never forced. `/git` pre-approves this command instead of
  * `git push`: a permission rule's `*` matches any text, so no rule can allow
- * `git push -u origin <branch>` without also allowing `--force` or a `+` refspec. This command's
- * own rule may be a wildcard because the command guards its arguments: at most one, and only the
- * name of an existing local branch, so `--force`, `+main` or a refspec is refused before git runs.
+ * `git push -u origin <branch>` without also allowing `--force` or a `+` refspec. This command
+ * guards its own arguments: at most one, and only the name of an existing local branch, so
+ * `--force`, `+main` or a refspec is refused before git runs. Whether the permission matcher also
+ * stops a second command chained after it is unverified (docs/spikes.md S12).
  *
  *   git-push-session            # push the current branch to its upstream, or set one on origin
  *   git-push-session <branch>   # the same for a local branch, checked out or not
