@@ -1293,18 +1293,30 @@ export function integrateBranches(me, all, named) {
 function integrateOne(dir, branch, kit) {
   const commits = countRange(`HEAD..${branch}`, dir) ?? 0;
   const env = { ...process.env, GIT_MERGE_AUTOEDIT: "no", GIT_TERMINAL_PROMPT: "0" };
-  const merged = spawnSync("git", ["merge", "--no-ff", "--no-edit", "-m", `integrate ${branch}`, branch], { cwd: dir, encoding: "utf8", env });
+  const options = { cwd: dir, encoding: /** @type {const} */ ("utf8"), env, timeout: INTEGRATE_GIT_TIMEOUT_MS };
+  // These merge commits live only in the throwaway tree: nothing pushes them, no branch points at
+  // them, and `--clean` deletes them. The project's commit hooks and signing guard commits that
+  // will be shared, so skipping them here bypasses no guard; a commit-msg hook that rejects
+  // "integrate <branch>" would otherwise leave every branch out (J6).
+  const quiet = ["-c", "commit.gpgsign=false"];
+  const merged = spawnSync("git", [...quiet, "merge", "--no-verify", "--no-ff", "--no-edit", "-m", `integrate ${branch}`, branch], options);
   if (merged.status === 0) return { ok: true, commits };
   const conflicted = (gitOut(["diff", "--name-only", "--diff-filter=U", "-z"], dir) ?? "").split("\0").filter(Boolean);
+  let why = conflicted.length
+    ? `conflicts with what was merged before it: ${conflicted.join(", ")}`
+    : `merge failed: ${(merged.stderr || merged.stdout || merged.error?.message || "").trim().split("\n")[0]}`;
   if (conflicted.length && conflicted.every((path) => path === `${kit.paths.ledger}/INDEX.md`)) {
-    regenerateLedgerIndex(dir, conflicted[0], false);
-    const concluded = spawnSync("git", ["commit", "--no-edit"], { cwd: dir, encoding: "utf8", env });
-    if (concluded.status === 0) return { ok: true, commits };
+    const error = regenerateLedgerIndex(dir, conflicted[0], false);
+    const concluded = error ? null : spawnSync("git", [...quiet, "commit", "--no-verify", "--no-edit"], options);
+    if (concluded?.status === 0) return { ok: true, commits };
+    why = error ? `the ledger index could not be rebuilt: ${error}` : `the merge could not be concluded: ${(concluded?.stderr || "").trim().split("\n")[0]}`;
   }
-  spawnSync("git", ["merge", "--abort"], { cwd: dir, encoding: "utf8" });
-  if (conflicted.length) return { ok: false, why: `conflicts with what was merged before it: ${conflicted.join(", ")}` };
-  return { ok: false, why: `merge failed: ${(merged.stderr || merged.stdout).trim().split("\n")[0]}` };
+  spawnSync("git", ["merge", "--abort"], options);
+  return { ok: false, why };
 }
+
+/** How long one git merge or commit in the integration tree may take. */
+const INTEGRATE_GIT_TIMEOUT_MS = 120_000;
 
 /**
  * A mid-flight integration run (#91): the sub-sessions' current tips merged into a throwaway,
@@ -1328,21 +1340,38 @@ function cmdIntegrate({ args, values, cwd }) {
     rmSync(dir, { recursive: true, force: true });
     fail(`could not make the integration tree: ${added.err}`);
   }
-  writeFileSync(join(gitOut(["rev-parse", "--path-format=absolute", "--git-dir"], dir) ?? dir, INTEGRATE_MARK), `${onto}\n`);
-  console.log(`integrate: a throwaway tree at ${dir}, detached at ${onto} (${start.slice(0, 7)}); no branch is moved`);
-  const kit = kitOf(dir);
   const left = [];
-  for (const branch of branches) {
-    const result = integrateOne(dir, branch, kit);
-    if (result.ok) console.log(`✓ ${branch} merged (${result.commits} commit(s))`);
-    else {
-      left.push(branch);
-      console.log(`✗ ${branch} left out: ${result.why}`);
+  // Until the "next:" line the tree is half made: any failure removes it, never leaving one that
+  // holds a merge in progress or that `--clean` would refuse for want of its mark (J7).
+  let ready = false;
+  let failure = "";
+  try {
+    const gitDir = gitOut(["rev-parse", "--path-format=absolute", "--git-dir"], dir);
+    if (!gitDir) throw new Error(`no git folder for ${dir}`);
+    writeFileSync(join(gitDir, INTEGRATE_MARK), `${onto}\n`);
+    console.log(`integrate: a throwaway tree at ${dir}, detached at ${onto} (${start.slice(0, 7)}); no branch is moved`);
+    const kit = kitOf(dir);
+    for (const branch of branches) {
+      const result = integrateOne(dir, branch, kit);
+      if (result.ok) console.log(`✓ ${branch} merged (${result.commits} commit(s))`);
+      else {
+        left.push(branch);
+        console.log(`✗ ${branch} left out: ${result.why}`);
+      }
+    }
+    // A fresh tree has no dependencies; the checks need them.
+    const nodeModulesMissing = existsSync(join(dir, "package.json")) && !existsSync(join(dir, "node_modules"));
+    installAfterAdopt(adoptInstallPlan({ changed: [], nodeModulesMissing, install: readKit(dir).commands.install }), dir);
+    ready = true;
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (!ready) {
+      rmSync(dir, { recursive: true, force: true });
+      git(["worktree", "prune"], cwd);
     }
   }
-  // A fresh tree has no dependencies; the checks need them.
-  const nodeModulesMissing = existsSync(join(dir, "package.json")) && !existsSync(join(dir, "node_modules"));
-  installAfterAdopt(adoptInstallPlan({ changed: [], nodeModulesMissing, install: readKit(dir).commands.install }), dir);
+  if (!ready) fail(`integrate stopped (${failure}); its tree at ${dir} is removed and no branch moved`);
   console.log(
     `next: run the project's checks in ${dir} through the check runner (it runs from the folder its caller names), then \`worktree-flow integrate --clean ${dir}\``,
   );
@@ -1350,14 +1379,23 @@ function cmdIntegrate({ args, values, cwd }) {
   return undefined;
 }
 
-/** Delete a tree `integrate` made (its mark says so) and prune git's record of it; anything else is refused. */
+/**
+ * Delete a tree `integrate` made and prune git's record of it. The path must resolve to that tree's
+ * own top level (not a folder inside it) and carry the mark; a symlink is followed to the tree it
+ * names, which is what gets deleted (J8). Anything else is refused.
+ */
 function cleanIntegration(dir, cwd) {
-  const gitDir = existsSync(dir) ? gitOut(["rev-parse", "--path-format=absolute", "--git-dir"], dir) : null;
-  if (!gitDir || !existsSync(join(gitDir, INTEGRATE_MARK))) fail(`${dir} is not a tree worktree-flow integrate made; nothing removed`);
+  const refuse = () => fail(`${dir} is not a tree worktree-flow integrate made; nothing removed`);
+  if (!existsSync(dir)) refuse();
+  const real = realpathSync.native(dir);
+  const top = gitOut(["rev-parse", "--show-toplevel"], real);
+  const gitDir = gitOut(["rev-parse", "--path-format=absolute", "--git-dir"], real);
+  if (!top || !gitDir || realpathSync.native(top) !== real || !existsSync(join(gitDir, INTEGRATE_MARK))) refuse();
   // Our own temporary folder, build output and all: deleted as a folder, then git forgets it.
-  rmSync(dir, { recursive: true, force: true });
-  git(["worktree", "prune"], cwd);
-  console.log(`integrate: removed ${dir}; no branch was moved`);
+  rmSync(real, { recursive: true, force: true });
+  const pruned = git(["worktree", "prune"], cwd);
+  if (!pruned.ok) fail(`removed ${real}, but git worktree prune failed: ${pruned.err}`);
+  console.log(`integrate: removed ${real}; no branch was moved`);
 }
 
 /**

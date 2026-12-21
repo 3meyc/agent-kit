@@ -1597,8 +1597,9 @@ if (isDirectRun(import.meta.url)) {
   main().catch((error) => {
     if (process.argv.includes("--backfill")) throw error;
     // A commit waits on these answers: a crash that looked like "no shared paths" would let it through,
-    // and a missing refresh would commit without its trailer.
-    if (process.argv.includes("--conflicts") || process.argv.includes("--refresh")) {
+    // and a missing refresh would commit without its trailer. A silent --index would let
+    // `worktree-flow regenerate` stage this branch's side of the index as rebuilt.
+    if (process.argv.includes("--conflicts") || process.argv.includes("--refresh") || process.argv.includes("--index")) {
       console.error(`session-ledger: ${error?.message ?? error}`);
       process.exitCode = 1;
     }

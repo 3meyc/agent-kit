@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "./session/vitest-compat.mjs";
@@ -1369,6 +1369,62 @@ describe("worktree-flow integrate", () => {
     expect(existsSync(dir)).toBe(false);
     expect(git(parent, "worktree", "list").stdout).not.toContain(dir);
     expect(refs(parent)).toBe(before);
+  });
+
+  // J6: the throwaway merges are never shared, so the project's commit hooks do not run on them.
+  it("merges past a commit-msg hook that would reject its messages", { skip: process.platform === "win32" }, () => {
+    const parent = join(root, "parent");
+    const hooks = join(root, "hooks");
+    mkdirSync(hooks, { recursive: true });
+    writeFileSync(join(hooks, "commit-msg"), '#!/bin/sh\ngrep -q "^integrate" "$1" && { echo "no integrate commits" >&2; exit 1; }\nexit 0\n', { mode: 0o755 });
+    git(parent, "config", "core.hooksPath", hooks);
+    try {
+      const run = flow(parent, "integrate", "claude/a", "claude/b");
+      expect(run.stdout).toContain("✓ claude/a merged");
+      expect(run.stdout).toContain("✓ claude/b merged");
+      expect(run.status).toBe(0);
+      const dir = run.stdout.match(/a throwaway tree at (.+?), detached/)?.[1];
+      expect(flow(parent, "integrate", "--clean", dir).status).toBe(0);
+    } finally {
+      git(parent, "config", "--unset", "core.hooksPath");
+    }
+  });
+
+  // J7: a failure mid-merge leaves no merge in progress; the tree is still made and named.
+  it("leaves a branch out, with no merge in progress, when the ledger index cannot be rebuilt", () => {
+    const parent = join(root, "parent");
+    const main = join(root, "main");
+    for (const name of ["x", "y"]) git(main, "worktree", "add", "-q", "-b", `claude/${name}`, join(root, name), "claude/parent");
+    commit(join(root, "x"), ".claude/ledger/INDEX.md", "# Session ledger\n\nx\n");
+    // A record whose front matter the index cannot read: the rebuild fails.
+    commit(join(root, "y"), ".claude/ledger/2026-12-20-dddddddd.md", "---\nid: dddddddd\ndate: 2026-12-20\nedited: [broken\n---\n");
+    commit(join(root, "y"), ".claude/ledger/INDEX.md", "# Session ledger\n\ny\n");
+    const run = flow(parent, "integrate", "claude/x", "claude/y");
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("✓ claude/x merged");
+    expect(run.stdout).toContain("✗ claude/y left out: the ledger index could not be rebuilt");
+    expect(run.stdout).toContain("next: run the project's checks");
+    const dir = run.stdout.match(/a throwaway tree at (.+?), detached/)?.[1];
+    expect(git(dir, "rev-parse", "-q", "--verify", "MERGE_HEAD").status).not.toBe(0);
+    expect(git(dir, "status", "--porcelain").stdout).toBe("");
+    expect(flow(parent, "integrate", "--clean", dir).status).toBe(0);
+  });
+
+  // J8: --clean deletes only the tree itself, found through a symlink too, and says what it deleted.
+  it("refuses a folder inside the tree, and follows a symlink to the tree it names", { skip: process.platform === "win32" }, () => {
+    const parent = join(root, "parent");
+    const run = flow(parent, "integrate", "claude/a");
+    const dir = run.stdout.match(/a throwaway tree at (.+?), detached/)?.[1];
+    mkdirSync(join(dir, "sub"), { recursive: true });
+    expect(flow(parent, "integrate", "--clean", join(dir, "sub")).stderr).toContain("is not a tree worktree-flow integrate made");
+    expect(existsSync(join(dir, "a.txt"))).toBe(true);
+    const link = join(root, "link-to-tree");
+    symlinkSync(dir, link);
+    const cleaned = flow(parent, "integrate", "--clean", link);
+    expect(cleaned.status).toBe(0);
+    expect(cleaned.stdout).toContain(`removed ${dir}`);
+    expect(existsSync(dir)).toBe(false);
+    expect(git(parent, "worktree", "list").stdout).not.toContain(dir);
   });
 
   it("takes the branches it is given, and refuses one that does not exist", () => {
