@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-21 — thirty-third `stable`
+
+`stable` points at the commit that adds this entry. Checks run in the check runner by default, a session's claims and record follow its conversation, and `/git` pushes and makes branches through guarded commands that never force or delete.
+
 - core: the main agent runs the project's checks through `/core:check` or the `check-runner` agent by default, not in its own shell. A long session re-read every check log it had run on each later turn; now only a pass/fail line per step and each failure's `path:line` enter its context. On a failure it reads the named lines and may run one narrowed command inline (one test file, one file's lint); a whole suite runs inline only when the agent cannot start or the user asks for the log. The runner counts PASS only on exit 0, for a chained command (`a && b`) names the inner step that failed and reports the later ones as not run, and runs from the folder its caller names, so a check of another checkout no longer lands on the session's own repository.
 - core: `check-runner` and `repo-sweep` re-run filtered output with `rtk bypass`, RTK's current name for `rtk proxy`, and the shell-edit tracker unwraps `rtk bypass <cmd>` as it did `rtk proxy <cmd>`, so a script run through it is attributed to its session.
 - sdlc: build, finish and the workflow's Checks binding run checks through core's check runner, no longer "when available".
