@@ -25,10 +25,12 @@ Usage:
   forge-ci proof <ref> [--base <branch>] [--retry <s>] [--interval <s>] [--timeout <min>] [--lines <n>]
                                                the CI proof of <ref>'s commit in one call: its runs
                                                (looking up to three more times, --retry seconds
-                                               apart, default 10), or the newest run on <branch>
-                                               that holds it; waits for each; when one is cancelled
-                                               for a newer push, waits for the newest run on
-                                               <branch> that holds the commit (at most 2 such
+                                               apart, default 10), or with none every run of
+                                               <branch>'s newest commit when that commit holds it;
+                                               waits for each; when one is cancelled
+                                               for a newer push, waits for the same workflow's
+                                               run on a newer commit of <branch> that holds the
+                                               commit, else it stays cancelled (at most 2 such
                                                hand-overs); then one line per job and the detail of
                                                every job that did not succeed, as failed prints it.
                                                <branch> defaults to <ref> when it names one. Exits

@@ -99,7 +99,8 @@ its work too. No push, no CI, or a child session: skip it.
 1. **One call.** `forge-ci proof <base>` with `run_in_background`, so its exit wakes this session:
    no polling loop here. It finds the pushed commit's runs (GitHub through `gh`, GitLab through
    `glab`), waits for each, and when the forge cancels one for a newer push to the base it waits
-   for the newest run there that holds the commit (at most two such hand-overs). It then prints
+   for the same workflow's run on the newer commit, when that commit holds the pushed one (at most
+   two such hand-overs); another workflow's run never stands in. It then prints
    one line per job and, for every job that did not succeed (failed, cancelled, never picked up by
    a runner), where it stopped, the forge's reason and the end of its log; its last line is the
    verdict.
