@@ -1276,9 +1276,10 @@ describe("adopt", () => {
   // A `git push` rule would also pass `--force` (a rule's `*` matches any text). `git-push-session`
   // refuses any argument but one local branch name itself (tests/session.git-push-session.test.mjs),
   // so its wildcard rule passes nothing more.
-  it("allows session's push only through git-push-session, never a git push rule", () => {
+  it("allows session's push and branch writes only through their guarded commands, never a git push or git branch rule", () => {
     assert.ok(PLUGIN_ALLOW.session.includes("Bash(git-push-session *)"));
-    assert.ok(!Object.values(PLUGIN_ALLOW).flat().some((rule) => /git push/.test(rule)));
+    assert.ok(PLUGIN_ALLOW.session.includes("Bash(git-branch-session *)"));
+    assert.ok(!Object.values(PLUGIN_ALLOW).flat().some((rule) => /git (push|branch)/.test(rule)));
   });
 
   it("writes only the keys it adds and leaves the file's own lines as they were (#77)", () => {
