@@ -193,16 +193,52 @@ function cmdFailed({ positional, values }, at, out) {
  * @returns {{ run: import("../lib/forge.mjs").Run | null, contains: boolean, why: string, error: string | null }}
  */
 function newestHolding(at, branch, sha) {
-  const cwd = at.options.cwd;
   const { runs, error } = listRuns(at.forge, { ref: branch, limit: 1 }, at.options);
   if (error) return { run: null, contains: false, why: "", error };
   const run = runs[0] ?? null;
   if (!run) return { run: null, contains: false, why: "", error: null };
-  gitOut(["fetch", "--quiet", "origin", branch], cwd);
-  const known = run.sha && gitOut(["cat-file", "-e", `${run.sha}^{commit}`], cwd) !== null;
-  const contains = Boolean(known && spawnSync("git", ["merge-base", "--is-ancestor", sha, run.sha], { cwd }).status === 0);
-  const why = known ? (contains ? "yes" : "no") : `unknown (${run.sha ? `${run.sha.slice(0, 7)} not fetched` : "the run names no commit"})`;
-  return { run, contains, why, error: null };
+  return { run, ...holds(at, branch, run.sha, sha), error: null };
+}
+
+/**
+ * Whether commit `newer` (a run's, on `branch`) holds commit `sha`, after fetching the branch.
+ * @returns {{ contains: boolean, why: string }}
+ */
+function holds(at, branch, newer, sha) {
+  const cwd = at.options.cwd;
+  gitOut(["fetch", "--quiet", "origin", "--", branch], cwd);
+  const known = newer && gitOut(["cat-file", "-e", `${newer}^{commit}`], cwd) !== null;
+  const contains = Boolean(known && spawnSync("git", ["merge-base", "--is-ancestor", sha, newer], { cwd }).status === 0);
+  const why = known ? (contains ? "yes" : "no") : `unknown (${newer ? `${newer.slice(0, 7)} not fetched` : "the run names no commit"})`;
+  return { contains, why };
+}
+
+/** Runs of a branch `proof` reads to find a successor: enough to reach past a burst of pushes. */
+const SUCCESSOR_WINDOW = 20;
+
+/**
+ * The run that takes the place of a cancelled `run`: the newest run on `branch` of the same
+ * workflow on another commit, when that commit holds `sha`. A run of another workflow proves
+ * nothing about this one's jobs, and a commit trivially holds itself, so neither counts (J1).
+ * @returns {import("../lib/forge.mjs").Run | null}
+ */
+function successorOf(at, branch, run, sha) {
+  const { runs, error } = listRuns(at.forge, { ref: branch, limit: SUCCESSOR_WINDOW }, at.options);
+  if (error) return null;
+  const next = runs.find((r) => r.workflow === run.workflow && r.id !== run.id && r.sha && r.sha !== run.sha);
+  return next && holds(at, branch, next.sha, sha).contains ? next : null;
+}
+
+/**
+ * When the pushed commit has no run of its own (a newer push came before the forge started one):
+ * every run of the branch's newest commit that ran CI, when that commit holds `sha`.
+ * @returns {{ head: string, runs: import("../lib/forge.mjs").Run[] } | null}
+ */
+function headRunsHolding(at, branch, sha) {
+  const newest = newestHolding(at, branch, sha);
+  if (!newest.run?.sha || !newest.contains) return null;
+  const { runs, error } = listRuns(at.forge, { sha: newest.run.sha }, at.options);
+  return error || runs.length === 0 ? null : { head: newest.run.sha, runs };
 }
 
 function cmdNewest({ positional, values, flags }, at, out) {
@@ -270,10 +306,10 @@ async function cmdProof({ positional, values }, at, out) {
   let { runs, error } = await runsOf(at, sha, num(values["--retry"], 10));
   if (error) return (out(`cannot list the runs of ${short}: ${error}`), EXIT.unseen);
   if (runs.length === 0 && base) {
-    const held = newestHolding(at, base, sha);
-    if (held.run && held.contains) {
-      out(`${short} has no run of its own; the newest run on ${base} holds it: ${runLine(held.run)}`);
-      runs = [held.run];
+    const held = headRunsHolding(at, base, sha);
+    if (held) {
+      out(`${short} has no run of its own; ${base}'s newest commit ${held.head.slice(0, 7)} holds it, and its ${held.runs.length} run(s) stand for it`);
+      runs = held.runs;
     }
   }
   if (runs.length === 0) {
@@ -286,10 +322,11 @@ async function cmdProof({ positional, values }, at, out) {
     for (let handovers = 0; ; handovers += 1) {
       if (ended.has(run.id)) break;
       const result = await waitRun(at, run.id, values);
-      const newer = result.code === EXIT.cancelled && base && handovers < MAX_HANDOVERS ? newestHolding(at, base, sha) : null;
-      if (newer?.run && newer.contains && newer.run.id !== run.id) {
-        out(`${result.line}: cancelled for a newer push; run ${newer.run.id} on ${base} holds ${short}, waiting for it`);
-        run = newer.run;
+      const ran = result.run ?? run;
+      const newer = result.code === EXIT.cancelled && base && handovers < MAX_HANDOVERS ? successorOf(at, base, ran, sha) : null;
+      if (newer) {
+        out(`${result.line}: cancelled for a newer push; run ${newer.id} of ${ran.workflow || "the same workflow"} on ${base} holds ${short}, waiting for it`);
+        run = newer;
         continue;
       }
       ended.set(run.id, { ...result, run: result.run ?? run });

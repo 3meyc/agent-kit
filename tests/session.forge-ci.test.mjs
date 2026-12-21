@@ -361,11 +361,18 @@ describe("on GitHub", () => {
     assert.equal(out, `5 success Checks — u5\n  ✓ lint\nproof for ${at.head.slice(0, 7)}: ✓ green (1 run(s))`);
   });
 
-  test("proof follows a run cancelled for a newer push to the newest run that holds the commit", async () => {
+  test("proof follows a run cancelled for a newer push to the same workflow's run on the newer commit", async () => {
+    const onParent = (status, conclusion) => ({ ...run5(status, conclusion), headSha: at.parent });
     const gh = standIn("gh-proof-handover", {
-      "run list --commit": [[run5("in_progress", null)]],
-      "run view 5 --json databaseId": [run5("completed", "cancelled")],
-      "run list --branch dev": [[{ databaseId: 8, workflowName: "Checks", status: "in_progress", url: "u8", headSha: at.head }]],
+      "run list --commit": [[onParent("in_progress", null)]],
+      "run view 5 --json databaseId": [onParent("completed", "cancelled")],
+      // The newer commit's quick Docs run is newest; it must not stand in for Checks.
+      "run list --branch dev": [
+        [
+          { databaseId: 9, workflowName: "Docs", status: "completed", conclusion: "success", url: "u9", headSha: at.head },
+          { databaseId: 8, workflowName: "Checks", status: "in_progress", url: "u8", headSha: at.head },
+        ],
+      ],
       "run view 8 --json databaseId": [{ databaseId: 8, workflowName: "Checks", status: "completed", conclusion: "failure", url: "u8" }],
       "run view 8 --json jobs": [
         { jobs: [{ databaseId: 81, name: "lint", status: "completed", conclusion: "failure", steps: [{ name: "Run lint", conclusion: "failure" }] }] },
@@ -373,13 +380,13 @@ describe("on GitHub", () => {
       "run view 8 --log-failed": ["lint\tRun lint\terror: no-unused-vars\n"],
       "api repos/my-org/my-app/check-runs/81/annotations": [[]],
     });
-    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "HEAD~1", "--base", "dev", "--interval", "0", "--retry", "0");
     assert.equal(code, EXIT.failed);
-    const short = at.head.slice(0, 7);
+    const short = at.parent.slice(0, 7);
     assert.equal(
       out,
       [
-        `5 cancelled Checks — u5: cancelled for a newer push; run 8 on dev holds ${short}, waiting for it`,
+        `5 cancelled Checks — u5: cancelled for a newer push; run 8 of Checks on dev holds ${short}, waiting for it`,
         "8 failed Checks — u8",
         "  ✗ lint — failed, step Run lint",
         "✗ lint — failed, step Run lint",
@@ -388,6 +395,37 @@ describe("on GitHub", () => {
         `proof for ${short}: ✗ red (1 run(s))`,
       ].join("\n"),
     );
+  });
+
+  // J1: a cancelled run is never proven by another workflow's run, nor by a run of its own commit.
+  test("proof keeps a cancelled run cancelled when only another workflow's run is green", async () => {
+    const short = at.head.slice(0, 7);
+    const docs = (status, conclusion) => ({ databaseId: 6, workflowName: "Docs", status, conclusion, url: "u6", headSha: at.head });
+    const sameCommit = standIn("gh-proof-two-workflows", {
+      "run list --commit": [[run5("in_progress", null), docs("completed", "success")]],
+      "run view 5 --json databaseId": [run5("completed", "cancelled")],
+      "run view 6 --json databaseId": [docs("completed", "success")],
+      "run list --branch dev": [[docs("completed", "success"), run5("completed", "cancelled")]],
+      "run view 5 --json jobs": [{ jobs: [{ databaseId: 51, name: "lint", status: "completed", conclusion: "cancelled", steps: [{ name: "Run", conclusion: "cancelled" }] }] }],
+      "run view 6 --json jobs": [okJobs],
+      "api repos/my-org/my-app/check-runs/51/annotations": [[]],
+    });
+    const one = await forgeCi(at.dir, { gh: sameCommit.file }, "proof", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(one.code, EXIT.cancelled);
+    assert.doesNotMatch(one.out, /cancelled for a newer push/);
+    assert.match(one.out, new RegExp(`^proof for ${short}: cancelled \\(2 run\\(s\\)\\)$`, "m"));
+
+    // A real newer push whose only finished run is its quick Docs one.
+    const onParent = (status, conclusion) => ({ ...run5(status, conclusion), headSha: at.parent });
+    const newerDocsOnly = standIn("gh-proof-newer-docs", {
+      "run list --commit": [[onParent("in_progress", null)]],
+      "run view 5 --json databaseId": [onParent("completed", "cancelled")],
+      "run list --branch dev": [[docs("completed", "success"), onParent("completed", "cancelled")]],
+      "run view 5 --json jobs": [okJobs],
+    });
+    const two = await forgeCi(at.dir, { gh: newerDocsOnly.file }, "proof", "HEAD~1", "--base", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(two.code, EXIT.cancelled);
+    assert.doesNotMatch(two.out, /run 6/);
   });
 
   test("proof with no run for the commit says there is no CI proof, never green", async () => {

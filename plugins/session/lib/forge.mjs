@@ -237,7 +237,7 @@ export function closeIssueCommand(forge, repo, number, comment) {
 
 /**
  * @typedef {"running" | "success" | "failed" | "cancelled" | "skipped" | "manual"} RunState
- * @typedef {{ id: number, name: string, state: RunState, sha: string | null, url: string | null }} Run
+ * @typedef {{ id: number, name: string, workflow: string, state: RunState, sha: string | null, url: string | null }} Run
  * A CI run: a GitHub Actions workflow run, or a GitLab pipeline.
  */
 
@@ -265,9 +265,11 @@ const GITHUB_RUN_FIELDS = "databaseId,workflowName,status,conclusion,url,headSha
 
 /** @returns {Run} */
 function toRun(forge, r) {
+  // `workflow`: what a later run must share to take this one's place. A GitLab pipeline is the
+  // project's whole CI, so every pipeline shares it; a GitHub run belongs to one workflow of several.
   return forge.kind === "gitlab"
-    ? { id: r.id, name: r.name || `pipeline ${r.id}`, state: gitlabRunState(r.status), sha: r.sha ?? null, url: r.web_url ?? null }
-    : { id: r.databaseId, name: r.workflowName ?? "", state: githubRunState(r.status, r.conclusion), sha: r.headSha ?? null, url: r.url ?? null };
+    ? { id: r.id, name: r.name || `pipeline ${r.id}`, workflow: "pipeline", state: gitlabRunState(r.status), sha: r.sha ?? null, url: r.web_url ?? null }
+    : { id: r.databaseId, name: r.workflowName ?? "", workflow: r.workflowName ?? "", state: githubRunState(r.status, r.conclusion), sha: r.headSha ?? null, url: r.url ?? null };
 }
 
 /**
