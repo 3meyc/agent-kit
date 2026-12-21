@@ -128,8 +128,8 @@ in every sub-session (the sdlc workflow's Project bindings, Sub-session):
 
 ## 2. Land, when Not done is empty or the user says land anyway
 
-The brief also reads every other worktree's unmerged records, so a file a neighbour touched there is
-flagged by `worktree-flow conflicts` too.
+The session-start brief also reads every other worktree's unmerged records, so a file a neighbour
+touched there is flagged too, besides the committed conflicts `worktree-flow conflicts` predicts.
 
 1. The triage's `do now: here` rows are done first, right after the § 5 answer (Triage, Order).
    Then the uncommitted session files: commit them through `/git commit`, with the ledger record
