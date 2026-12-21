@@ -3,7 +3,7 @@ description: Git chore in a Sonnet sub-agent — status, commit [--review], amen
 context: fork
 agent: session:git-ops
 argument-hint: status | commit [--review] | amend [reword] | commit and push | push | pull | branch APP-123 [type] [title] | merge dev into feat/x | close the ledger
-allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git-push-session *), Bash(git-branch-session *), Bash(git pull --ff-only), Bash(git fetch:*), Bash(git rev-parse:*), Bash(git rev-list:*), Bash(git-commit-session:*), Bash(session-ledger:*), Bash(git-branch-context:*), Bash(preflight:*), Bash(worktree-flow merge:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-context.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-push-session.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-session.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs merge:*)
+allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git-push-session *), Bash(git-branch-session *), Bash(git pull --ff-only), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git rev-list:*), Bash(git-commit-session:*), Bash(session-ledger:*), Bash(git-branch-context:*), Bash(preflight:*), Bash(worktree-flow merge:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-context.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-push-session.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/git-branch-session.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs merge:*)
 ---
 
 Operation: $ARGUMENTS
@@ -77,8 +77,8 @@ checked out somewhere is merged there instead, by that worktree's session.
 reads the whole diff of the paths, reports findings, and commits only when none of them blocks. Route an amend only after the user asked for it, and say so in the operation
 text; the script refuses one that would rewrite another session's commit or pushed history.
 
-Pre-approved git writes are `git-push-session`, `git-branch-session` and `git pull --ff-only` (no
-further arguments). A wildcard rule on `git push` or `git branch` would also pass `--force`, a `+`
+Pre-approved git writes are `git-push-session`, `git-branch-session`, and `git pull --ff-only` and
+`git fetch origin` exactly as written (a `+` refspec after either would overwrite a local branch). A wildcard rule on `git push` or `git branch` would also pass `--force`, a `+`
 refspec or `git branch -D` (a `*` in a permission rule matches any text), so both go through
 commands that check their own arguments before git runs. `git-push-session [<branch>]` pushes the
 current branch, or the one local branch it names, to its upstream (setting one on `origin` when
