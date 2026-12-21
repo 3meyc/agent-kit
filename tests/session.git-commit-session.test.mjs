@@ -1291,6 +1291,11 @@ describe("withoutKitWritten", () => {
     expect(withoutKitWritten(entries, [], kit).map((e) => e.path)).toEqual([".claude/ledger/2026-12-20-aaaaaaaa.md", "src/app.ts"]);
   });
 
+  it("keeps an edit to a file the repo tracks in .codegraph/ (J2)", () => {
+    const tracked = [{ code: " M", path: ".codegraph/config.json" }];
+    expect(withoutKitWritten(tracked, [], kit)).toEqual(tracked);
+  });
+
   it("keeps one the caller named exactly, and leaves it out of a named folder", () => {
     const named = withoutKitWritten(entries, [".claude/ledger/INDEX.md", ".claude/ledger"], kit).map((e) => e.path);
     expect(named).toContain(".claude/ledger/INDEX.md");

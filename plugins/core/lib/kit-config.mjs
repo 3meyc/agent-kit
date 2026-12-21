@@ -281,16 +281,20 @@ export function inLedger(path, kit) {
  *
  * 1. `<paths.ledger>/INDEX.md`: the `ledger-stop` hook rewrites it from the records at every Stop,
  *    in every worktree; it is rebuilt, never merged.
- * 2. `.codegraph/`: `worktree-setup` builds a worktree-local CodeGraph index there, and the
- *    `codegraph-sync` hook keeps it current; CodeGraph's own `.gitignore` in it shows as untracked
- *    in a repo that neither tracks nor ignores the folder.
+ * 2. an untracked path in `.codegraph/`: `worktree-setup` builds a worktree-local CodeGraph index
+ *    there, and the `codegraph-sync` hook keeps it current; CodeGraph's own `.gitignore` in it
+ *    shows as untracked in a repo that neither tracks nor ignores the folder. A file the repo
+ *    tracks there (a shared CodeGraph config) is the project's, and its edit is work like any other.
  *
  * Every other file a kit hook writes lives outside the work tree (the git folder, the plugin's
- * data folder, the transcript's folder). Pure. @param {string} path @param {{ paths: { ledger: string } }} kit
+ * data folder, the transcript's folder). Pure.
+ * @param {string} path @param {{ paths: { ledger: string } }} kit
+ * @param {boolean} untracked whether git does not track the path (`??` in `git status`)
  */
-export function kitWritten(path, kit) {
+export function kitWritten(path, kit, untracked) {
   const clean = path.replace(/\/$/, "");
-  return clean === `${kit.paths.ledger}/INDEX.md` || clean === ".codegraph" || clean.startsWith(".codegraph/");
+  if (clean === `${kit.paths.ledger}/INDEX.md`) return true;
+  return untracked === true && (clean === ".codegraph" || clean.startsWith(".codegraph/"));
 }
 
 /** A string for use inside a RegExp source. @param {string} text */

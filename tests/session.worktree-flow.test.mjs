@@ -1213,6 +1213,79 @@ describe("worktree-flow role and regenerate", () => {
   });
 });
 
+// Review J2–J4: only untracked .codegraph/ and the ledger index are the kit's; remove keeps git's own check.
+describe("worktree-flow with a .codegraph/ the repo tracks", () => {
+  let root;
+  const git = (cwd, ...args) => spawnSync("git", ["-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", ...args], { cwd, encoding: "utf8" });
+  const flow = (cwd, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
+  const commit = (cwd, file, text) => {
+    mkdirSync(join(cwd, file, ".."), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+    git(cwd, "add", file);
+    git(cwd, "commit", "-q", "-m", `edit ${file}`);
+  };
+  const row = (branch) => JSON.parse(flow(join(root, "main"), "status", "--json").stdout).find((r) => r.branch === branch);
+  const worktree = (name) => {
+    git(join(root, "main"), "worktree", "add", "-q", "-b", `claude/${name}`, join(root, name), "dev");
+    git(join(root, "main"), "config", `branch.claude/${name}.kitBase`, "dev");
+    return join(root, name);
+  };
+
+  beforeAll(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-codegraph-")));
+    const main = join(root, "main");
+    spawnSync("git", ["init", "-q", "-b", "dev", main]);
+    git(main, "config", "user.email", "t@example.com");
+    git(main, "config", "user.name", "t");
+    commit(main, ".codegraph/config.json", '{ "exclude": [] }\n');
+  });
+
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("counts an edit to a tracked .codegraph/ file as uncommitted work, and refuses to remove it (J2)", () => {
+    const wt = worktree("tracked");
+    writeFileSync(join(wt, ".codegraph", "config.json"), '{ "exclude": ["dist"] }\n');
+    writeFileSync(join(wt, ".codegraph", "codegraph.db"), "index\n");
+    const facts = row("claude/tracked");
+    expect(facts.dirty).toBe(1);
+    expect(facts.dirtyKit).toBe(1);
+    expect(facts.removable).toBe(false);
+    expect(flow(join(root, "main"), "remove", wt).stderr).toContain("refusing to remove");
+    expect(existsSync(join(wt, ".codegraph", "config.json"))).toBe(true);
+  });
+
+  it("predicts a conflict on a tracked .codegraph/ file, which nothing rebuilds (J4)", () => {
+    const a = worktree("cg-a");
+    const b = worktree("cg-b");
+    commit(a, ".codegraph/config.json", '{ "exclude": ["a"] }\n');
+    commit(b, ".codegraph/config.json", '{ "exclude": ["b"] }\n');
+    expect(flow(a, "conflicts").stdout).toContain("✗ claude/cg-a × claude/cg-b (worktree): .codegraph/config.json");
+  });
+
+  it("clears the kit's own files, then removes without --force, so git still refuses a worktree holding a submodule (J3)", () => {
+    const main = join(root, "main");
+    const lib = join(root, "lib");
+    spawnSync("git", ["init", "-q", "-b", "dev", lib]);
+    commit(lib, "lib.txt", "lib\n");
+    git(main, "submodule", "add", "-q", lib, "vendor/lib");
+    git(main, "commit", "-q", "-m", "add a submodule");
+    const plain = worktree("plain");
+    writeFileSync(join(plain, ".codegraph", "cache.bin"), "x\n");
+    const removed = flow(main, "remove", plain);
+    expect(removed.status).toBe(0);
+    expect(existsSync(plain)).toBe(false);
+
+    const sub = worktree("with-sub");
+    git(sub, "submodule", "update", "--init", "-q");
+    writeFileSync(join(sub, ".codegraph", "cache.bin"), "x\n");
+    expect(row("claude/with-sub").removable).toBe(true);
+    const refused = flow(main, "remove", sub);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toMatch(/submodule/);
+    expect(existsSync(join(sub, "vendor", "lib", "lib.txt"))).toBe(true);
+  });
+});
+
 // #91: the parent merges its sub-sessions' current tips somewhere throwaway and runs the checks there.
 describe("worktree-flow integrate", () => {
   let root;

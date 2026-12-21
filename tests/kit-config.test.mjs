@@ -128,12 +128,14 @@ describe("ledger paths", () => {
   // #93, #105: what the kit's hooks write into a checkout is no session's work.
   it("names the ledger index and the CodeGraph folder as the kit's hooks' output, and nothing else", () => {
     const kit = { paths: { ledger: "notes/ledger" } };
-    expect(kitWritten("notes/ledger/INDEX.md", kit)).toBe(true);
-    expect(kitWritten(".codegraph/.gitignore", kit)).toBe(true);
-    expect(kitWritten(".codegraph/", kit)).toBe(true);
-    expect(kitWritten("notes/ledger/2026-10-01-aaaaaaaa.md", kit)).toBe(false);
-    expect(kitWritten(".claude/ledger/INDEX.md", kit)).toBe(false);
-    expect(kitWritten("src/.codegraph-notes.md", kit)).toBe(false);
+    expect(kitWritten("notes/ledger/INDEX.md", kit, false)).toBe(true);
+    expect(kitWritten(".codegraph/.gitignore", kit, true)).toBe(true);
+    expect(kitWritten(".codegraph/", kit, true)).toBe(true);
+    // J2: a file the repo tracks in .codegraph/ is the project's, and its edit is work.
+    expect(kitWritten(".codegraph/config.json", kit, false)).toBe(false);
+    expect(kitWritten("notes/ledger/2026-10-01-aaaaaaaa.md", kit, true)).toBe(false);
+    expect(kitWritten(".claude/ledger/INDEX.md", kit, true)).toBe(false);
+    expect(kitWritten("src/.codegraph-notes.md", kit, true)).toBe(false);
   });
 });
 

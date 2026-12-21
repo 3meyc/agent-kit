@@ -365,11 +365,13 @@ function dirtyCounts(path) {
   const status = spawnSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], { cwd: path, encoding: "utf8" });
   const kit = kitOf(path);
   const all = status.status === 0 ? parseStatusZ(status.stdout ?? "") : [];
-  // The ledger index and the CodeGraph folder are the kit's hooks' output, not uncommitted work;
-  // counted apart only so `remove` knows git wants --force for them.
-  const entries = all.filter((entry) => !kitWritten(entry.path, kit));
+  // The ledger index and an untracked CodeGraph folder are the kit's hooks' output, not
+  // uncommitted work; kept apart so `remove` can clear them before git's own check.
+  const isKit = (entry) => kitWritten(entry.path, kit, entry.code === "??");
+  const entries = all.filter((entry) => !isKit(entry));
   const ledgerEntries = entries.filter((entry) => inLedger(entry.path.replace(/\/$/, ""), kit));
-  return { dirty: entries.length - ledgerEntries.length, dirtyLedger: ledgerEntries.length, ledgerEntries, dirtyKit: all.length - entries.length };
+  const kitEntries = all.filter(isKit);
+  return { dirty: entries.length - ledgerEntries.length, dirtyLedger: ledgerEntries.length, ledgerEntries, dirtyKit: kitEntries.length, kitEntries };
 }
 
 /** A ledger line without the `(done <stamp>) ` mark `session-ledger --done` puts after its item number. */
@@ -446,7 +448,7 @@ function collect(cwd) {
     const missing = !existsSync(tree.path);
     const ref = tree.branch ?? tree.head;
     const { base, source } = ref ? baseOf(tree.branch, ref, tree.path, cwd) : { base: null, source: null };
-    const counts = missing ? { dirty: 0, dirtyLedger: 0, ledgerEntries: [], dirtyKit: 0 } : dirtyCounts(tree.path);
+    const counts = missing ? { dirty: 0, dirtyLedger: 0, ledgerEntries: [], dirtyKit: 0, kitEntries: [] } : dirtyCounts(tree.path);
     const ahead = base && ref ? countRange(`${base}..${ref}`, cwd) : null;
     const behind = base && ref ? countRange(`${ref}..${base}`, cwd) : null;
     const unpushed = tree.branch ? upstreamAhead(tree.branch, cwd) : null;
@@ -529,12 +531,13 @@ function resolveRef(input, cwd, { track }) {
 }
 
 function conflictsOf(me, all, cwd) {
-  const kit = kitOf(me.path);
-  // A conflict on a file the kit's hooks write (the ledger index) is rebuilt by `regenerate`, not a collision.
+  const index = `${kitOf(me.path).paths.ledger}/INDEX.md`;
+  // A conflict on the ledger index is rebuilt by `regenerate`, not a collision; one on a tracked
+  // `.codegraph/` file is, since nothing rebuilds it.
   const versus = (other) => {
     const result = git(["merge-tree", "--write-tree", "--name-only", me.branch, other], cwd);
     if (result.status === 0) return [];
-    if (result.status === 1) return parseMergeTree(result.out).filter((path) => !kitWritten(path, kit));
+    if (result.status === 1) return parseMergeTree(result.out).filter((path) => path !== index);
     return [`(merge-tree failed: ${result.err.split("\n")[0]})`];
   };
   const report = [];
@@ -873,6 +876,29 @@ function pathKey(path) {
   return process.platform === "win32" ? full.toLowerCase() : full;
 }
 
+/**
+ * Clear the files the kit's hooks wrote into a worktree (`kitWritten`), so `git worktree remove`
+ * needs no --force: an untracked `.codegraph/` goes as a folder when the repo tracks nothing in it
+ * (deleting only its `.gitignore` would turn the ignored index into untracked files), else file by
+ * file; the ledger index is restored from HEAD, or deleted when untracked. Returns the error, or "".
+ * @param {string} path @param {Array<{ code: string, path: string }>} entries
+ */
+function clearKitWritten(path, entries) {
+  try {
+    const untracked = entries.filter((entry) => entry.code === "??");
+    const codegraph = untracked.some((entry) => entry.path.startsWith(".codegraph/")) && !gitOut(["ls-files", "--", ".codegraph"], path);
+    if (codegraph) rmSync(join(path, ".codegraph"), { recursive: true, force: true });
+    for (const entry of untracked) if (!(codegraph && entry.path.startsWith(".codegraph/"))) rmSync(join(path, entry.path), { force: true });
+    for (const entry of entries.filter((e) => e.code !== "??")) {
+      const restored = git(["checkout", "HEAD", "--", entry.path], path);
+      if (!restored.ok) return restored.err;
+    }
+    return "";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 function cmdRemove({ args, flags, cwd }) {
   usage(args, "remove <worktree path | branch>");
   const wanted = pathKey(resolve(cwd, args[0]));
@@ -888,10 +914,11 @@ function cmdRemove({ args, flags, cwd }) {
     const shown = lacking.map((record) => `${record.path}, lines ${holder} lacks:\n${record.missing.slice(0, 5).map((line) => `  ${line}`).join("\n")}${record.missing.length > 5 ? `\n  … ${record.missing.length - 5} more` : ""}`);
     fail(`${target.path} holds uncommitted ledger record(s) with lines ${holder} lacks; commit them there, or pass --drop-ledger to lose them:\n${shown.join("\n")}`);
   }
-  // git refuses a worktree with any modified or untracked file; the kit's own (the ledger index, the
-  // CodeGraph folder) are rebuilt, so they need the --force a dropped record does.
-  const force = dropLedger || target.dirtyKit > 0;
-  const removed = git(["worktree", "remove", ...(force ? ["--force"] : []), target.path], cwd);
+  // The kit's own files go first, so git's check still stands for anything else, written since
+  // `collect()` or held in a submodule: only a dropped ledger record takes --force (J3).
+  const cleared = clearKitWritten(target.path, target.kitEntries);
+  if (cleared) fail(`could not clear the kit's own files in ${target.path}: ${cleared}`);
+  const removed = git(["worktree", "remove", ...(dropLedger ? ["--force"] : []), target.path], cwd);
   if (!removed.ok) fail(removed.err);
   for (const record of records) {
     console.log(record.missing.length ? `dropped ${record.path}: ${record.missing.length} line(s) ${holder} lacks, on --drop-ledger` : `dropped ${record.path}: ${holder} holds every line of it`);

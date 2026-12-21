@@ -672,7 +672,10 @@ function cachedDeletionsOnDisk(entries) {
  */
 export function withoutKitWritten(entries, named, config) {
   const exact = new Set(named);
-  return entries.filter(({ path, from }) => exact.has(path) || !(kitWritten(path, config) && (from === undefined || kitWritten(from, config))));
+  const untracked = (code) => code === "??";
+  return entries.filter(
+    ({ code, path, from }) => exact.has(path) || !(kitWritten(path, config, untracked(code)) && (from === undefined || kitWritten(from, config, false))),
+  );
 }
 
 /** The changed files to commit: the named paths, or everything changed in this session's worktree. */

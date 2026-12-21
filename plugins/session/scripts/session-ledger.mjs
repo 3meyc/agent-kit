@@ -228,8 +228,14 @@ function pathInCheckout(raw, root) {
  * *input* — a hook, a rule, a command — and `PROCESS_PATHS` still flags that as `process-change`.
  */
 function isNoisePath(path) {
-  // kitWritten: `.codegraph/` changes while a script runs, so `(shell, by mtime)` would claim it.
-  return /scratchpad|\/tool-results\//.test(path) || inLedger(path, KIT) || kitWritten(path, KIT);
+  // kitWritten: an untracked `.codegraph/` changes while a script runs, so `(shell, by mtime)`
+  // would claim it; a file the repo tracks there is the project's and stays attributable.
+  return /scratchpad|\/tool-results\//.test(path) || inLedger(path, KIT) || (kitWritten(path, KIT, true) && !isTracked(path));
+}
+
+/** Whether git tracks `path` in this checkout (one `ls-files` call, made only for a kit-written path). */
+function isTracked(path) {
+  return spawnSync("git", ["ls-files", "--error-unmatch", "--", path], { cwd: ROOT, encoding: "utf8" }).status === 0;
 }
 
 /**
