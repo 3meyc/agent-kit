@@ -93,7 +93,10 @@ export function latestEdits(sources) {
  * with no such commit (its files attributed by mtime, its commits made by hand) is judged by its
  * branch instead (#116): landed once the branch is merged into `HEAD` or the base branch, or once
  * the branch is gone and its transcript names the tree it ran in (a squash merge whose branch was
- * deleted: nothing can commit from it, and only that tree can still hold its edits).
+ * deleted: nothing can commit from it, and only that tree can still hold its edits). A branch kept
+ * after a squash merge is landed while its content is in `HEAD` or the base branch (`contained`:
+ * merging it would change nothing), its own commits unmerged by hash or not; new work on it, or a
+ * base that later undid the change, makes it open again.
  * @param {{ id: string, branch?: string }} record
  * @param {string} path
  * @param {{
@@ -103,11 +106,12 @@ export function latestEdits(sources) {
  *   sessionTree: (id: string) => string | null,
  *   branchTree: (branch: string) => string | null,
  *   dirtyIn: (tree: string) => Set<string> | null,
- *   branchState?: (branch: string) => "merged" | "gone" | "open",
+ *   branchState?: (branch: string) => "merged" | "contained" | "gone" | "open",
  * }} git `unmerged`: session ids with a commit reachable neither from `HEAD` nor from the base
  *   branch (work that landed in the base after this branch was cut is landed); `branchState`: the
- *   local branch is merged into `HEAD` or the base branch, does not exist, or neither (the default,
- *   which keeps a claim without `Session-Id` commits); `sessionTree`: the tree
+ *   local branch is merged into `HEAD` or the base branch, its content is in one of them without its
+ *   commits (a squash merge), it does not exist, or none of these (the default, which keeps a claim
+ *   without `Session-Id` commits); `sessionTree`: the tree
  *   the session's transcript ran in, null when no transcript is found; `branchTree`: the worktree
  *   checked out on that branch, null when none is; `dirtyIn` is null when that tree's status could
  *   not be read, which keeps the claim.
@@ -119,11 +123,14 @@ export function landedElsewhere(
 ) {
   const branch = record.branch;
   if (!branch || branch === "unknown" || branch === "HEAD" || branch === currentBranch) return false;
-  if (unmerged.has(record.id)) return false;
+  // A squash merge leaves the branch's commits unmerged by hash while its content is in: judged by
+  // the branch, not the commits. Read lazily: it runs git.
+  let state;
+  const stateOf = () => (state ??= branchState(branch));
+  if (unmerged.has(record.id) && stateOf() !== "contained") return false;
   const tree = sessionTree(record.id);
   if (!hasCommits(record.id)) {
-    const state = branchState(branch);
-    if (state === "open" || (state === "gone" && tree === null)) return false;
+    if (stateOf() === "open" || (stateOf() === "gone" && tree === null)) return false;
   }
   const onBranch = branchTree(branch);
   if (tree === null && onBranch !== null) return false;

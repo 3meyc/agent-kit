@@ -414,6 +414,15 @@ describe("claims of sessions whose work already landed", () => {
     expect(collectClaims(input([record], { ...facts, branchState: () => "merged" }))).toHaveLength(1);
   });
 
+  it("drops the claim of a session whose branch was squash-merged: its content is in, its commits are not", () => {
+    const record = { ...merged, id: "unmerged-session" };
+    expect(collectClaims(input([record], { ...facts, branchState: () => "contained" }))).toEqual([]);
+    const noCommits = { ...merged, id: "no-commits" };
+    expect(collectClaims(input([noCommits], { ...facts, branchState: () => "contained" }))).toEqual([]);
+    const dirty = { ...facts, branchState: () => "contained", dirtyIn: dirtyOnly(facts.sessionTree()) };
+    expect(collectClaims(input([record], dirty))).toHaveLength(1);
+  });
+
   it("keeps the claim of a session on this checkout's branch, which may share this working tree", () => {
     const record = { ...merged, branch: "claude/this-session" };
     expect(collectClaims(input([record]))).toHaveLength(1);

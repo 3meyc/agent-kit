@@ -1042,14 +1042,16 @@ function landedTest() {
     const dirtyByTree = new Map();
     const stateOf = new Map();
     return {
-      // #116: a session with no `Session-Id` commit is judged by its branch.
+      // #116: a session with no `Session-Id` commit, or whose branch was squash-merged, is judged
+      // by its branch.
       branchState: (branch) => {
         if (!stateOf.has(branch)) {
           const ref = `refs/heads/${branch}`;
+          const into = ["HEAD", ...bases];
           let state = "open";
           if (gitText(["rev-parse", "--verify", "--quiet", ref]) === null) state = "gone";
-          else if (["HEAD", ...bases].some((into) => gitText(["merge-base", "--is-ancestor", ref, into]) !== null))
-            state = "merged";
+          else if (into.some((target) => gitText(["merge-base", "--is-ancestor", ref, target]) !== null)) state = "merged";
+          else if (into.some((target) => contentIn(ref, target))) state = "contained";
           stateOf.set(branch, state);
         }
         return stateOf.get(branch);
@@ -1080,6 +1082,19 @@ function landedTest() {
     if (git === undefined) git = load();
     return git !== null && landedElsewhere(record, path, git);
   };
+}
+
+/**
+ * Whether `ref`'s content is already in `target`: merging it would leave `target`'s tree as it is,
+ * as after a squash merge, whose commits share no hash with the branch's. A conflict, or a git older
+ * than 2.38 without `merge-tree --write-tree`, answers no, which keeps the claim. The merge writes
+ * only tree objects, never a ref or the working tree.
+ * @param {string} ref @param {string} target
+ */
+function contentIn(ref, target) {
+  const merged = gitText(["merge-tree", "--write-tree", target, ref])?.split("\n")[0].trim();
+  const own = gitText(["rev-parse", `${target}^{tree}`])?.trim();
+  return Boolean(merged && own && merged === own);
 }
 
 /**

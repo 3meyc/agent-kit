@@ -1647,6 +1647,41 @@ describe("session-ledger --conflicts on sessions whose work already landed", () 
     expect(conflicts("pnpm-lock.yaml").status).toBe(0);
   });
 
+  // A squash merge leaves the branch's own commits unmerged by hash, so a branch kept after one
+  // claimed its paths until someone deleted it. Its content is in the base: merging it changes nothing.
+  it("drops the claim of a squash-merged branch that still exists, until it gains new work", () => {
+    const SQUASHED = "adadadad-1111-2222-3333-444444444444";
+    const base = gitIn(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+    writeFileSync(join(repo, "kit.json"), JSON.stringify({ project: "t", ledger: true, baseBranch: base }));
+    writeFileSync(join(repo, "pnpm-lock.yaml"), "base\n");
+    git("add", ".");
+    git(...COMMIT, "-m", "set-up");
+    gitIn(repo, "checkout", "-q", "-b", "claude/mine");
+
+    const tree = join(repo, ".claude", "worktrees", "kept");
+    gitIn(repo, "worktree", "add", "-q", "-b", "claude/kept", tree, base);
+    commitAs(tree, SQUASHED, "pnpm-lock.yaml");
+    commitAs(tree, SQUASHED, "notes.md");
+    const treeId = gitIn(repo, "rev-parse", "claude/kept^{tree}").stdout.trim();
+    const squash = gitIn(repo, ...COMMIT.slice(0, 6), "commit-tree", treeId, "-p", base, "-m", "squash").stdout.trim();
+    gitIn(repo, "update-ref", `refs/heads/${base}`, squash);
+    gitIn(repo, "worktree", "remove", "--force", tree);
+    transcript(tree, SQUASHED);
+    record(SQUASHED, "claude/kept", "pnpm-lock.yaml");
+
+    writeFileSync(join(repo, "pnpm-lock.yaml"), "this session's lock\n");
+    expect(conflicts("pnpm-lock.yaml").status).toBe(0);
+
+    // New work on the kept branch is not in the base: the claim holds again.
+    const extra = join(repo, ".claude", "worktrees", "again");
+    gitIn(repo, "worktree", "add", "-q", extra, "claude/kept");
+    commitAs(extra, SQUASHED, "later.md");
+    gitIn(repo, "worktree", "remove", "--force", extra);
+    const held = conflicts("pnpm-lock.yaml");
+    expect(held.status).toBe(2);
+    expect(held.stdout).toContain("adadadad");
+  });
+
   describe("a conversation forked or continued from an earlier session (#107)", () => {
     const EARLIER = "9a9a9a9a-1111-2222-3333-444444444444";
     const OTHER = "9b9b9b9b-1111-2222-3333-444444444444";
