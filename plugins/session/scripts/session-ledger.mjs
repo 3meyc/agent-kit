@@ -1653,7 +1653,8 @@ function writeRecords(transcripts, backfill, explicit) {
  * returning early there would read as "nothing shared".
  */
 function isSummarizerRun(args) {
-  return Boolean(process.env.LEDGER_SUMMARIZING) && !args.includes("--conflicts") && !args.includes("--refresh");
+  // `--index` too: `--check` answering 0 by returning early would take a hand-edited index for the hook's (R2).
+  return Boolean(process.env.LEDGER_SUMMARIZING) && !args.includes("--conflicts") && !args.includes("--refresh") && !args.includes("--index");
 }
 
 function recordTranscripts(transcripts, backfill, explicit) {

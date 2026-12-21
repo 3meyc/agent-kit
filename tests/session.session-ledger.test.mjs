@@ -1114,6 +1114,17 @@ describe("session-ledger and kit.json", () => {
     expect(readFileSync(index, "utf8")).toContain("My own note.");
   });
 
+  // R2: inside the summarizer's own run, a check must still check.
+  it("still refuses a hand-edited index on --index --check with LEDGER_SUMMARIZING set", () => {
+    setKit({ project: "t", ledger: true });
+    expect(hookMode(repo, payload()).status).toBe(0);
+    const index = join(repo, ".claude", "ledger", "INDEX.md");
+    writeFileSync(index, `${readFileSync(index, "utf8")}\nMy own note.\n`);
+    const env = { ...process.env, HOME: home, USERPROFILE: home, LEDGER_SUMMARIZING: "1" };
+    const check = spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), "--index", "--check"], { cwd: repo, encoding: "utf8", env });
+    expect(check.status).toBe(1);
+  });
+
   it("prints the session id with no record path on --refresh when the ledger is off, and writes nothing", () => {
     setKit({ project: "t" });
     const env = { ...process.env, HOME: home, USERPROFILE: home };
