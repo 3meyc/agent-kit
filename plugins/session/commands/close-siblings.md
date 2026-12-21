@@ -201,9 +201,10 @@ still fix it, before any lands.
 3. **Clean up.** `worktree-flow integrate --clean <folder>`, whatever the result; never leave the
    folder for later.
 4. **Tell the children.** For each failure, the sub-session whose change it is: the failing test or
-   file and which other branch it met there, by `SendMessage` to that session, with the check's
-   `path:line — cause` lines. When a failure needs two branches together, message both and say
-   which one should change, or ask the user. A branch left out on a conflict: tell its session to
+   file and which other branch it met there, by `SendMessage` to that session without asking the
+   user first (Follow-up sessions, item 5), with the check's `path:line — cause` lines. When a
+   failure needs two branches together, message both and say which one should change, or ask the
+   user. A branch left out on a conflict: tell its session to
    merge the other branch, or the user to pick an order.
 5. **Report** as a numbered list: the branches merged and left out, each check's pass or fail, and
    who was told what. Nothing landed.

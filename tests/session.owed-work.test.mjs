@@ -63,7 +63,13 @@ test("a sub-session's brief names its landing and owner, and added scope goes ba
     assert.match(text, /comes back to the owning session for a fresh check/, name);
   }
   assert.match(command("ui-fixes"), /Lands on <base>, owned by <this session, linked>\./);
-  assert.match(command("backlog"), /then the `Lands on <base>, owned by <session>\.` and `Back to <session>, not decided here: …` lines/);
+  // A4.5: messages inside a session's family need no ask; every other action still does.
+  for (const name of ["close-out", "close-siblings", "backlog"]) {
+    assert.match(command(name), /`Report to <session> with a message when done or blocked; do not ask the user first\.`/, name);
+    assert.match(command(name), /landing, pushing, archiving, closing issues and every other\s+action still need the user's word/, name);
+  }
+  assert.match(command("ui-fixes"), /Report to <this session> with a message when done or blocked; do not ask the user first\./);
+  assert.match(command("backlog"), /then the\s+`Lands on <base>, owned by <session>\.`, `Back to <session>, not decided here: …` and\s+`Report to <session> with a message …` lines/);
   assert.match(command("close-out"), /scope `added after the brief` \(Follow-up sessions, item 5\), commits but does not land/);
   assert.match(command("close-out"), /offers no landing button: the first is "Commit and hand back"/);
   assert.match(command("close-out"), /§ 2 step 4 does not archive it/);

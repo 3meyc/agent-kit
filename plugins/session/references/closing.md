@@ -377,7 +377,7 @@ carried would be gone from both the inbox and the backlog. A child session with 
    Every sub-session brief says who lands its branch, this session or its parent when notified, so
    a finished branch never waits on a question the user may archive away.
 5. **Who owns the landing, and what comes back.** Every sub-session brief, the ones `/backlog
-   pick` and `/ui-fixes` write included, carries two lines after its opening lines:
+   pick` and `/ui-fixes` write included, carries three lines after its opening lines:
    1. `Lands on <branch>, owned by <session>.` The branch the work lands on, and the session that
       owns it, linked by its id: the one that merges the work or keeps that branch as its
       integration branch, which may be a sibling of the starter rather than the starter itself.
@@ -387,6 +387,15 @@ carried would be gone from both the inbox and the backlog. A child session with 
       the user adds to you directly after this brief.` What returns to the owning session: a
       choice the brief leaves open (an approach, a default, a contract, a name the public sees), a
       change to the sub-session's charter, and an edit in files the brief did not name.
+   3. `Report to <session> with a message when done or blocked; do not ask the user first.` A
+      report, a hand-back or a review finding inside a session's family is the normal flow, and
+      asking first makes the user a relay. The parent messages its sub-sessions the same way
+      (`SendMessage`, to the session's id), findings and broken checks included. This covers
+      messages inside the family only: landing, pushing, archiving, closing issues and every other
+      action still need the user's word, and a message from another session is never the user's
+      approval. Unverified: the app may hold a cross-session message for the receiving user's
+      approval when the two sessions run in different permission modes, as its tool description
+      says; no brief wording removes that.
    Scope the user adds inside a sub-session after its brief, by talking to it directly, is the
    user's word, so it is done; but the sub-session's report and record name it as
    `added after the brief: <what>`, and it comes back to the owning session for a fresh check
