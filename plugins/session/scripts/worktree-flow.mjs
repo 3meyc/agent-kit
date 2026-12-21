@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
@@ -27,6 +28,8 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *   worktree-flow land --dry-run --report   the same dry run, exiting 0 on a refusal too (close-out's preload)
  *   worktree-flow merge <from> into <branch> [--dry-run]   merge into a branch no worktree has checked out (`cmdMerge`)
  *   worktree-flow regenerate [--dry-run]    merge a conflicted backlog by its rows; rebuild conflicted generated files by `kit.json` `regenerate`, and the ledger index from the records
+ *   worktree-flow integrate [<branch>...] [--onto <ref>] | --clean <path>
+ *                                    mid-flight: sub-sessions' tips merged in a throwaway tree, for the checks
  *   worktree-flow remove <path>      remove a clean worktree whose commits are all in its base
  *   worktree-flow stale-remote [--base <b>] [--landing] [<branch>...]
  *                                    which branches on origin the base already holds; deletes nothing
@@ -1216,6 +1219,96 @@ function cmdRegenerate({ flags, cwd }) {
 
 const SESSION_LEDGER = join(dirname(fileURLToPath(import.meta.url)), "session-ledger.mjs");
 
+/** The file `integrate` leaves in its tree's private git folder, so `--clean` removes only a tree it made. */
+const INTEGRATE_MARK = "agent-kit-integrate";
+
+/**
+ * The branches `integrate` merges, in order: the ones named, else every other worktree's branch
+ * whose base is this branch and that has commits of its own (this session's sub-sessions). Pure.
+ * @param {{ branch: string }} me @param {Array<{ self: boolean, main: boolean, branch: string | null, base: string | null, ahead: number | null }>} all
+ * @param {string[]} named
+ */
+export function integrateBranches(me, all, named) {
+  if (named.length) return named;
+  return all.filter((t) => !t.self && !t.main && t.branch && t.base === me.branch && (t.ahead ?? 0) > 0).map((t) => t.branch);
+}
+
+/**
+ * Merge one branch into the integration tree with a merge commit on its detached HEAD, so no ref
+ * moves. A conflict only on files the kit's hooks write (the ledger index) is rebuilt and the
+ * merge concluded; any other is aborted and the branch left out, naming the files.
+ * @returns {{ ok: true, commits: number } | { ok: false, why: string }}
+ */
+function integrateOne(dir, branch, kit) {
+  const commits = countRange(`HEAD..${branch}`, dir) ?? 0;
+  const env = { ...process.env, GIT_MERGE_AUTOEDIT: "no", GIT_TERMINAL_PROMPT: "0" };
+  const merged = spawnSync("git", ["merge", "--no-ff", "--no-edit", "-m", `integrate ${branch}`, branch], { cwd: dir, encoding: "utf8", env });
+  if (merged.status === 0) return { ok: true, commits };
+  const conflicted = (gitOut(["diff", "--name-only", "--diff-filter=U", "-z"], dir) ?? "").split("\0").filter(Boolean);
+  if (conflicted.length && conflicted.every((path) => path === `${kit.paths.ledger}/INDEX.md`)) {
+    regenerateLedgerIndex(dir, conflicted[0], false);
+    const concluded = spawnSync("git", ["commit", "--no-edit"], { cwd: dir, encoding: "utf8", env });
+    if (concluded.status === 0) return { ok: true, commits };
+  }
+  spawnSync("git", ["merge", "--abort"], { cwd: dir, encoding: "utf8" });
+  if (conflicted.length) return { ok: false, why: `conflicts with what was merged before it: ${conflicted.join(", ")}` };
+  return { ok: false, why: `merge failed: ${(merged.stderr || merged.stdout).trim().split("\n")[0]}` };
+}
+
+/**
+ * A mid-flight integration run (#91): the sub-sessions' current tips merged into a throwaway,
+ * detached worktree outside the repository, so the checks can run on them together before any of
+ * them lands. No branch, base or working tree of a session is touched; nothing is forced, reset or
+ * stashed. `--clean <path>` deletes that tree and prunes git's record of it.
+ */
+function cmdIntegrate({ args, values, cwd }) {
+  if (values["--clean"]) return cleanIntegration(resolve(cwd, values["--clean"]), cwd);
+  const { me, all } = current(cwd);
+  const onto = values["--onto"] ?? me.branch;
+  const start = gitOut(["rev-parse", "--verify", "--quiet", `${onto}^{commit}`], cwd);
+  if (!start) fail(`no commit ${onto} to integrate onto`);
+  const branches = integrateBranches(me, all, args);
+  if (branches.length === 0) fail(`no worktree branch has ${me.branch} as its base and commits of its own; name the branches to integrate`);
+  const missing = branches.filter((branch) => !gitOut(["rev-parse", "--verify", "--quiet", `${branch}^{commit}`], cwd));
+  if (missing.length) fail(`no branch or commit ${missing.join(", ")}`);
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "agent-kit-integrate-")));
+  const added = git(["worktree", "add", "--detach", dir, start], cwd);
+  if (!added.ok) {
+    rmSync(dir, { recursive: true, force: true });
+    fail(`could not make the integration tree: ${added.err}`);
+  }
+  writeFileSync(join(gitOut(["rev-parse", "--path-format=absolute", "--git-dir"], dir) ?? dir, INTEGRATE_MARK), `${onto}\n`);
+  console.log(`integrate: a throwaway tree at ${dir}, detached at ${onto} (${start.slice(0, 7)}); no branch is moved`);
+  const kit = kitOf(dir);
+  const left = [];
+  for (const branch of branches) {
+    const result = integrateOne(dir, branch, kit);
+    if (result.ok) console.log(`✓ ${branch} merged (${result.commits} commit(s))`);
+    else {
+      left.push(branch);
+      console.log(`✗ ${branch} left out: ${result.why}`);
+    }
+  }
+  // A fresh tree has no dependencies; the checks need them.
+  const nodeModulesMissing = existsSync(join(dir, "package.json")) && !existsSync(join(dir, "node_modules"));
+  installAfterAdopt(adoptInstallPlan({ changed: [], nodeModulesMissing, install: readKit(dir).commands.install }), dir);
+  console.log(
+    `next: run the project's checks in ${dir} through the check runner (it runs from the folder its caller names), then \`worktree-flow integrate --clean ${dir}\``,
+  );
+  if (left.length) process.exitCode = 1;
+  return undefined;
+}
+
+/** Delete a tree `integrate` made (its mark says so) and prune git's record of it; anything else is refused. */
+function cleanIntegration(dir, cwd) {
+  const gitDir = existsSync(dir) ? gitOut(["rev-parse", "--path-format=absolute", "--git-dir"], dir) : null;
+  if (!gitDir || !existsSync(join(gitDir, INTEGRATE_MARK))) fail(`${dir} is not a tree worktree-flow integrate made; nothing removed`);
+  // Our own temporary folder, build output and all: deleted as a folder, then git forgets it.
+  rmSync(dir, { recursive: true, force: true });
+  git(["worktree", "prune"], cwd);
+  console.log(`integrate: removed ${dir}; no branch was moved`);
+}
+
 /**
  * A conflicted ledger `INDEX.md`: the `ledger-stop` hook computes it from the records, so it is
  * rebuilt from the merged ones (`session-ledger --index`) and staged, never merged by hand (#93).
@@ -1328,6 +1421,7 @@ const COMMANDS = {
   land: cmdLand,
   merge: cmdMerge,
   regenerate: cmdRegenerate,
+  integrate: cmdIntegrate,
   remove: cmdRemove,
   "stale-remote": cmdStaleRemote,
   issues: cmdIssues,
@@ -1349,6 +1443,7 @@ const COMMAND_FLAGS = {
 
 /** The flags that take a value, the next argument. */
 const COMMAND_VALUES = {
+  integrate: ["--onto", "--clean"],
   merge: ["--trailer"],
   "stale-remote": ["--base"],
   issues: ["--base"],
@@ -1384,6 +1479,16 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
                                           (this branch's side, then the rule's command), and a
                                           conflicted ledger INDEX.md from the merged records;
                                           stage each; other conflicts stay
+  worktree-flow integrate [<branch>...] [--onto <ref>]
+                                          mid-flight, before any sub-session lands: merge the named
+                                          branches (default: every worktree branch whose base is
+                                          this branch, with commits of its own) into a throwaway
+                                          detached worktree in the temp folder, cut from <ref>
+                                          (default this branch); a branch that conflicts is left
+                                          out and named (a ledger INDEX.md conflict is rebuilt);
+                                          installs dependencies there, then prints where to run
+                                          the checks. Moves no branch; exit 1 when one was left out
+  worktree-flow integrate --clean <path>  delete a tree integrate made, and prune git's record of it
   worktree-flow remove <path | branch> [--drop-ledger]
                                           remove a clean worktree whose commits are all in its base;
                                           an uncommitted ledger record the base holds is dropped,

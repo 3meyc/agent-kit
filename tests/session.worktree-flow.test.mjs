@@ -1213,6 +1213,85 @@ describe("worktree-flow role and regenerate", () => {
   });
 });
 
+// #91: the parent merges its sub-sessions' current tips somewhere throwaway and runs the checks there.
+describe("worktree-flow integrate", () => {
+  let root;
+  const git = (cwd, ...args) => spawnSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
+  const flow = (cwd, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
+  const commit = (cwd, file, text) => {
+    mkdirSync(join(cwd, file, ".."), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+    git(cwd, "add", file);
+    git(cwd, "commit", "-q", "-m", `edit ${file}`);
+  };
+  const record = (id) => `---\nid: ${id}\ndate: 2026-12-20\ntitle: "${id}"\n---\n\n# ${id}\n`;
+  const refs = (cwd) => git(cwd, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads").stdout;
+
+  beforeAll(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-integrate-")));
+    const main = join(root, "main");
+    spawnSync("git", ["init", "-q", "-b", "dev", main]);
+    git(main, "config", "user.email", "t@example.com");
+    git(main, "config", "user.name", "t");
+    commit(main, "shared.txt", "base\n");
+    commit(main, ".claude/ledger/INDEX.md", "# Session ledger\n");
+    git(main, "worktree", "add", "-q", "-b", "claude/parent", join(root, "parent"), "dev");
+    for (const child of ["a", "b", "c"]) {
+      git(main, "worktree", "add", "-q", "-b", `claude/${child}`, join(root, child), "claude/parent");
+      git(main, "config", `branch.claude/${child}.kitBase`, "claude/parent");
+    }
+    commit(join(root, "a"), "a.txt", "from a\n");
+    commit(join(root, "a"), ".claude/ledger/2026-12-20-aaaaaaaa.md", record("aaaaaaaa"));
+    commit(join(root, "a"), ".claude/ledger/INDEX.md", "# Session ledger\n\na\n");
+    commit(join(root, "b"), "b.txt", "from b\n");
+    commit(join(root, "b"), ".claude/ledger/2026-12-20-bbbbbbbb.md", record("bbbbbbbb"));
+    commit(join(root, "b"), ".claude/ledger/INDEX.md", "# Session ledger\n\nb\n");
+    commit(join(root, "c"), "a.txt", "from c\n");
+  });
+
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("merges the sub-sessions' tips into a throwaway tree, leaves out a conflicting one, and moves no branch", () => {
+    const parent = join(root, "parent");
+    const before = refs(parent);
+    const run = flow(parent, "integrate");
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("✓ claude/a merged (3 commit(s))");
+    expect(run.stdout).toContain("✓ claude/b merged (3 commit(s))");
+    expect(run.stdout).toContain("✗ claude/c left out: conflicts with what was merged before it: a.txt");
+    const dir = run.stdout.match(/a throwaway tree at (.+?), detached at claude\/parent/)?.[1];
+    expect(dir && existsSync(join(dir, "b.txt"))).toBe(true);
+    expect(readFileSync(join(dir, "a.txt"), "utf8")).toBe("from a\n");
+    // The index both branches rewrote is rebuilt from their records, not left conflicted.
+    const index = readFileSync(join(dir, ".claude", "ledger", "INDEX.md"), "utf8");
+    expect(index).toContain("aaaaaaaa");
+    expect(index).toContain("bbbbbbbb");
+    expect(git(dir, "status", "--porcelain").stdout).toBe("");
+    expect(run.stdout).toContain(`worktree-flow integrate --clean ${dir}`);
+    expect(refs(parent)).toBe(before);
+    expect(git(parent, "status", "--porcelain").stdout).toBe("");
+
+    expect(flow(parent, "integrate", "--clean", parent).stderr).toContain("is not a tree worktree-flow integrate made");
+    expect(existsSync(parent)).toBe(true);
+    const cleaned = flow(parent, "integrate", "--clean", dir);
+    expect(cleaned.status).toBe(0);
+    expect(existsSync(dir)).toBe(false);
+    expect(git(parent, "worktree", "list").stdout).not.toContain(dir);
+    expect(refs(parent)).toBe(before);
+  });
+
+  it("takes the branches it is given, and refuses one that does not exist", () => {
+    const parent = join(root, "parent");
+    const run = flow(parent, "integrate", "claude/b");
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("✓ claude/b merged");
+    expect(run.stdout).not.toContain("claude/a");
+    const dir = run.stdout.match(/a throwaway tree at (.+?), detached/)?.[1];
+    expect(flow(parent, "integrate", "--clean", dir).status).toBe(0);
+    expect(flow(parent, "integrate", "claude/nope").stderr).toContain("no branch or commit claude/nope");
+  });
+});
+
 describe("mergeIntoVerdict and mergeMessage", () => {
   const facts = { branch: "feat/x", from: "dev", holder: null, upToDate: false, fastForward: false, conflicts: [] };
 

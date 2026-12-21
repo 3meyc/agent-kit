@@ -1,6 +1,6 @@
 ---
-description: Land the work of this session's side sessions — review each sub-session and its branch, merge the finished ones into this branch, run the checks on the merged tree, land this branch on its base, push on the user's word, archive the merged sub-sessions and delete their merged branches, locally and on origin
-argument-hint: [base] [land | land and push]
+description: Land the work of this session's side sessions — review each sub-session and its branch, merge the finished ones into this branch, run the checks on the merged tree, land this branch on its base, push on the user's word, archive the merged sub-sessions and delete their merged branches, locally and on origin; or, with `integrate`, while they still work, merge their tips in a throwaway tree and run the checks there
+argument-hint: [base] [land | land and push] | integrate [<branch>…]
 allowed-tools: Bash(worktree-flow:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git reflog:*), Bash(git merge-base:*), Bash(git rev-parse:*), Bash(git branch -d:*), Bash(forge-ci:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/forge-ci.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs:*)
 ---
 
@@ -19,6 +19,9 @@ user's answer says push. The base is the argument, else the SDLC item's `base:`,
 `worktree-flow base` recorded or guessed (`kit.json` `baseBranch` first among the branches
 holding the most of this one; never a `backup/` branch). The session tools
 below exist in the desktop app; elsewhere, ask the user which branches are the sub-sessions'.
+
+With `integrate` as the argument, the sub-sessions are still working: run only § 7 and stop.
+Nothing is merged into this branch, landed, pushed or archived.
 
 ## 1. Review the sub-sessions
 
@@ -181,6 +184,29 @@ left alone with the reason, the remote branches deleted and kept (with the reaso
 sub-sessions' follow-ups by where they went (done here; started as a session, linked; opened as
 an issue, `owner/repo#n`; written to the backlog as logged, deferred or open; dropped, with the
 reason). Working together is not repeated here (Working together, item 5).
+
+## 7. Integrate mid-flight (`integrate`)
+
+Sibling branches that each pass alone can still break together (two suites sharing a test page, one
+change built on a layer another changed). This tries them together while the sub-sessions can
+still fix it, before any lands.
+
+1. **Merge somewhere throwaway.** `worktree-flow integrate` merges the current tips of the
+   worktree branches whose base is this branch (or the branches named after `integrate`) into a
+   detached worktree in the temp folder, cut from this branch. It moves no branch and touches no
+   session's worktree; a ledger `INDEX.md` conflict is rebuilt, any other conflict leaves that
+   branch out, named with its files. It installs dependencies there and prints the folder.
+2. **Check there.** Run the checks in that folder through the check runner (`core:check-runner`
+   with that folder as its working folder): `check`, `lint`, `test`, and `build` when CI runs it.
+3. **Clean up.** `worktree-flow integrate --clean <folder>`, whatever the result; never leave the
+   folder for later.
+4. **Tell the children.** For each failure, the sub-session whose change it is: the failing test or
+   file and which other branch it met there, by `SendMessage` to that session, with the check's
+   `path:line — cause` lines. When a failure needs two branches together, message both and say
+   which one should change, or ask the user. A branch left out on a conflict: tell its session to
+   merge the other branch, or the user to pick an order.
+5. **Report** as a numbered list: the branches merged and left out, each check's pass or fail, and
+   who was told what. Nothing landed.
 
 ## Shared procedures
 
