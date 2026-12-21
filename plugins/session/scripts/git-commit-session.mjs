@@ -614,7 +614,7 @@ const USAGE_RULES = [
     (o) => o.closeLedger && (o.paths.length > 0 || o.worktree || o.amend || o.allowShared.length > 0),
     "--close-ledger takes no paths and no --worktree, --amend or --allow-shared: it commits the main checkout's records",
   ],
-  [(o) => o.push && !o.closeLedger, "--push is only for --close-ledger; push a session's commit with git push"],
+  [(o) => o.push && !o.closeLedger, "--push is only for --close-ledger; push a session's commit with git-push-session"],
   [(o) => o.worktree && o.paths.length > 0, "--worktree takes no paths: it commits everything changed"],
   [(o, reword) => !o.worktree && !o.closeLedger && o.paths.length === 0 && !reword, "no paths; pass them after --"],
   [(o) => o.amend && !hasSession(o), "--amend needs --session: only this session's own commit may be amended"],

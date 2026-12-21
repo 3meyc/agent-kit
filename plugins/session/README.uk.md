@@ -209,6 +209,7 @@ Checkout визначається з `cwd` у даних хука (або з р�
 | 9 | `evolution` | `status [--since-release [<tag>] \| --base <ref>]`, `init`, `bump <page>`, `check` для сторінок еволюції; `--help` перелічує їх |
 | 10 | `kit-repo` | `<plugin\|plugin@marketplace\|path> [--json]`: репозиторій GitHub, у якому відкривають issue про прогалину набору, з джерела marketplace плагіна, для `/close-out` і `/handoff` |
 | 11 | `forge-ci` | `runs <ref>`, `wait <id>`, `failed <id>`, `newest <base> --contains <ref>`: запуски CI запушеного коміту у форджі origin — GitHub Actions через `gh` або конвеєри GitLab через `glab` — для очікування CI в `/close-out` і `/close-siblings`. `wait` читає запуск кожні 15 секунд до 60 хвилин і повідомляє результат кодом виходу; `--help` їх перелічує |
+| 12 | `git-push-session` | Пушить поточну гілку в її upstream або в `origin`, задаючи upstream, одним явним refspec і ніколи не примусово; не бере аргументів, тож `/git` може дозволити її наперед за назвою там, де правило для `git push` пропустило б і `--force`. Відмовляє на від'єднаному HEAD, дзеркальному remote й upstream з іншою назвою; `--help` перелічує коди виходу |
 
 Поза сесією (у shell, у git-хуку) команд плагіна немає в PATH. Для перевірки секретів у git-хуку
 додайте цей репозиторій як dev-залежність (`github:3meyc/agent-kit#<ref>`) і викликайте

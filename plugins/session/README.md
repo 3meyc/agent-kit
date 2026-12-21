@@ -206,6 +206,7 @@ a project may allow them in `.claude/settings.json` (`Bash(session-ledger --file
 | 9 | `evolution` | `status [--since-release [<tag>] \| --base <ref>]`, `init`, `bump <page>`, `check` for the evolution pages; `--help` lists them |
 | 10 | `kit-repo` | `<plugin\|plugin@marketplace\|path> [--json]`: the GitHub repo a kit gap is opened in, from the plugin's marketplace source, for `/close-out` and `/handoff` |
 | 11 | `forge-ci` | `runs <ref>`, `wait <id>`, `failed <id>`, `newest <base> --contains <ref>`: the CI runs of a pushed commit on origin's forge, GitHub Actions through `gh` or GitLab pipelines through `glab`, for the CI wait in `/close-out` and `/close-siblings`. `wait` reads the run every 15 seconds for up to 60 minutes and tells the result by its exit code; `--help` lists them |
+| 12 | `git-push-session` | Pushes the current branch to its upstream, or to `origin` setting the upstream, with one explicit refspec and never forced; takes no arguments, so `/git` can pre-approve it by name where a `git push` rule would also pass `--force`. Refuses a detached HEAD, a mirror remote and an upstream of another name; `--help` lists the exit codes |
 
 Outside a session (a shell, a git hook), plugin commands are not on PATH. For the secret scan in a
 git hook, add this repo as a dev dependency (`github:3meyc/agent-kit#<ref>`) and call
