@@ -103,7 +103,9 @@ its work too. No push, no CI, or a child session: skip it.
    two such hand-overs); another workflow's run never stands in. It then prints
    one line per job and, for every job that did not succeed (failed, cancelled, never picked up by
    a runner), where it stopped, the forge's reason and the end of its log; its last line is the
-   verdict.
+   verdict, which names the workflows it covers: green means those, and no more. A commit with no
+   run of its own is stood for by its branch's newest commit, as the forge listed that commit's
+   runs when read; the verdict says so, and the report quotes it.
 2. **Its exit tells the result**: 0 green, 1 red, 2 cancelled with no newer run holding the commit,
    3 the CLI is missing or cannot read the repository (say so with the reason it printed, which
    names what the token lacks), 4 still running at its timeout, 5 skipped or waiting on a manual

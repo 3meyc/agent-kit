@@ -254,7 +254,7 @@ describe("on a self-hosted GitLab (kit.json forge)", () => {
         "✗ quality_gate — failed (allowed to fail), stage test",
         "  Quality gate failed (3 issues)",
         "run 7: 1 job(s) did not succeed: 1 failed but allowed to fail",
-        `proof for ${at.head.slice(0, 7)}: ✓ green (1 run(s)); allowed to fail and failed: quality_gate`,
+        `proof for ${at.head.slice(0, 7)}: ✓ green (1 run(s): pipeline 7); allowed to fail and failed: quality_gate`,
       ].join("\n"),
     );
   });
@@ -287,7 +287,7 @@ describe("on GitHub", () => {
     const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "runs", "HEAD");
     assert.equal(code, 0);
     assert.match(out, /^5 success Checks — u5$/m);
-    assert.match(gh.calls(), new RegExp(`^run list --commit ${at.head} --limit 20 --json databaseId,workflowName,status,conclusion,url,headSha$`, "m"));
+    assert.match(gh.calls(), new RegExp(`^run list --commit ${at.head} --limit 20 --json databaseId,workflowName,workflowDatabaseId,status,conclusion,url,headSha$`, "m"));
   });
 
   test("wait ends on a failed run with exit 1", async () => {
@@ -360,7 +360,7 @@ describe("on GitHub", () => {
     });
     const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
     assert.equal(code, EXIT.success);
-    assert.equal(out, `5 success Checks — u5\n  ✓ lint\nproof for ${at.head.slice(0, 7)}: ✓ green (1 run(s))`);
+    assert.equal(out, `5 success Checks — u5\n  ✓ lint\nproof for ${at.head.slice(0, 7)}: ✓ green (1 run(s): Checks)`);
   });
 
   test("proof follows a run cancelled for a newer push to the same workflow's run on the newer commit", async () => {
@@ -394,7 +394,7 @@ describe("on GitHub", () => {
         "✗ lint — failed, step Run lint",
         "  error: no-unused-vars",
         "run 8: 1 job(s) did not succeed: 1 failed",
-        `proof for ${short}: ✗ red (1 run(s))`,
+        `proof for ${short}: ✗ red (1 run(s): Checks)`,
       ].join("\n"),
     );
   });
@@ -415,7 +415,7 @@ describe("on GitHub", () => {
     const one = await forgeCi(at.dir, { gh: sameCommit.file }, "proof", "dev", "--interval", "0", "--retry", "0");
     assert.equal(one.code, EXIT.cancelled);
     assert.doesNotMatch(one.out, /cancelled for a newer push/);
-    assert.match(one.out, new RegExp(`^proof for ${short}: cancelled \\(2 run\\(s\\)\\)$`, "m"));
+    assert.match(one.out, new RegExp(`^proof for ${short}: cancelled \\(2 run\\(s\\): Checks, Docs\\)$`, "m"));
 
     // A real newer push whose only finished run is its quick Docs one.
     const onParent = (status, conclusion) => ({ ...run5(status, conclusion), headSha: at.parent });
@@ -428,6 +428,34 @@ describe("on GitHub", () => {
     const two = await forgeCi(at.dir, { gh: newerDocsOnly.file }, "proof", "HEAD~1", "--base", "dev", "--interval", "0", "--retry", "0");
     assert.equal(two.code, EXIT.cancelled);
     assert.doesNotMatch(two.out, /run 6/);
+  });
+
+  // K1: two workflow files may share a `name:`; only the same workflow's id takes over.
+  test("proof never hands a cancelled run to another workflow file that shares its name", async () => {
+    const ci = (id, workflowDatabaseId, sha, status, conclusion) => ({ databaseId: id, workflowName: "CI", workflowDatabaseId, status, conclusion, url: `u${id}`, headSha: sha });
+    const gh = standIn("gh-proof-same-name", {
+      "run list --commit": [[ci(5, 100, at.parent, "in_progress", null)]],
+      "run view 5 --json databaseId": [ci(5, 100, at.parent, "completed", "cancelled")],
+      "run list --branch dev": [[ci(9, 200, at.head, "completed", "success"), ci(5, 100, at.parent, "completed", "cancelled")]],
+      "run view 5 --json jobs": [okJobs],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "HEAD~1", "--base", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.cancelled);
+    assert.doesNotMatch(out, /run 9/);
+  });
+
+  test("proof stood for by a newer commit names the workflows it covers and where they came from", async () => {
+    const docs = { databaseId: 6, workflowName: "Docs", workflowDatabaseId: 300, status: "completed", conclusion: "success", url: "u6", headSha: at.head };
+    const gh = standIn("gh-proof-stood-for", {
+      [`run list --commit ${at.parent}`]: [[]],
+      "run list --branch dev": [[docs]],
+      [`run list --commit ${at.head}`]: [[docs]],
+      "run view 6 --json databaseId": [docs],
+      "run view 6 --json jobs": [okJobs],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "HEAD~1", "--base", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.success);
+    assert.match(out, new RegExp(`✓ green \\(1 run\\(s\\): Docs, ${at.head.slice(0, 7)}'s runs as listed when read\\)$`));
   });
 
   test("proof with no run for the commit says there is no CI proof, never green", async () => {
@@ -468,7 +496,7 @@ describe("on GitHub", () => {
     const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
     assert.equal(code, EXIT.success);
     assert.match(out, /^  ⚠︎ audit — failed \(allowed to fail\), step Run audit$/m);
-    assert.match(out, /✓ green \(1 run\(s\)\); allowed to fail and failed: audit$/);
+    assert.match(out, /✓ green \(1 run\(s\): Checks\); allowed to fail and failed: audit$/);
   });
 
   test("a usage error exits 64 and names the help", async () => {

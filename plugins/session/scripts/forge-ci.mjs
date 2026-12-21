@@ -324,12 +324,15 @@ async function cmdProof({ positional, values }, at, out) {
   const base = values["--base"]?.replace(/^origin\//, "") ?? branchOf(ref, cwd);
   if (base !== null && !validBranch(base, cwd)) return usage(`--base ${base} is not a branch name`, out);
   let { runs, error } = await runsOf(at, sha, num(values["--retry"], 10));
+  /** The newer commit whose runs stand for this one, when it has none of its own. */
+  let stoodFor = null;
   if (error) return (out(`cannot list the runs of ${short}: ${error}`), EXIT.unseen);
   if (runs.length === 0 && base) {
     const held = headRunsHolding(at, base, sha);
     if (held) {
       out(`${short} has no run of its own; ${base}'s newest commit ${held.head.slice(0, 7)} holds it, and its ${held.runs.length} run(s) stand for it`);
       runs = held.runs;
+      stoodFor = held.head;
     }
   }
   if (runs.length === 0) {
@@ -345,7 +348,7 @@ async function cmdProof({ positional, values }, at, out) {
       const ran = result.run ?? run;
       const newer = result.code === EXIT.cancelled && base && handovers < MAX_HANDOVERS ? successorOf(at, base, ran, sha) : null;
       if (newer) {
-        out(`${result.line}: cancelled for a newer push; run ${newer.id} of ${ran.workflow || "the same workflow"} on ${base} holds ${short}, waiting for it`);
+        out(`${result.line}: cancelled for a newer push; run ${newer.id} of ${ran.name || "the same workflow"} on ${base} holds ${short}, waiting for it`);
         run = newer;
         continue;
       }
@@ -377,7 +380,11 @@ async function cmdProof({ positional, values }, at, out) {
   const code = worstCode([...ended.values()].map((result) => result.code));
   const verdict = { [EXIT.success]: "✓ green", [EXIT.failed]: "✗ red", [EXIT.cancelled]: "cancelled", [EXIT.unseen]: "not read", [EXIT.timeout]: "still running", [EXIT.other]: "skipped or waiting on a manual job" }[code];
   const gate = allowed.length ? `; allowed to fail and failed: ${allowed.join(", ")}` : "";
-  out(`proof for ${short}: ${verdict} (${ended.size} run(s))${gate}`);
+  // The verdict names what it covers: green means every workflow named here ended green, and no
+  // more. Stood for by a newer commit, that is the runs the forge listed for it when read (K1).
+  const covers = [...new Set([...ended.values()].map((result) => result.run.name || `run ${result.run.id}`))].join(", ");
+  const from = stoodFor ? `, ${stoodFor.slice(0, 7)}'s runs as listed when read` : "";
+  out(`proof for ${short}: ${verdict} (${ended.size} run(s): ${covers}${from})${gate}`);
   return code;
 }
 

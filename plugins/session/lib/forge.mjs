@@ -261,15 +261,23 @@ export function gitlabRunState(status) {
   return "running";
 }
 
-const GITHUB_RUN_FIELDS = "databaseId,workflowName,status,conclusion,url,headSha";
+const GITHUB_RUN_FIELDS = "databaseId,workflowName,workflowDatabaseId,status,conclusion,url,headSha";
 
 /** @returns {Run} */
 function toRun(forge, r) {
-  // `workflow`: what a later run must share to take this one's place. A GitLab pipeline is the
-  // project's whole CI, so every pipeline shares it; a GitHub run belongs to one workflow of several.
+  // `workflow`: what a later run must share to take this one's place. On GitHub, the workflow's own
+  // id: two workflow files may carry the same `name:` (K1). A GitLab project has one pipeline
+  // definition, so every pipeline of a branch shares it and none needs telling apart.
   return forge.kind === "gitlab"
     ? { id: r.id, name: r.name || `pipeline ${r.id}`, workflow: "pipeline", state: gitlabRunState(r.status), sha: r.sha ?? null, url: r.web_url ?? null }
-    : { id: r.databaseId, name: r.workflowName ?? "", workflow: r.workflowName ?? "", state: githubRunState(r.status, r.conclusion), sha: r.headSha ?? null, url: r.url ?? null };
+    : {
+        id: r.databaseId,
+        name: r.workflowName ?? "",
+        workflow: String(r.workflowDatabaseId ?? r.workflowName ?? ""),
+        state: githubRunState(r.status, r.conclusion),
+        sha: r.headSha ?? null,
+        url: r.url ?? null,
+      };
 }
 
 /**
