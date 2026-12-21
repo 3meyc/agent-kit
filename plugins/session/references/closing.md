@@ -362,8 +362,10 @@ two-way exchange about the collaboration, the last thing before the question, so
 it there. In `/close-siblings` it is one for the whole family of sessions, not one per child, drawn
 from this work and the sub-sessions' records' `## Working together` items.
 
-1. **Claude's half**: at most two items, `W1` and `W2`, in the first person, said the way a
-   colleague would say it across the desk: an opinion or an assumption, with what, where and why,
+1. **Claude's half**: no fixed number of items, `W1` … `Wn`: as many as the session really has,
+   none when there is nothing worth saying, and never one added to fill a slot or cut to fit one.
+   Each names something to change or something to keep on purpose, in the first person, said the
+   way a colleague would say it across the desk: an opinion or an assumption, with what, where and why,
    and what Claude would do instead. It is about the work's direction and the partnership, not
    its bookkeeping:
    1. are we going the right way: a design that grew too complicated, a goal that drifted, a
@@ -373,7 +375,8 @@ from this work and the sub-sessions' records' `## Working together` items.
       an ask that was unclear, an answer that waited.
 
    Either side's habits count. Counts, costs, line totals and commit messages stay out unless one
-   is the reason for the point; nothing that would fit any session; no flattery and no apologies.
+   is the reason for the point; a point that would fit any session is not an item; no flattery and
+   no apologies.
    A habit worth keeping may go in as a suggestion ("keep doing X: it is why Y went fast"). With
    nothing worth saying there are no items. Examples:
    `W1: scope map — I think the three-level scope map is overcomplicated for two apps: every brief now explains it before doing anything. One flat list would route the same way; I'd cut it before it spreads.`

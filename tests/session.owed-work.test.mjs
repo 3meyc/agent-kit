@@ -43,3 +43,12 @@ test("the triage sorts every row into do now, log or decide, and leaves nothing 
   assert.match(closeOut, /`initiation: "user_asked"`/);
   assert.doesNotMatch(closeOut, /`initiation: "own_initiative"`/);
 });
+
+test("Working together holds as many items as the session has, or none (#95)", () => {
+  for (const name of ["close-out", "close-siblings"]) {
+    const text = command(name);
+    assert.match(text, /no fixed number of items, `W1` … `Wn`/, name);
+    assert.match(text, /never one added to fill a slot or cut to fit one/, name);
+    assert.doesNotMatch(text, /at most two items|`W1` and `W2`/, name);
+  }
+});

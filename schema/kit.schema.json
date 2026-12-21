@@ -263,7 +263,7 @@
         "feedback": {
           "type": "boolean",
           "default": true,
-          "description": "Show Working together before the landing question, so the user answers it with the landing choice: at most two first-person points from Claude (W1, W2: are we going the right way, what we missed, how we talk; what, where and why, with a suggestion; no flattery) and a line inviting the user's own. Every point goes into the session's ledger record under `## Working together`, whose newest items the session-start brief shows, so a repeated point is seen. `false` leaves it out."
+          "description": "Show Working together before the landing question, so the user answers it with the landing choice: first-person points from Claude, as many as the session really has or none (W1 … Wn: are we going the right way, what we missed, how we talk; what, where and why, with a suggestion; no flattery) and a line inviting the user's own. Every point goes into the session's ledger record under `## Working together`, whose newest items the session-start brief shows, so a repeated point is seen. `false` leaves it out."
         },
         "tracker": {
           "type": "string",

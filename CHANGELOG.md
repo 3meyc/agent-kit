@@ -5,6 +5,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 ## Unreleased
 
 - session: what the closing commands repeated is written once, in `references/closing.md`: who counts as a child session, landing, the push, the CI wait, the issue close list, the triage, the backlog file's format, starting follow-up sessions and Working together. `/close-out`, `/close-siblings`, `/backlog` and `/ui-fixes` print the sections they follow when they load (`scripts/session-ref.mjs`) and cite them by name; no command cites another by section number any more. `close-out.md` drops from 476 to 280 lines and `backlog.md` from 205 to 66; a close-out now loads about 7,800 words in all, where following its references to `/backlog` had meant about 8,700. Behaviour is unchanged.
+- session: Working together has no fixed number of items. The cap "at most two, `W1` and `W2`" worked as a quota: close-out after close-out showed exactly two, padding one real point with a weaker one and cutting a third. Claude now gives as many points as the session really has, `W1` … `Wn`, or none, and a point that would fit any session is not an item (#95).
 
 ## 2026-12-21 — thirty-third `stable`
 
