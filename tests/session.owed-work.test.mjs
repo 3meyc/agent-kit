@@ -63,6 +63,7 @@ test("a sub-session's brief names its landing and owner, and added scope goes ba
     assert.match(text, /comes back to the owning session for a fresh check/, name);
   }
   assert.match(command("ui-fixes"), /Lands on <base>, owned by <this session, linked>\./);
+  assert.match(command("backlog"), /then the `Lands on <base>, owned by <session>\.` and `Back to <session>, not decided here: …` lines/);
   assert.match(command("close-out"), /scope `added after the brief` \(Follow-up sessions, item 5\), commits but does not land/);
   assert.match(command("close-out"), /offers no landing button: the first is "Commit and hand back"/);
   assert.match(command("close-out"), /§ 2 step 4 does not archive it/);
