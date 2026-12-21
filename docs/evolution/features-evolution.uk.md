@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.10.0
-last_verified: 2026-12-16
+version: 1.11.0
+last_verified: 2026-12-21
 ---
 
 # Як зростали функції
@@ -154,9 +154,15 @@ flowchart TD
     pluginFit["[core] Початок сесії називає плагін стеку, що не пасує<br/>з рядком, що вимикає його тут"]
     worktreeWarn --> processGate --> pluginFit
   end
+  subgraph r33["33-й stable, 12-21"]
+    checkRunnerF["[core] Перевірки за замовчуванням виконує check runner<br/>у чат потрапляє лише рядок pass/fail на крок і path:line кожної помилки"]
+    claimsFollow["[session] Заявки й записи йдуть за розмовою<br/>форк зберігає власний запис, злита гілка звільняє свої заявки"]
+    guardedGit["[session] /git пушить і створює гілки через захищені команди<br/>git-push-session і git-branch-session ніколи не форсують і не видаляють"]
+    checkRunnerF --> claimsFollow --> guardedGit
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -165,9 +171,9 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit session
   class shortNames,webExt frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
@@ -224,7 +230,7 @@ flowchart TD
 | Leaner chat | 12-01 → 12-08 | CHANGELOG 2026-12-07, двадцять третій `stable`; `fix(core): codegraph-prompt cuts host-injected blocks before CodeGraph sees the prompt` |
 | Working together closes the session | 12-01 → 12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
 | The verifier stops only its own process | 2026-12-05 | CHANGELOG 2026-12-07, двадцять третій `stable` |
-| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-08 | CHANGELOG 2026-12-07, двадцять третій `stable`; CHANGELOG 2026-12-08, двадцять четвертий `stable` (копії Homebrew); `ci: install kit tools through npx on clean Linux, macOS and Windows runners` |
+| kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-08 | CHANGELOG 2026-12-07, двадцять третій `stable`; CHANGELOG 2026-12-08, двадцять четвертий `stable` (копії Homebrew); `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; CHANGELOG 2026-12-21, тридцять третій `stable`: `fix(core): kit tools retries a release download once and names the cause` |
 | kit release names ride-alongs | 2026-12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
 | kit smoke-dist | 2026-12-07 | CHANGELOG 2026-12-07, двадцять третій `stable` |
 | Chat rules fit the desktop app | 2026-12-08 | CHANGELOG 2026-12-08, двадцять четвертий `stable` |
@@ -249,3 +255,6 @@ flowchart TD
 | A worktree session hears it runs the outer checkout's set | 2026-12-16 | CHANGELOG 2026-12-16, тридцять другий `stable`; `feat(core): name a worktree's settings mismatch in the session start's first line` |
 | No sub-sessions before a process change lands | 2026-12-16 | CHANGELOG 2026-12-16, тридцять другий `stable`; `feat(session): hold sub-session starts until a process change is on the checkout they read` |
 | The session start names a stack plugin that does not fit | 2026-12-16 | CHANGELOG 2026-12-16, тридцять другий `stable`; `feat(core): name an enabled stack plugin that does not fit the repo` |
+| Checks run in the check runner by default | 12-18 → 12-19 | CHANGELOG 2026-12-21, тридцять третій `stable`; `feat(core): run checks in the check-runner agent by default`; `feat(sdlc): run stage checks through core's check runner`; `fix(core): check-runner runs in the folder its caller names`; `fix(core): check-runner waits for each step, and the hook tests ignore the developer's settings`; `fix(session): close-out and close-siblings run merged-tree checks through core's check runner` |
+| Claims and records follow the conversation | 12-19 → 12-21 | CHANGELOG 2026-12-21, тридцять третій `stable`; `fix(session): forked conversations keep their own claims, and merged branches release theirs`; `fix(session): the record exists before the first commit, and an answered question is no open item`; `fix(session): a branch kept after a squash merge releases its claims` |
+| /git pushes and makes branches through guarded commands | 12-19 → 12-21 | CHANGELOG 2026-12-21, тридцять третій `stable`; `fix(session): /git pre-approves only exact git push and git pull --ff-only`; `feat(session): git-push-session, a push /git can pre-approve by name`; `feat(core): kit adopt allows git-push-session by its exact name`; `feat(session, core): git-branch-session, branch create and rename /git can pre-approve`; `refactor(core, session): one git-branch-context command with one JSON shape` |

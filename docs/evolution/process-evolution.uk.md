@@ -1,7 +1,7 @@
 ---
 id: process-evolution
-version: 1.2.0
-last_verified: 2026-12-08
+version: 1.2.1
+last_verified: 2026-12-21
 ---
 
 # Як зростав спосіб роботи
@@ -74,7 +74,7 @@ flowchart TD
 | Gaps as kit-gap issues | 2026-11-11 | `feat(sdlc,session): track kit gaps as issues in the kit's repo` |
 | Weekly fleet check | 2026-11-12 | `feat(core): kit fleet checks a repo list through the GitHub API, weekly`; `revert: drop kit fleet; the repo check stays manual` |
 | dev integrates, main releases | 2026-11-12 | `feat(core,session,sdlc): make dev the default integration branch`; `feat(core): kit release fast-forwards main from dev; agent-kit integrates on dev` |
-| LF checkouts, CI on three OSes | 2026-11-15 | `chore: check every file out with LF line endings`; `ci: run the checks on Linux, macOS and Windows` |
+| LF checkouts, CI on three OSes | 11-15 → 12-19 | `chore: check every file out with LF line endings`; `ci: run the checks on Linux, macOS and Windows`; `ci: move actions/checkout and actions/setup-node to v7, built for Node 24` |
 | Naming guard before every push | 2026-11-15 | `fix(naming-guard): run before every push, with an opt-out for contributors` |
 | hooks:install, not prepare | 2026-11-16 | `fix: install the git hooks with hooks:install, not prepare` |
 | Windows CI leg blocks a merge | 2026-11-25 | `fix: pass the tests on Windows and make the Windows CI leg blocking` |
