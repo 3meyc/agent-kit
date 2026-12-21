@@ -1,8 +1,9 @@
 // The session plugin's PreToolUse hook `parent-files-guard` (#90): a sub-session's edit to a path
 // only the main session edits is refused before the child builds on it.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import childProcess, { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -130,19 +131,38 @@ describe("parent-files-guard", () => {
   });
 
   // K6, K7: no git call unless the path is parent-owned; a broken kit.json fails open.
-  test("asks git nothing for a path that is not parent-owned, with parentFiles empty, or with a broken kit.json", () => {
-    let asked = 0;
-    const deps = { role: () => ((asked += 1), { role: "child", branch: "claude/child", base: "claude/parent" }), allowed: () => [] };
-    assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "src", "app.ts") } }, deps), null);
-    writeFileSync(join(child, "kit.json"), JSON.stringify({ project: "t", parentFiles: [] }));
+  // N6: counts every process the hook starts, not only calls to an injected role function.
+  test("starts no process for a path that is not parent-owned, with parentFiles empty, or with a broken kit.json", () => {
+    const original = readFileSync(join(child, "kit.json"), "utf8");
+    const realSpawnSync = childProcess.spawnSync;
+    let spawns = 0;
+    childProcess.spawnSync = (...args) => ((spawns += 1), realSpawnSync(...args));
+    syncBuiltinESMExports();
     try {
-      assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "CHANGELOG.md") } }, deps), null);
+      // The counter sees the hook's own calls: a parent-owned path asks git for the role.
+      run({ cwd: child, tool_input: { file_path: join(child, "CHANGELOG.md") } });
+      assert.ok(spawns > 0, "the patched spawnSync reaches the hook");
+      spawns = 0;
+      assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "src", "app.ts") } }), null);
+      writeFileSync(join(child, "kit.json"), JSON.stringify({ project: "t", parentFiles: [] }));
+      assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "CHANGELOG.md") } }), null);
       writeFileSync(join(child, "kit.json"), "{ not json");
-      assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "CHANGELOG.md") } }, deps), null);
+      assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "CHANGELOG.md") } }), null);
     } finally {
-      git(child, "checkout", "--", "kit.json");
+      childProcess.spawnSync = realSpawnSync;
+      syncBuiltinESMExports();
+      writeFileSync(join(child, "kit.json"), original);
     }
-    assert.equal(asked, 0);
+    assert.equal(spawns, 0);
+  });
+
+  test("walks past a stray empty .git folder, as git does, and still refuses", () => {
+    mkdirSync(join(child, "src", "components", ".git"), { recursive: true });
+    try {
+      assert.equal(decision(hook(child, join(child, "src", "components", "Button.tsx"))).permissionDecision, "deny");
+    } finally {
+      rmSync(join(child, "src", "components", ".git"), { recursive: true, force: true });
+    }
   });
 
   test("stays out when hooks.off lists it, outside git, or when the payload names no file", () => {

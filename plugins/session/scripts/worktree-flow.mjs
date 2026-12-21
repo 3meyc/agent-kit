@@ -1294,7 +1294,11 @@ function regenerateBacklog(top, path, dryRun) {
     return shown.status === 0 ? shown.stdout : null;
   };
   const merged = mergeBacklog({ base: stage(1), ours: stage(2), theirs: stage(3) });
-  if ("refused" in merged) return console.log(`${dryRun ? `would leave ${path}` : `${path} left`} conflicted: ${merged.refused}`);
+  if ("refused" in merged) {
+    // Exit 1 whenever regenerate leaves a file conflicted, so a caller reading only the exit knows (N6).
+    process.exitCode = 1;
+    return console.log(`${dryRun ? `would leave ${path}` : `${path} left`} conflicted: ${merged.refused}`);
+  }
   if (dryRun) return console.log(`would merge ${path} by its rows`);
   writeFileSync(join(top, ...path.split("/")), merged.text);
   const added = git(["add", "--", path], top);
@@ -1330,6 +1334,7 @@ function cmdRegenerate({ flags, cwd }) {
   const { steps, left } = regeneratePlan(unmerged, kit.regenerate);
   if (steps.length === 0) {
     rebuildIndex();
+    process.exitCode = 1;
     return console.log(`no kit.json regenerate rule matches the conflicted files: ${unmerged.join(", ")}`);
   }
   for (const step of steps) {
@@ -1346,7 +1351,10 @@ function cmdRegenerate({ flags, cwd }) {
     console.log(`regenerated ${step.paths.join(", ")} with \`${step.command}\`; staged`);
   }
   rebuildIndex();
-  if (left.length) console.log(`still conflicted (no regenerate rule): ${left.join(", ")}`);
+  if (left.length) {
+    process.exitCode = 1;
+    console.log(`still conflicted (no regenerate rule): ${left.join(", ")}`);
+  }
   return undefined;
 }
 

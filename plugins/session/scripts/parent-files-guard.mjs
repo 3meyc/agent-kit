@@ -19,7 +19,7 @@
  * allowances. Any failure lets the edit through with one stderr line. `kit.json`
  * `hooks.off: ["parent-files-guard"]` switches it off.
  */
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit } from "../lib/kit-config.mjs";
@@ -34,10 +34,15 @@ function existingDir(path) {
   return dir;
 }
 
-/** The checkout holding `dir`: the nearest folder at or above it with a `.git` (a folder, or a worktree's file). @param {string} dir */
+/**
+ * The checkout holding `dir`: the nearest folder at or above it whose `.git` is a worktree's file or
+ * a folder holding `HEAD`, as git itself decides; a stray empty `.git` folder is walked past (N6).
+ * @param {string} dir
+ */
 function checkoutOf(dir) {
   for (let at = dir; ; at = dirname(at)) {
-    if (existsSync(join(at, ".git"))) return at;
+    const git = join(at, ".git");
+    if (existsSync(git) && (statSync(git).isFile() || existsSync(join(git, "HEAD")))) return at;
     if (dirname(at) === at) return null;
   }
 }

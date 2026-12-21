@@ -1133,7 +1133,8 @@ describe("worktree-flow role and regenerate", () => {
     git(dir, "add", "keys.txt");
     expect(flow(dir, "regenerate", "--dry-run").stdout).toMatch(/would regenerate types\.txt with `node gen\.mjs`/);
     const run = flow(dir, "regenerate");
-    expect(run.status).toBe(0);
+    // Exit 1: notes.txt stays conflicted (N6).
+    expect(run.status).toBe(1);
     expect(run.stdout).toMatch(/regenerated types\.txt with `node gen\.mjs`; staged/);
     expect(run.stdout).toMatch(/still conflicted \(no regenerate rule\): notes\.txt/);
     expect(readFileSync(join(dir, "types.txt"), "utf8")).toBe("a|b|c\n");
@@ -1236,6 +1237,7 @@ describe("worktree-flow role and regenerate", () => {
     expect(flow(dir, "regenerate", "--dry-run").stdout).toMatch(/would leave docs\/sdlc\/backlog\.md conflicted: both sides changed the text/);
     writeFileSync(join(dir, "kit.json"), JSON.stringify({ project: "t", regenerate: [{ match: ["docs/**"], command: "node gen.mjs" }] }));
     const run = flow(dir, "regenerate");
+    expect(run.status).toBe(1);
     expect(run.stdout).toMatch(/docs\/sdlc\/backlog\.md left conflicted: both sides changed the text outside the table/);
     expect(run.stdout).not.toMatch(/regenerated|no kit\.json regenerate rule/);
     expect(git(dir, "diff", "--name-only", "--diff-filter=U").stdout.trim()).toBe("docs/sdlc/backlog.md");
