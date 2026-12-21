@@ -793,6 +793,7 @@ require("node:module").syncBuiltinESMExports();`,
       expect(refused.status).toBe(10);
       expect(refused.stderr).toContain("CHANGELOG.md belong to the main session; nothing committed");
       expect(refused.stderr).toContain("worktree-flow allow <path>");
+      expect(refused.stderr).toContain("record that with `worktree-flow role main`");
 
       expect(spawnSync(process.execPath, [join(SCRIPTS, "worktree-flow.mjs"), "allow", "CHANGELOG.md"], { cwd: wt, encoding: "utf8" }).status).toBe(0);
       const allowed = run();

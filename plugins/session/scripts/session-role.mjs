@@ -67,7 +67,8 @@ export function allowedParentGlobs(cwd, branch) {
  * @param {{ allowedPaths?: string[], allowedGlobs?: string[] }} [allowed]
  */
 export function refusedParentFiles(paths, kit, { allowedPaths = [], allowedGlobs = [] } = {}) {
-  return parentOwned(paths, kit).filter((path) => !allowedPaths.includes(path) && !(allowedGlobs.length > 0 && matchesAny(path, allowedGlobs)));
+  const globs = folderGlobs(allowedGlobs);
+  return parentOwned(paths, kit).filter((path) => !allowedPaths.includes(path) && !(globs.length > 0 && matchesAny(path, globs)));
 }
 
 /** Whether the session in `cwd` is a sub-session. @param {string} cwd */
@@ -84,8 +85,18 @@ export function isChildSession(cwd) {
  */
 export function parentOwned(paths, kit) {
   const top = new Set(topLevelSdlc(paths, kit));
-  const listed = (path) => kit.parentFiles.length > 0 && matchesAny(path, kit.parentFiles);
+  const globs = folderGlobs(kit.parentFiles);
+  const listed = (path) => globs.length > 0 && matchesAny(path, globs);
   return paths.filter((path) => top.has(path) || listed(path));
+}
+
+/**
+ * Globs with a folder written as `shared/` taken as everything under it (`shared/**`): as written
+ * it matched only a path equal to `shared/`, which no file is, so it protected nothing (K4.3). Pure.
+ * @param {string[]} globs
+ */
+export function folderGlobs(globs) {
+  return globs.map((glob) => (glob.endsWith("/") ? `${glob}**` : glob));
 }
 
 /**

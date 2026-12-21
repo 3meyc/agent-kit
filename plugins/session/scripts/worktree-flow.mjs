@@ -1234,16 +1234,27 @@ function cmdRole({ args, cwd }) {
 /**
  * `allow [<path or glob>...]`: record, on the user's word, parent-owned paths (`kit.json`
  * `parentFiles`, top-level `<paths.sdlc>/*.md`) this branch's sub-session may edit and commit; the
- * `parent-files-guard` hook and `git-commit-session` read the list (#90). With none, list them.
+ * `parent-files-guard` hook and `git-commit-session` read the list (#90). With none, list them;
+ * `--clear` forgets them all. Advisory: nothing stops a session from running it itself (K5).
  */
-function cmdAllow({ args, cwd }) {
+function cmdAllow({ args, flags, cwd }) {
   const me = thisWorktree(cwd);
+  if (flags.has("--clear")) {
+    if (args.length) fail("allow --clear takes no paths");
+    const cleared = git(["config", "--unset-all", ALLOW_KEY(me.branch)], cwd);
+    // Exit 5 from git: the key was not set, so there was nothing to clear.
+    if (!cleared.ok && cleared.status !== 5) fail(`could not clear the list: ${cleared.err}`);
+    return console.log(`${me.branch}: no parent-owned path allowed any more`);
+  }
   const held = allowedParentGlobs(cwd, me.branch);
   if (args.length === 0) {
     if (held.length === 0) return console.log(`${me.branch}: no parent-owned path allowed`);
     return console.log(`${me.branch} may edit, on the user's word: ${held.join(", ")}`);
   }
-  for (const glob of args.filter((arg) => !held.includes(arg))) git(["config", "--add", ALLOW_KEY(me.branch), glob], cwd);
+  for (const glob of args.filter((arg) => !held.includes(arg))) {
+    const added = git(["config", "--add", ALLOW_KEY(me.branch), glob], cwd);
+    if (!added.ok) fail(`could not record ${glob}: ${added.err}`);
+  }
   return console.log(`${me.branch} may now edit, on the user's word: ${[...new Set([...held, ...args])].join(", ")} (recorded)`);
 }
 
@@ -1589,6 +1600,7 @@ const COMMANDS = {
 /** The flags each command reads; any other is refused, so a typo such as `land --dryrun` never lands. */
 const COMMAND_FLAGS = {
   status: ["--json"],
+  allow: ["--clear"],
   adopt: ["--reset-inherited"],
   conflicts: ["--json"],
   land: ["--dry-run", "--report"],
@@ -1616,7 +1628,9 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
                                           (child) whose parent lands its branch, or the main session
   worktree-flow allow [<path or glob>...] show, or record on the user's word, the parent-owned
                                           paths (kit.json parentFiles, top-level <paths.sdlc>/*.md)
-                                          this branch's sub-session may edit and commit
+                                          this branch's sub-session may edit and commit; advisory,
+                                          since a session can run it itself
+  worktree-flow allow --clear             forget them all
   worktree-flow adopt <ref> [--reset-inherited]
                                           move a fresh worktree (no commits of its own) onto <ref>;
                                           when a lockfile or manifest changed, or node_modules is

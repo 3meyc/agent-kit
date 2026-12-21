@@ -2,7 +2,7 @@
 // only the main session edits is refused before the child builds on it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,6 +65,84 @@ describe("parent-files-guard", () => {
     assert.equal(hook(child, join(child, "CHANGELOG.md")).stdout, "");
     assert.equal(decision(hook(child, join(child, "src", "components", "Button.tsx"))).permissionDecision, "deny");
     assert.match(spawnSync(process.execPath, [join(SCRIPTS, "worktree-flow.mjs"), "allow"], { cwd: child, encoding: "utf8" }).stdout, /may edit, on the user's word: CHANGELOG\.md$/m);
+    git(child, "config", "--unset-all", "branch.claude/child.kitParentAllow");
+  });
+
+  // K3: a top-level session stacked on a claude/… base needs the way out named, and has it.
+  test("names `worktree-flow role main` as the way out, and a recorded main role lets the edit through", () => {
+    const refused = decision(hook(child, join(child, "CHANGELOG.md"), "Write"));
+    assert.match(refused?.permissionDecisionReason ?? "", /record that with `worktree-flow role main`/);
+    git(child, "config", "branch.claude/child.kitRole", "main");
+    try {
+      assert.equal(hook(child, join(child, "src", "components", "Button.tsx")).stdout, "");
+    } finally {
+      git(child, "config", "--unset", "branch.claude/child.kitRole");
+    }
+  });
+
+  // K4: the guard compares the file as the disk holds it, and reads a folder glob as its contents.
+  test("refuses another case of a listed name on a case-insensitive disk, and a symlink to a listed file", () => {
+    const insensitive = spawnSync("test", ["-e", join(child, "changelog.md")]).status === 0;
+    if (insensitive) assert.equal(decision(hook(child, join(child, "changelog.md"))).permissionDecision, "deny");
+    symlinkSync("CHANGELOG.md", join(child, "link.md"));
+    try {
+      assert.equal(decision(hook(child, join(child, "link.md"))).permissionDecision, "deny");
+    } finally {
+      rmSync(join(child, "link.md"));
+    }
+  });
+
+  test("reads a parentFiles folder written as `shared/` as everything under it", () => {
+    const kit = { project: "t", parentFiles: ["shared/"] };
+    writeFileSync(join(child, "kit.json"), JSON.stringify(kit));
+    try {
+      assert.equal(decision(hook(child, join(child, "shared", "theme.css"), "Write")).permissionDecision, "deny");
+    } finally {
+      git(child, "checkout", "--", "kit.json");
+    }
+  });
+
+  test("lets a path through by an allowed glob, and allow --clear forgets every one", () => {
+    const flow = (...args) => spawnSync(process.execPath, [join(SCRIPTS, "worktree-flow.mjs"), ...args], { cwd: child, encoding: "utf8" });
+    assert.equal(flow("allow", "src/components/**").status, 0);
+    assert.equal(hook(child, join(child, "src", "components", "Button.tsx")).stdout, "");
+    const cleared = flow("allow", "--clear");
+    assert.equal(cleared.status, 0);
+    assert.match(cleared.stdout, /no parent-owned path allowed any more/);
+    assert.equal(decision(hook(child, join(child, "src", "components", "Button.tsx"))).permissionDecision, "deny");
+    assert.equal(decision(hook(child, join(child, "CHANGELOG.md"))).permissionDecision, "deny");
+    assert.equal(flow("allow", "--clear").status, 0, "clearing an empty list is no error");
+  });
+
+  test("reads a notebook's notebook_path", () => {
+    const refused = run({ cwd: child, tool_name: "NotebookEdit", tool_input: { notebook_path: join(child, "src", "components", "chart.ipynb") } });
+    assert.equal(refused?.hookSpecificOutput.permissionDecision, "deny");
+  });
+
+  test("lets through on a detached HEAD, which records no role", () => {
+    const head = git(child, "rev-parse", "HEAD").stdout.trim();
+    git(child, "checkout", "-q", "--detach", head);
+    try {
+      assert.equal(hook(child, join(child, "CHANGELOG.md")).stdout, "");
+    } finally {
+      git(child, "checkout", "-q", "claude/child");
+    }
+  });
+
+  // K6, K7: no git call unless the path is parent-owned; a broken kit.json fails open.
+  test("asks git nothing for a path that is not parent-owned, with parentFiles empty, or with a broken kit.json", () => {
+    let asked = 0;
+    const deps = { role: () => ((asked += 1), { role: "child", branch: "claude/child", base: "claude/parent" }), allowed: () => [] };
+    assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "src", "app.ts") } }, deps), null);
+    writeFileSync(join(child, "kit.json"), JSON.stringify({ project: "t", parentFiles: [] }));
+    try {
+      assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "CHANGELOG.md") } }, deps), null);
+      writeFileSync(join(child, "kit.json"), "{ not json");
+      assert.equal(run({ cwd: child, tool_input: { file_path: join(child, "CHANGELOG.md") } }, deps), null);
+    } finally {
+      git(child, "checkout", "--", "kit.json");
+    }
+    assert.equal(asked, 0);
   });
 
   test("stays out when hooks.off lists it, outside git, or when the payload names no file", () => {

@@ -1034,7 +1034,8 @@ function checkParentSdlc(paths, allowed) {
     10,
     `${refused.join(", ")} belong to the main session; nothing committed. Undo the edit, list it in this ` +
       "record's ## Next as `for the parent: <file>: <edit>`, and commit again; or, if the user agrees, pass " +
-      "--allow-parent-file <path> (or record it once with `worktree-flow allow <path>`)",
+      "--allow-parent-file <path> (or record it once with `worktree-flow allow <path>`). If this session is not a " +
+      "sub-session at all (a top-level one on a claude/… base), record that with `worktree-flow role main`",
   );
 }
 
