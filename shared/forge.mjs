@@ -305,45 +305,149 @@ export function runState(forge, id, options) {
 }
 
 /**
- * The failed jobs of a run, each with where it failed (GitHub: its failed steps; GitLab: its
- * stage) and the last `lines` lines of its log.
- * @param {Forge} forge @param {number | string} id @param {{ lines?: number } & Parameters<typeof runForge>[2]} [options]
- * @returns {{ jobs: { name: string, where: string, log: string[] }[], error: string | null }}
+ * @typedef {{
+ *   id: number | null, name: string, state: RunState, where: string, started: boolean,
+ *   allowFailure: boolean, reason: string | null,
+ * }} Job
+ * One job of a run. `where`: GitHub's failed steps or GitLab's stage. `started`: a runner took it
+ * (GitHub lists steps, GitLab gives a start time); a job no runner picked up has neither.
+ * `allowFailure`: GitLab's `allow_failure`, so its failure leaves the pipeline green. `reason`:
+ * GitLab's `failure_reason` in words; GitHub's comes from the job's annotations (`jobDetails`).
  */
-export function failedJobs(forge, id, { lines = 40, ...options } = {}) {
-  const tail = (text) => text.replace(/\s+$/, "").split("\n").slice(-lines);
+
+/** @returns {Job} */
+function toJob(forge, job) {
   if (forge.kind === "gitlab") {
-    const args = ["ci", "get", "--pipeline-id", String(id), "--with-job-details", "--status", "failed", "--output", "json", ...glabRepo(forge)];
-    const run = runForge(forge, args, options);
-    if (!run.ok) return { jobs: [], error: run.error };
-    const answer = parseJson(run.stdout);
-    const list = Array.isArray(answer?.jobs) ? answer.jobs : [];
-    const jobs = list
-      .filter((job) => gitlabRunState(job.status) === "failed")
-      .map((job) => {
-        const trace = runForge(forge, ["ci", "trace", String(job.id), ...glabRepo(forge)], options);
-        return { name: job.name, where: `stage ${job.stage}`, log: trace.ok ? tail(trace.stdout) : [`(no log: ${trace.error})`] };
-      });
-    return { jobs, error: null };
+    return {
+      id: job.id ?? null,
+      name: job.name ?? "",
+      state: gitlabRunState(job.status),
+      where: `stage ${job.stage ?? "?"}`,
+      started: Boolean(job.started_at),
+      allowFailure: Boolean(job.allow_failure),
+      reason: job.failure_reason ? String(job.failure_reason).replace(/_/g, " ") : null,
+    };
   }
-  const view = runForge(forge, ["run", "view", String(id), "--json", "jobs"], options);
-  if (!view.ok) return { jobs: [], error: view.error };
-  const all = parseJson(view.stdout)?.jobs;
-  const failed = (Array.isArray(all) ? all : []).filter((job) => githubRunState(job.status, job.conclusion) === "failed");
+  const steps = Array.isArray(job.steps) ? job.steps : [];
+  const failedSteps = steps.filter((s) => s.conclusion === "failure").map((s) => s.name);
+  return {
+    id: job.databaseId ?? null,
+    name: job.name ?? "",
+    state: githubRunState(job.status, job.conclusion),
+    where: failedSteps.length ? `step ${failedSteps.join(", ")}` : "",
+    started: steps.length > 0,
+    allowFailure: false,
+    reason: null,
+  };
+}
+
+/**
+ * Every job of a run, in the forge's order.
+ * @param {Forge} forge @param {number | string} id @param {Parameters<typeof runForge>[2]} [options]
+ * @returns {{ jobs: Job[], error: string | null }}
+ */
+export function runJobs(forge, id, options) {
+  const args =
+    forge.kind === "gitlab"
+      ? ["ci", "get", "--pipeline-id", String(id), "--with-job-details", "--output", "json", ...glabRepo(forge)]
+      : ["run", "view", String(id), "--json", "jobs"];
+  const run = runForge(forge, args, options);
+  if (!run.ok) return { jobs: [], error: run.error };
+  const list = parseJson(run.stdout)?.jobs;
+  return { jobs: (Array.isArray(list) ? list : []).map((job) => toJob(forge, job)), error: null };
+}
+
+/**
+ * Whether a job did not succeed: failed, cancelled, never picked up. Skipped and manual jobs did
+ * not run by design, and a job still `running` in a finished run never started. Pure. @param {Job} job
+ */
+export function notSucceeded(job) {
+  return job.state !== "success" && job.state !== "skipped" && job.state !== "manual";
+}
+
+/**
+ * The jobs that did not succeed, each with its reason and the last `lines` lines of its log. A job
+ * no runner took has no log; its reason is the forge's own word: GitHub's failure annotation (one
+ * `check-runs/<id>/annotations` call per job, the job id being its check run's), GitLab's
+ * `failure_reason`. @param {Forge} forge @param {number | string} id @param {Job[]} jobs
+ * @param {{ lines?: number } & Parameters<typeof runForge>[2]} [options]
+ * @returns {(Job & { log: string[] })[]}
+ */
+export function jobDetails(forge, id, jobs, { lines = 40, ...options } = {}) {
+  const tail = (text) => text.replace(/\s+$/, "").split("\n").slice(-lines);
+  const failing = jobs.filter(notSucceeded);
+  if (forge.kind === "gitlab") {
+    return failing.map((job) => {
+      if (!job.started || job.id === null) return { ...job, log: [] };
+      const trace = runForge(forge, ["ci", "trace", String(job.id), ...glabRepo(forge)], options);
+      return { ...job, log: trace.ok ? tail(trace.stdout) : [`(no log: ${trace.error})`] };
+    });
+  }
   // `--log-failed` prints `<job>\t<step>\t<line>` for every failed step of the run.
-  const logs = runForge(forge, ["run", "view", String(id), "--log-failed"], options);
+  const anyLog = failing.some((job) => job.started && job.state === "failed");
+  const logs = anyLog ? runForge(forge, ["run", "view", String(id), "--log-failed"], options) : null;
   const byJob = new Map();
-  for (const line of logs.ok ? logs.stdout.split("\n") : []) {
+  for (const line of logs?.ok ? logs.stdout.split("\n") : []) {
     const [job, , ...rest] = line.split("\t");
     if (!job || !rest.length) continue;
     byJob.set(job, [...(byJob.get(job) ?? []), rest.join("\t")]);
   }
-  const jobs = failed.map((job) => {
-    const steps = (job.steps ?? []).filter((s) => s.conclusion === "failure").map((s) => s.name);
-    const log = byJob.get(job.name) ?? [logs.ok ? "(no failed-step log)" : `(no log: ${logs.error})`];
-    return { name: job.name, where: steps.length ? `step ${steps.join(", ")}` : "no failed step named", log: log.slice(-lines) };
+  return failing.map((job) => {
+    const reason = job.id === null ? null : annotationOf(forge, job.id, options);
+    if (!job.started || job.state !== "failed") return { ...job, reason, log: [] };
+    const log = byJob.get(job.name) ?? [logs?.ok ? "(no failed-step log)" : `(no log: ${logs?.error})`];
+    return { ...job, reason, log: log.slice(-lines) };
   });
-  return { jobs, error: null };
+}
+
+/**
+ * A GitHub job's annotation as its reason: a failure-level one first, else the first one; null
+ * when it has none or the call fails. `{owner}/{repo}` is `gh`'s own placeholder for the checkout's repo.
+ * @param {Forge} forge @param {number} jobId @param {Parameters<typeof runForge>[2]} [options]
+ */
+function annotationOf(forge, jobId, options) {
+  const repo = forge.repo ?? "{owner}/{repo}";
+  const run = runForge(forge, ["api", `repos/${repo}/check-runs/${jobId}/annotations`], options);
+  const list = run.ok ? parseJson(run.stdout) : null;
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const pick = list.find((a) => a?.annotation_level === "failure") ?? list[0];
+  return typeof pick?.message === "string" ? pick.message.replace(/\s+/g, " ").trim() : null;
+}
+
+/**
+ * The jobs of a run that did not succeed (`notSucceeded`), with their reasons and logs.
+ * @param {Forge} forge @param {number | string} id @param {{ lines?: number } & Parameters<typeof runForge>[2]} [options]
+ * @returns {{ jobs: (Job & { log: string[] })[], error: string | null }}
+ */
+export function failedJobs(forge, id, { lines = 40, ...options } = {}) {
+  const { jobs, error } = runJobs(forge, id, options);
+  if (error) return { jobs: [], error };
+  return { jobs: jobDetails(forge, id, jobs, { lines, ...options }), error: null };
+}
+
+/**
+ * One line that sorts what did not succeed: failed, cancelled after it started, never started (no
+ * runner took it: an outage or a queue, not a broken build), allowed to fail. Pure.
+ * @param {Job[]} jobs the ones that did not succeed
+ */
+export function jobSummary(jobs) {
+  const count = (test) => jobs.filter(test).length;
+  const parts = [
+    [count((j) => j.started && j.state === "failed" && !j.allowFailure), "failed"],
+    [count((j) => j.started && j.state === "failed" && j.allowFailure), "failed but allowed to fail"],
+    [count((j) => j.started && j.state !== "failed"), "cancelled"],
+    [count((j) => !j.started), "never started"],
+  ].filter(([n]) => n > 0);
+  const text = parts.map(([n, what]) => `${n} ${what}`).join(", ");
+  const outage = jobs.length > 0 && jobs.every((j) => !j.started);
+  return `${jobs.length} job(s) did not succeed: ${text}${outage ? " (no runner took them: an outage or a queue, not a failed check)" : ""}`;
+}
+
+/** A job's state for a line: `failed, step X`, `cancelled, never started`, `failed (allowed to fail), stage test`. Pure. @param {Job} job */
+export function jobState(job) {
+  const state = `${job.state}${job.allowFailure && job.state === "failed" ? " (allowed to fail)" : ""}`;
+  const where = !job.started && notSucceeded(job) ? "never started" : job.where;
+  return where ? `${state}, ${where}` : state;
 }
 
 const GITHUB_CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+$/i;

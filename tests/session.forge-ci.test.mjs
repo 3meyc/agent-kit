@@ -185,17 +185,43 @@ describe("on a self-hosted GitLab (kit.json forge)", () => {
     assert.match(real.calls(), new RegExp(`^ci list --sha ${at.head} `, "m"));
   });
 
-  test("failed names each failed job's stage and the end of its log", async () => {
+  test("failed names every job that did not succeed: its stage, the forge's reason and the end of its log", async () => {
+    const started = "2026-12-16T10:00:00Z";
     const glab = standIn("glab-failed", {
-      "ci get --pipeline-id 7 --with-job-details --status failed": [
-        { id: 7, jobs: [{ id: 70, name: "lint", stage: "test", status: "failed" }, { id: 71, name: "unit", stage: "test", status: "success" }] },
+      "ci get --pipeline-id 7 --with-job-details": [
+        {
+          id: 7,
+          jobs: [
+            { id: 70, name: "lint", stage: "test", status: "failed", started_at: started, failure_reason: "script_failure" },
+            { id: 71, name: "unit", stage: "test", status: "success", started_at: started },
+            { id: 72, name: "gate", stage: "test", status: "failed", started_at: started, allow_failure: true },
+            { id: 73, name: "e2e", stage: "test", status: "canceled", failure_reason: "stuck_or_timeout_failure" },
+            { id: 74, name: "deploy", stage: "deploy", status: "skipped" },
+          ],
+        },
       ],
       "ci trace 70": ["one\ntwo\nerror: max-lines\n"],
+      "ci trace 72": ["Quality gate failed\n"],
     });
     const { code, out } = await forgeCi(at.dir, { glab: glab.file }, "failed", "7", "--lines", "2");
     assert.equal(code, 0);
-    assert.equal(out, "✗ lint — stage test\n  two\n  error: max-lines");
+    assert.equal(
+      out,
+      [
+        "✗ lint — failed, stage test",
+        "  reason: script failure",
+        "  two",
+        "  error: max-lines",
+        "✗ gate — failed (allowed to fail), stage test",
+        "  Quality gate failed",
+        "✗ e2e — cancelled, never started",
+        "  reason: stuck or timeout failure",
+        "run 7: 3 job(s) did not succeed: 1 failed, 1 failed but allowed to fail, 1 never started",
+      ].join("\n"),
+    );
+    assert.match(glab.calls(), new RegExp(`^ci get --pipeline-id 7 --with-job-details --output json ${WHERE}$`, "m"));
     assert.match(glab.calls(), new RegExp(`^ci trace 70 ${WHERE}$`, "m"));
+    assert.doesNotMatch(glab.calls(), /^ci trace 73/m, "no log for a job that never started");
   });
 
   test("newest takes the newest pipeline on the base and checks it holds the pushed commit", async () => {
@@ -246,16 +272,45 @@ describe("on GitHub", () => {
       "run view 5 --json jobs": [
         {
           jobs: [
-            { name: "lint", status: "completed", conclusion: "failure", steps: [{ name: "Run lint", conclusion: "failure" }] },
-            { name: "test", status: "completed", conclusion: "success", steps: [] },
+            { databaseId: 51, name: "lint", status: "completed", conclusion: "failure", steps: [{ name: "Run lint", conclusion: "failure" }] },
+            { databaseId: 52, name: "test", status: "completed", conclusion: "success", steps: [{ name: "Run", conclusion: "success" }] },
           ],
         },
       ],
       "run view 5 --log-failed": ["lint\tRun lint\tline 1\nlint\tRun lint\terror: no-unused-vars\n"],
+      "api repos/my-org/my-app/check-runs/51/annotations": [[]],
     });
     const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "failed", "5");
     assert.equal(code, 0);
-    assert.equal(out, "✗ lint — step Run lint\n  line 1\n  error: no-unused-vars");
+    assert.equal(out, "✗ lint — failed, step Run lint\n  line 1\n  error: no-unused-vars\nrun 5: 1 job(s) did not succeed: 1 failed");
+  });
+
+  // #113: a macOS job no hosted runner picked up ends the run red with no failed step.
+  test("failed names a job no runner picked up, with the forge's annotation, as an outage", async () => {
+    const gh = standIn("gh-outage", {
+      "run view 6 --json jobs": [
+        {
+          jobs: [
+            { databaseId: 61, name: "check (ubuntu-latest)", status: "completed", conclusion: "success", steps: [{ name: "Run", conclusion: "success" }] },
+            { databaseId: 62, name: "check (macos-latest)", status: "completed", conclusion: "failure", steps: [] },
+          ],
+        },
+      ],
+      "api repos/my-org/my-app/check-runs/62/annotations": [
+        [{ annotation_level: "failure", message: "The job was not acquired by Runner of type hosted even after multiple attempts" }],
+      ],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "failed", "6");
+    assert.equal(code, 0);
+    assert.equal(
+      out,
+      [
+        "✗ check (macos-latest) — failed, never started",
+        "  reason: The job was not acquired by Runner of type hosted even after multiple attempts",
+        "run 6: 1 job(s) did not succeed: 1 never started (no runner took them: an outage or a queue, not a failed check)",
+      ].join("\n"),
+    );
+    assert.doesNotMatch(gh.calls(), /--log-failed/, "no failed-step log to read when nothing ran");
   });
 
   test("a usage error exits 64 and names the help", async () => {

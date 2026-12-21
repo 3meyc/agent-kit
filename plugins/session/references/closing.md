@@ -99,9 +99,10 @@ through `glab` alike.
 2. Its exit tells the result: 0 green, 1 red, 2 cancelled, 3 the CLI is missing or cannot read the
    repository (say so with the reason it printed, which names what the token lacks), 4 still
    running at its timeout, 5 skipped or waiting on a manual job.
-3. Green: one line in the report. Red: `forge-ci failed <id>` names each failed job, where it
-   failed and the end of its log; that run is a Not done item, and the archive waits for the
-   user's word.
+3. Green: one line in the report. Red: `forge-ci failed <id>` names every job that did not
+   succeed (failed, cancelled, never picked up by a runner), where it stopped, the forge's reason
+   and the end of its log; that run is a Not done item, and the archive waits for the user's word.
+   When its last line says no runner took the jobs, report a runner outage, not a failed check.
 4. **Cancelled is not red** when the forge cancels a run in progress for a newer push to the same
    branch: `forge-ci newest <base> --contains <pushed commit>` names the newest run on the base and
    whether it holds the pushed commit; when it does, wait for that one the same way. Follow at most

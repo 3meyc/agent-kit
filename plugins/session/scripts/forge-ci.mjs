@@ -7,7 +7,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { failedJobs, forgeOf, listRuns, orGitHub, runState } from "../lib/forge.mjs";
+import { failedJobs, forgeOf, jobState, jobSummary, listRuns, orGitHub, runState } from "../lib/forge.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { readKit, rootFor } from "../lib/kit-config.mjs";
 
@@ -28,8 +28,10 @@ Usage:
                                                --interval seconds (default 15) for at most
                                                --timeout minutes (default 60); run it in the
                                                background so its exit wakes the session
-  forge-ci failed <id> [--lines <n>]           the failed jobs of run <id>, where each failed and
-                                               the last --lines lines (default 40) of its log
+  forge-ci failed <id> [--lines <n>]           every job of run <id> that did not succeed (failed,
+                                               cancelled, never picked up by a runner), where it
+                                               stopped, the forge's reason, and the last --lines
+                                               lines (default 40) of its log
   forge-ci newest <base> --contains <ref> [--json]
                                                the newest run on <base>, and whether it holds
                                                <ref>'s commit (local git, after fetching <base>)
@@ -139,16 +141,26 @@ async function cmdWait({ positional, values }, at, out) {
   }
 }
 
+/**
+ * Every job that did not succeed, one block each: `✗ <name> — <state>, <where>`, the forge's reason,
+ * the end of its log. Pure. @param {ReturnType<typeof failedJobs>["jobs"]} jobs @param {(line: string) => void} out
+ */
+export function printFailed(jobs, out) {
+  for (const job of jobs) {
+    out(`✗ ${job.name} — ${jobState(job)}`);
+    if (job.reason) out(`  reason: ${job.reason}`);
+    for (const line of job.log) out(`  ${line}`);
+  }
+}
+
 function cmdFailed({ positional, values }, at, out) {
   const id = positional[0];
   if (!id) return usage("failed needs a run id", out);
   const { jobs, error } = failedJobs(at.forge, id, { ...at.options, lines: num(values["--lines"], 40) });
   if (error) return (out(`cannot read run ${id}: ${error}`), EXIT.unseen);
-  if (!jobs.length) return (out(`run ${id}: no failed job found`), 0);
-  for (const job of jobs) {
-    out(`✗ ${job.name} — ${job.where}`);
-    for (const line of job.log) out(`  ${line}`);
-  }
+  if (!jobs.length) return (out(`run ${id}: every job succeeded or was skipped; the run's own page says why it ended`), 0);
+  printFailed(jobs, out);
+  out(`run ${id}: ${jobSummary(jobs)}`);
   return 0;
 }
 
