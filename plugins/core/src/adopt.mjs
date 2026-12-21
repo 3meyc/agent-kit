@@ -218,8 +218,9 @@ export function settingsText(original, settings, edits) {
  * through `/git` runs in a forked agent, which may not get the command's own `allowed-tools`
  * (docs/spikes.md S5), so in the default permission mode each batch commit would stop on a prompt.
  * Every one of them commits by explicit path or only reads, except `git-push-session`, which pushes
- * the current branch and never forces. It takes no arguments, so its rule is the exact name: a
- * `git push` rule would also pass `--force`, since a rule's `*` matches any text. `git-branch-context`
+ * a branch and never forces. Its wildcard rule passes nothing more, because the command refuses any
+ * argument but one local branch name before git runs; a `git push` rule would also pass `--force`,
+ * since a rule's `*` matches any text. `git-branch-context`
  * is core's command, listed under session because session's stages are the ones that run it on their own.
  */
 export const PLUGIN_ALLOW = Object.freeze({
@@ -228,7 +229,7 @@ export const PLUGIN_ALLOW = Object.freeze({
     "Bash(session-ledger:*)",
     "Bash(git-branch-context:*)",
     "Bash(preflight:*)",
-    "Bash(git-push-session)",
+    "Bash(git-push-session *)",
   ],
   sdlc: ["Bash(sdlc-kit:*)"],
 });

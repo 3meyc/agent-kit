@@ -78,12 +78,28 @@ test("reports a rejected push and never forces it, even with a + refspec in the 
   assert.equal(remoteTip("main"), theirs);
 });
 
-test("refuses any argument, so a permission rule can name the bare command", () => {
-  for (const args of [["--force"], ["-f"], ["origin", "+main"], ["origin", "main"]]) {
+test("pushes a named branch that is not checked out, and sets its upstream", () => {
+  gitIn(repo, "branch", "feat/y", "main");
+  gitIn(repo, "checkout", "-q", "-b", "feat/z");
+  commit(repo, "z.txt", "z\n");
+  const result = push("feat/y");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^pushed feat\/y to origin\/feat\/y, now its upstream$/m);
+  assert.equal(remoteTip("feat/y"), gitIn(repo, "rev-parse", "refs/heads/feat/y").stdout.trim());
+  assert.equal(gitIn(repo, "rev-parse", "--abbrev-ref", "feat/y@{upstream}").stdout.trim(), "origin/feat/y");
+  // The checked-out branch was not pushed.
+  assert.equal(gitIn(remote, "rev-parse", "--verify", "--quiet", "refs/heads/feat/z").status, 1);
+});
+
+test("takes one existing local branch name and nothing else, so a wildcard rule passes nothing more", () => {
+  gitIn(repo, "branch", "feat/y", "main");
+  const refused = [["--force"], ["-f"], ["+main"], ["main:main"], ["origin", "main"], ["feat/y", "--force"], ["no-such-branch"]];
+  for (const args of refused) {
     const result = push(...args);
     assert.equal(result.status, 2, args.join(" "));
-    assert.match(result.stderr, /takes no arguments/);
+    assert.match(result.stderr, /takes one argument at most|not a local branch/, args.join(" "));
   }
+  assert.equal(gitIn(remote, "rev-parse", "--verify", "--quiet", "refs/heads/feat/y").status, 1);
 });
 
 test("refuses a mirror remote, a detached HEAD and an upstream of another name", () => {
