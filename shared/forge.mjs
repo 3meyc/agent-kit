@@ -462,9 +462,11 @@ const COLOUR = /(?:\u001b|\^\[)\[[0-9;]*[A-Za-z]/g;
  * step with a BOM before its timestamp (X5); a line without two tabs is kept whole (X7). Colour
  * codes come in caret notation (X4). A step's own command is not its output (X6): the
  * `##[group]Run <command>` header and everything up to its `##[endgroup]` (the echoed script, its
- * shell line, its env block) are left out, as is every other `##[…]` workflow-command line. Checked
- * against the real logs of this repo's runs on 2026-12-21; a malformed group with no end leaves the
- * rest of the log out, which reads as a missing line, never as a pass.
+ * shell line, its env block) are left out, as is every other `##[…]` workflow-command line. It reads
+ * gh's `<timestamp> ##[group]Run ` shape as observed with gh 2.105 in this repo's run logs on
+ * 2026-12-21. A `##[group]Run` header with no `##[endgroup]` of its own is closed by the next
+ * `##[endgroup]` in the log, so whatever lies between is left out: a line lost there reads as a
+ * missing line, never as a pass.
  *
  * GitLab (`glab ci trace`): a timestamped trace's `<ISO time> 00O ` prefix and the
  * `section_start:…`/`section_end:…` markers with their `\r ESC[0K` are taken off (X8), as GitLab's

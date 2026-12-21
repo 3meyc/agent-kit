@@ -298,6 +298,15 @@ describe("on a self-hosted GitLab (kit.json forge)", () => {
     const { code, out } = await forgeCi(kitRepo.dir, { glab: glab.file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
     assert.equal(code, EXIT.gateMissing);
     assert.match(out, /^  ✗ proof: quality_gate in quality_gate — did not run its gate: failed, allowed to fail$/m);
+    // Z8: a manual job may carry allow_failure without having failed: its own state comes first.
+    const manual = standIn("glab-ciproof-manual", {
+      "ci list --sha": [[{ id: 7, status: "success", sha: kitRepo.head, web_url: "u" }]],
+      "ci get --pipeline-id 7 --output": [{ id: 7, status: "success", web_url: "u" }],
+      "ci get --pipeline-id 7 --with-job-details": [{ id: 7, jobs: [{ id: 72, name: "quality_gate", stage: "test", status: "manual", allow_failure: true }] }],
+    });
+    const waiting = await forgeCi(kitRepo.dir, { glab: manual.file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
+    assert.equal(waiting.code, EXIT.gateMissing);
+    assert.match(waiting.out, /^  ✗ proof: quality_gate in quality_gate — did not run its gate: manual, allowed to fail$/m);
   });
 
   test("newest takes the newest pipeline on the base and checks it holds the pushed commit", async () => {
@@ -663,6 +672,15 @@ describe("on GitHub", () => {
       const broken = await proof('{ "project": "k", "ciProof": { "gate": "never printed" }, }', { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
       assert.equal(broken.code, EXIT.gateUnchecked);
       assert.match(broken.out, /could not check: kit\.json: /);
+      // Z6: the verdict says what failed, for a project with or without a ciProof.
+      assert.match(broken.out, /proof for \w{7}: could not read kit\.json \(/);
+      // Z4a, Z4b: a pattern that matches an empty line, and an empty job name, prove nothing.
+      const emptyMatch = await proof({ gate: "x*" }, { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
+      assert.equal(emptyMatch.code, EXIT.gateUnchecked);
+      assert.match(emptyMatch.out, /^  ⚠︎ proof: gate — could not check: the pattern \/x\*\/ matches an empty line$/m);
+      const emptyKey = await proof({ "": "passed" }, { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
+      assert.equal(emptyKey.code, EXIT.gateUnchecked);
+      assert.match(emptyKey.out, /^  ⚠︎ proof: "" — could not check: an empty job name$/m);
       for (const value of [["x"], 7, ""]) {
         const bad = await proof({ gate: value }, { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
         assert.equal(bad.code, EXIT.gateUnchecked, JSON.stringify(value));

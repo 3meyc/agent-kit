@@ -125,13 +125,15 @@ function checkout(cwd) {
  * @returns {Array<{ key: string | null, text: string }>}
  */
 export function ciProofProblems(kit) {
-  if (kit.error) return [{ key: null, text: kit.error }];
+  // `kitFile`: the file itself would not parse, for a project with or without a ciProof (Z6).
+  if (kit.error) return [{ key: null, text: kit.error, kitFile: true }];
   const value = kit.raw?.ciProof;
   if (value === undefined) return [];
   if (!value || typeof value !== "object" || Array.isArray(value)) return [{ key: null, text: "kit.json ciProof is not an object of job names and patterns" }];
-  return Object.entries(value)
-    .filter(([, pattern]) => typeof pattern !== "string" || pattern === "")
-    .map(([key]) => ({ key, text: "its pattern is not a non-empty string" }));
+  return Object.entries(value).flatMap(([key, pattern]) => {
+    if (key === "") return [{ key, text: "an empty job name" }];
+    return typeof pattern !== "string" || pattern === "" ? [{ key, text: "its pattern is not a non-empty string" }] : [];
+  });
 }
 
 /**
@@ -168,6 +170,11 @@ function checkProofLines(at, proofs, runs) {
       results.push({ key, job: null, status: "unchecked", text: `invalid pattern /${pattern}/: ${error instanceof Error ? error.message : error}` });
       continue;
     }
+    // A pattern an empty line satisfies (`x*`) would pass on any log's first line (Z4).
+    if (regex.test("")) {
+      results.push({ key, job: null, status: "unchecked", text: `the pattern /${pattern}/ matches an empty line` });
+      continue;
+    }
     const named = runs.flatMap(({ run, jobs }) => jobs.filter((job) => proofMatches(key, job.name)).map((job) => ({ run, job })));
     if (named.length === 0) {
       results.push({ key, job: null, status: "unchecked", text: `no job named ${key} in this proof's runs` });
@@ -176,7 +183,8 @@ function checkProofLines(at, proofs, runs) {
     for (const { run, job } of named) {
       if (job.state !== "success") {
         // In a green run, a named job that did not succeed did not run its gate; in a red one the run already fails.
-        const didNotRun = job.allowFailure ? "failed, allowed to fail" : job.state;
+        // Its own state first: a GitLab manual or skipped job may carry allow_failure without having failed (Z8).
+        const didNotRun = job.allowFailure ? `${job.state}, allowed to fail` : job.state;
         if (run.state === "success") results.push({ key, job: job.name, status: "notRun", text: didNotRun });
         continue;
       }
@@ -194,7 +202,7 @@ function checkProofLines(at, proofs, runs) {
 
 /** One line for a ciProof result. Pure. @param {ReturnType<typeof checkProofLines>[number]} result */
 export function proofLine({ key, job, status, text }) {
-  const where = job ? `${key} in ${job}` : (key ?? "ciProof");
+  const where = job ? `${key} in ${job}` : key === "" ? '""' : (key ?? "ciProof");
   if (status === "proven") return `  ✓ proof: ${where} — "${text}"`;
   if (status === "missing") return `  ✗ proof: ${where} — green, but no line matches ${text}`;
   if (status === "notRun") return `  ✗ proof: ${where} — did not run its gate: ${text}`;
@@ -485,7 +493,8 @@ async function cmdProof({ positional, values }, at, out) {
     [EXIT.timeout]: "still running",
     [EXIT.other]: "skipped or waiting on a manual job",
     [EXIT.gateMissing]: "green, but a gate line is missing",
-    [EXIT.gateUnchecked]: "could not check a gate line",
+    // A kit.json that does not parse is said as such: the project may have set no ciProof at all (Z6).
+    [EXIT.gateUnchecked]: (at.ciProofProblems ?? []).some((problem) => problem.kitFile) ? "could not read kit.json" : "could not check a gate line",
   }[code];
   const gate = allowed.length ? `; allowed to fail and failed: ${allowed.join(", ")}` : "";
   // The verdict names what it covers: green means every workflow named here ended green, and no
