@@ -779,6 +779,27 @@ require("node:module").syncBuiltinESMExports();`,
       expect(inWorktree(wt, "show", "--name-only", "--format=", "HEAD").split("\n").sort()).toEqual(files);
     });
 
+    // #90: kit.json parentFiles were only flagged after the commit; now a child's commit is refused.
+    it("refuses a sub-session's kit.json parentFiles path (exit 10) until worktree-flow allow records the user's word", () => {
+      const wt = linkedWorktree();
+      git("config", "branch.wt.kitRole", "child");
+      writeFileSync(join(wt, "kit.json"), JSON.stringify({ project: "t", parentFiles: ["CHANGELOG.md"] }));
+      writeFileSync(join(wt, "CHANGELOG.md"), "# Changelog\n");
+      const files = ["CHANGELOG.md", "kit.json"];
+      const hooks = fakeLedger(0, "", { files });
+      const run = () => commitSession([], "test: child", { cwd: wt, args: ["--worktree", "--session", "a"], env: hooks.env });
+
+      const refused = run();
+      expect(refused.status).toBe(10);
+      expect(refused.stderr).toContain("CHANGELOG.md belong to the main session; nothing committed");
+      expect(refused.stderr).toContain("worktree-flow allow <path>");
+
+      expect(spawnSync(process.execPath, [join(SCRIPTS, "worktree-flow.mjs"), "allow", "CHANGELOG.md"], { cwd: wt, encoding: "utf8" }).status).toBe(0);
+      const allowed = run();
+      expect(allowed.status).toBe(0);
+      expect(allowed.stdout).toContain("parent-files: CHANGELOG.md belong to the main session and went in on the user's word");
+    });
+
     it("lets a main session commit a top-level <sdlc>/*.md", () => {
       const wt = linkedWorktree();
       mkdirSync(join(wt, "docs", "sdlc"), { recursive: true });

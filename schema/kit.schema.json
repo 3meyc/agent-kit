@@ -133,7 +133,7 @@
     },
     "parentFiles": {
       "$ref": "#/$defs/globs",
-      "description": "Shared summary files only the main session edits: roadmaps, a changelog's Unreleased lines, release notes, backlog ticks. A sub-session leaves them alone and lists the edit it owes in its own ledger record's `## Next`; the parent writes it at `/close-siblings`, after the merges. Top-level `<paths.sdlc>/*.md` files follow the same rule without being listed.",
+      "description": "Shared files only the main session edits: roadmaps, a changelog's Unreleased lines, release notes, backlog ticks, a layer its sub-sessions all build on. In a sub-session, the session plugin's `parent-files-guard` hook refuses an edit to one and `git-commit-session` refuses a commit of one (exit 10), unless the user let that path through (`worktree-flow allow <glob>`, `--allow-parent-file`); the sub-session lists the edit it owes in its own ledger record's `## Next`, and the parent writes it at `/close-siblings`, after the merges. Top-level `<paths.sdlc>/*.md` files follow the same rule without being listed.",
       "examples": [["CHANGELOG.md", "docs/roadmap*.md"]]
     },
     "stats": {

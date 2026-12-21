@@ -17,6 +17,11 @@ import { matchesAny } from "../lib/globs.mjs";
 export const ROLE_KEY = (branch) => `branch.${branch}.kitRole`;
 /** The git config key of a branch's recorded base, shared with `worktree-flow`. @param {string} branch */
 export const BASE_KEY = (branch) => `branch.${branch}.kitBase`;
+/**
+ * The git config key, one value per glob, of the parent-owned paths the user let this branch's
+ * session edit (`worktree-flow allow <glob>`). @param {string} branch
+ */
+export const ALLOW_KEY = (branch) => `branch.${branch}.kitParentAllow`;
 
 /**
  * The role from the recorded facts. Pure.
@@ -41,12 +46,28 @@ function gitOut(args, cwd) {
 export function sessionRole(cwd) {
   try {
     const branch = gitOut(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd);
-    if (!branch) return { role: /** @type {const} */ ("main"), source: /** @type {const} */ ("default"), branch: null };
+    if (!branch) return { role: /** @type {const} */ ("main"), source: /** @type {const} */ ("default"), branch: null, base: null };
     const facts = { recorded: gitOut(["config", "--get", ROLE_KEY(branch)], cwd), base: gitOut(["config", "--get", BASE_KEY(branch)], cwd) };
-    return { ...roleOf(facts), branch };
+    return { ...roleOf(facts), branch, base: facts.base };
   } catch {
-    return { role: /** @type {const} */ ("main"), source: /** @type {const} */ ("default"), branch: null };
+    return { role: /** @type {const} */ ("main"), source: /** @type {const} */ ("default"), branch: null, base: null };
   }
+}
+
+/** The globs the user let `branch`'s session edit among the parent-owned paths (ALLOW_KEY). @param {string} cwd @param {string | null} branch */
+export function allowedParentGlobs(cwd, branch) {
+  if (!branch) return [];
+  return (gitOut(["config", "--get-all", ALLOW_KEY(branch)], cwd) ?? "").split("\n").filter(Boolean);
+}
+
+/**
+ * The parent-owned paths among `paths` (`parentOwned`) that neither a named path in `allowedPaths`
+ * nor a glob in `allowedGlobs` lets through: what a sub-session may not edit or commit (#90). Pure.
+ * @param {string[]} paths @param {{ parentFiles: string[], paths: { sdlc: string } }} kit
+ * @param {{ allowedPaths?: string[], allowedGlobs?: string[] }} [allowed]
+ */
+export function refusedParentFiles(paths, kit, { allowedPaths = [], allowedGlobs = [] } = {}) {
+  return parentOwned(paths, kit).filter((path) => !allowedPaths.includes(path) && !(allowedGlobs.length > 0 && matchesAny(path, allowedGlobs)));
 }
 
 /** Whether the session in `cwd` is a sub-session. @param {string} cwd */
@@ -79,13 +100,14 @@ export function topLevelSdlc(paths, kit) {
 }
 
 /**
- * The line a sub-session's commit prints when it holds parent-owned files, or none. Pure.
+ * The line a sub-session's commit prints when it holds parent-owned files, which only the user's
+ * word lets through (`--allow-parent-file`, `worktree-flow allow`), or none. Pure.
  * @param {string[]} owned
  */
 export function parentFilesLine(owned) {
   if (owned.length === 0) return null;
   return (
-    `parent-files: ${owned.join(", ")} belong to the main session; unless the user let them through, this sub-session undoes those edits in its ` +
-    "next commit and lists each in its record's ## Next for the parent, which writes it at /close-siblings"
+    `parent-files: ${owned.join(", ")} belong to the main session and went in on the user's word; ` +
+    "name them in this record's ## Next for the parent, which sees them at /close-siblings"
   );
 }

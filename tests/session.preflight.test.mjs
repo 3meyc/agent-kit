@@ -9,7 +9,7 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { normalizeKit } from "../shared/kit-config.mjs";
 import { countCommit, countsFile, main, recordCommit, reminderLines, statusLines, touches } from "../plugins/session/scripts/preflight.mjs";
-import { parentFilesLine, parentOwned, roleOf, sessionRole } from "../plugins/session/scripts/session-role.mjs";
+import { parentFilesLine, parentOwned, refusedParentFiles, roleOf, sessionRole } from "../plugins/session/scripts/session-role.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "agent-kit-preflight-")));
@@ -148,6 +148,14 @@ describe("session-role", () => {
     ]);
     assert.equal(parentFilesLine([]), null);
     assert.match(parentFilesLine(["CHANGELOG.md"]), /^parent-files: CHANGELOG\.md belong to the main session/);
+  });
+
+  // #90: what a sub-session may neither edit nor commit, past what the user let through.
+  it("refuses the parent-owned paths no named path or allowed glob lets through", () => {
+    const kit = normalizeKit({ project: "t", parentFiles: ["CHANGELOG.md", "src/components/**"], paths: { sdlc: "work" } });
+    const paths = ["CHANGELOG.md", "src/components/Button.tsx", "work/backlog.md", "src/app.ts"];
+    assert.deepEqual(refusedParentFiles(paths, kit), ["CHANGELOG.md", "src/components/Button.tsx", "work/backlog.md"]);
+    assert.deepEqual(refusedParentFiles(paths, kit, { allowedPaths: ["CHANGELOG.md"], allowedGlobs: ["src/components/**"] }), ["work/backlog.md"]);
   });
 
   it("owns nothing outside <sdlc> when parentFiles is empty or missing (#57)", () => {

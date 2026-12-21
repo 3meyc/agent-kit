@@ -8,7 +8,7 @@ import { isDirectRun } from "../lib/hook-utils.mjs";
 import { escapeRegExp, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { doneMarks, placeholderSections } from "./ledger-record.mjs";
 import { recordCommit } from "./preflight.mjs";
-import { isChildSession, parentFilesLine, parentOwned, topLevelSdlc } from "./session-role.mjs";
+import { allowedParentGlobs, isChildSession, parentFilesLine, parentOwned, refusedParentFiles } from "./session-role.mjs";
 
 /**
  * Commit one session's paths in a working tree other sessions share (`git-commit-session` on the
@@ -42,9 +42,10 @@ import { isChildSession, parentFilesLine, parentOwned, topLevelSdlc } from "./se
  * 4. a path staged as deleted (`git rm --cached`) whose file is still on disk is refused (exit 8):
  *    `--only` takes the path from disk, so the deletion would silently drop out of the commit (or,
  *    alone, end in "nothing to commit").
- * 5. in a sub-session (`session-role.mjs`), a top-level `<paths.sdlc>/*.md` file (the backlog, an
- *    index) is refused (exit 10) unless `--allow-parent-file` names it: the parent writes those.
- *    Other `kit.json` `parentFiles` paths only print the `parent-files:` line after the commit.
+ * 5. in a sub-session (`session-role.mjs`), a parent-owned path (`kit.json` `parentFiles`, or a
+ *    top-level `<paths.sdlc>/*.md` file such as the backlog) is refused (exit 10) unless
+ *    `--allow-parent-file` names it or `worktree-flow allow` recorded it on the user's word: the
+ *    parent writes those (#90). One let through prints the `parent-files:` line after the commit.
  *
  * In a linked worktree the session owns, `--worktree` commits everything changed there; this
  * session's `--files` list turns into a check, and a file it did not write stops the commit. A
@@ -112,7 +113,7 @@ const EXIT_CODES = [
   [7, "a merge still has an unmerged path or a conflict marker"],
   [8, "a path is staged as deleted but its file is still on disk: delete it from disk first"],
   [9, "kit.json commands.commitMessage refused the commit message"],
-  [10, "a sub-session's commit holds a top-level <paths.sdlc>/*.md file, which only the main session writes"],
+  [10, "a sub-session's commit holds a parent-owned path (kit.json parentFiles, a top-level <paths.sdlc>/*.md file), which only the main session writes"],
 ];
 
 const USAGE = `Commit one session's paths in a working tree other sessions share.
@@ -131,7 +132,8 @@ Flags:
                           own. Repeat it only to take another session's files as well
   --allow-shared <path>   commit a path another session also claims (the user agreed)
   --allow-parent-file <path>
-                          in a sub-session: commit this top-level <paths.sdlc>/*.md file (the user agreed)
+                          in a sub-session: commit this parent-owned path, a kit.json parentFiles
+                          one or a top-level <paths.sdlc>/*.md file (the user agreed)
   --no-claims             skip the claims check (a --session still gets its trailer)
   --worktree              in a linked worktree: commit everything changed there, or conclude a merge
   --amend                 fold the paths into HEAD (this session's own unpushed, non-merge commit)
@@ -1007,19 +1009,23 @@ function main() {
 }
 
 /**
- * A sub-session may not commit a top-level `<paths.sdlc>/*.md` file (the backlog, an index): the
- * parent writes those at `/close-siblings`. Refused before anything is committed, unless the user
- * let that path through. A concluded merge is not checked: the base brings those files in.
+ * A sub-session may not commit a parent-owned path (`kit.json` `parentFiles`, a top-level
+ * `<paths.sdlc>/*.md` file): the parent writes those at `/close-siblings`. Refused before anything
+ * is committed, unless the user let that path through (`--allow-parent-file`, or a glob
+ * `worktree-flow allow` recorded for this branch). The backstop to the `parent-files-guard` edit
+ * hook, for a shell write it cannot see (#90). A concluded merge is not checked: the base brings
+ * those files in.
  * @param {string[]} paths @param {string[]} allowed
  */
 function checkParentSdlc(paths, allowed) {
-  const refused = topLevelSdlc(paths, kit).filter((path) => !allowed.includes(path));
+  const globs = allowedParentGlobs(top, git(["symbolic-ref", "--short", "-q", "HEAD"]).stdout.trim() || null);
+  const refused = refusedParentFiles(paths, kit, { allowedPaths: allowed, allowedGlobs: globs });
   if (refused.length === 0) return;
   fail(
     10,
     `${refused.join(", ")} belong to the main session; nothing committed. Undo the edit, list it in this ` +
       "record's ## Next as `for the parent: <file>: <edit>`, and commit again; or, if the user agrees, pass " +
-      "--allow-parent-file <path>",
+      "--allow-parent-file <path> (or record it once with `worktree-flow allow <path>`)",
   );
 }
 

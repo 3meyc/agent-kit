@@ -27,7 +27,8 @@ It is **top-level** instead, for pushing, the CI wait and the question's buttons
    over, so the parent will never push for it, whether or not the user archived it.
 
 Once this says child, record it with `worktree-flow role child`, so the kit's scripts see it too
-(`preflight` reminders, `session-ledger --done`, the commit's `parent-files:` line; without a
+(`preflight` reminders, `session-ledger --done`, the `parent-files-guard` hook and the commit's
+refusal of a parent-owned file; without a
 record they take a `claude/*` base as the sign).
 
 ## Landing

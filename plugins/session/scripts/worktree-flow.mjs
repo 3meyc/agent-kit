@@ -9,7 +9,7 @@ import { matchesAny } from "../lib/globs.mjs";
 import { describeSettingsDiff, outerCheckout, settingsDiff, tildePath } from "../lib/worktree-settings.mjs";
 import { escapeRegExp, inLedger, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { backlogPath, ensureBacklogMerge, mergeBacklog, unionLineNote } from "./backlog-merge.mjs";
-import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
+import { ALLOW_KEY, BASE_KEY, ROLE_KEY, allowedParentGlobs, sessionRole } from "./session-role.mjs";
 
 /**
  * The branch-and-worktree side of a session, from start to close-out (`worktree-flow` on the Bash
@@ -28,6 +28,7 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *   worktree-flow land --dry-run --report   the same dry run, exiting 0 on a refusal too (close-out's preload)
  *   worktree-flow merge <from> into <branch> [--dry-run]   merge into a branch no worktree has checked out (`cmdMerge`)
  *   worktree-flow regenerate [--dry-run]    merge a conflicted backlog by its rows; rebuild conflicted generated files by `kit.json` `regenerate`, and the ledger index from the records
+ *   worktree-flow allow [<glob>...]  show, or record on the user's word, parent-owned paths this sub-session may edit
  *   worktree-flow integrate [<branch>...] [--onto <ref>] | --clean <path>
  *                                    mid-flight: sub-sessions' tips merged in a throwaway tree, for the checks
  *   worktree-flow remove <path>      remove a clean worktree whose commits are all in its base
@@ -1145,6 +1146,22 @@ function cmdRole({ args, cwd }) {
 }
 
 /**
+ * `allow [<path or glob>...]`: record, on the user's word, parent-owned paths (`kit.json`
+ * `parentFiles`, top-level `<paths.sdlc>/*.md`) this branch's sub-session may edit and commit; the
+ * `parent-files-guard` hook and `git-commit-session` read the list (#90). With none, list them.
+ */
+function cmdAllow({ args, cwd }) {
+  const me = thisWorktree(cwd);
+  const held = allowedParentGlobs(cwd, me.branch);
+  if (args.length === 0) {
+    if (held.length === 0) return console.log(`${me.branch}: no parent-owned path allowed`);
+    return console.log(`${me.branch} may edit, on the user's word: ${held.join(", ")}`);
+  }
+  for (const glob of args.filter((arg) => !held.includes(arg))) git(["config", "--add", ALLOW_KEY(me.branch), glob], cwd);
+  return console.log(`${me.branch} may now edit, on the user's word: ${[...new Set([...held, ...args])].join(", ")} (recorded)`);
+}
+
+/**
  * Which conflicted paths each `kit.json` `regenerate` rule rebuilds, and the ones no rule takes.
  * Pure. @param {string[]} unmerged @param {Array<{ match: string[], command: string }>} rules
  */
@@ -1415,6 +1432,7 @@ const COMMANDS = {
   resolve: cmdResolve,
   base: cmdBase,
   role: cmdRole,
+  allow: cmdAllow,
   adopt: cmdAdopt,
   deps: cmdDeps,
   conflicts: cmdConflicts,
@@ -1456,6 +1474,9 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
   worktree-flow base [<ref>]              show, or record, this branch's integration branch
   worktree-flow role [child | main]       show, or record, whether this session is a sub-session
                                           (child) whose parent lands its branch, or the main session
+  worktree-flow allow [<path or glob>...] show, or record on the user's word, the parent-owned
+                                          paths (kit.json parentFiles, top-level <paths.sdlc>/*.md)
+                                          this branch's sub-session may edit and commit
   worktree-flow adopt <ref> [--reset-inherited]
                                           move a fresh worktree (no commits of its own) onto <ref>;
                                           when a lockfile or manifest changed, or node_modules is
