@@ -1277,8 +1277,10 @@ describe("adopt", () => {
   // commands refuse unexpected arguments of their own (their tests); whether the matcher also stops
   // a chained second command is unverified (docs/spikes.md S12).
   it("allows session's push and branch writes only through their guarded commands, never a git push or git branch rule", () => {
-    assert.ok(PLUGIN_ALLOW.session.includes("Bash(git-push-session *)"));
-    assert.ok(PLUGIN_ALLOW.session.includes("Bash(git-branch-session *)"));
+    assert.ok(PLUGIN_ALLOW.session.includes("Bash(git-push-session:*)"));
+    assert.ok(PLUGIN_ALLOW.session.includes("Bash(git-branch-session:*)"));
+    // One rule form across the list, the one `git-commit-session` uses.
+    assert.ok(PLUGIN_ALLOW.session.every((rule) => rule.endsWith(":*)")), PLUGIN_ALLOW.session.join(", "));
     assert.ok(!Object.values(PLUGIN_ALLOW).flat().some((rule) => /git (push|branch)/.test(rule)));
   });
 

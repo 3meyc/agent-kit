@@ -232,8 +232,8 @@ export const PLUGIN_ALLOW = Object.freeze({
     "Bash(session-ledger:*)",
     "Bash(git-branch-context:*)",
     "Bash(preflight:*)",
-    "Bash(git-push-session *)",
-    "Bash(git-branch-session *)",
+    "Bash(git-push-session:*)",
+    "Bash(git-branch-session:*)",
   ],
   sdlc: ["Bash(sdlc-kit:*)"],
 });
