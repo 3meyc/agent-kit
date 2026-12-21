@@ -62,7 +62,7 @@ import {
   worktreeHost,
 } from "./ledger-utils.mjs";
 import { isChildSession } from "./session-role.mjs";
-import { hookOff, inLedger, ledgerDir, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
+import { hookOff, inLedger, kitWritten, ledgerDir, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
 
 /**
  * Session ledger — one Markdown record per Claude Code session in the ledger folder (`kit.json`
@@ -82,6 +82,7 @@ import { hookOff, inLedger, ledgerDir, ledgerHookOn, readKit, rootFor } from "..
  *                                  # a sub-session (session-role.mjs) refuses another session's record
  *   session-ledger --sweep [--dry-run] [--as <id8>]   # mark every auto-closed item done, with its reason
  *   session-ledger --archive [--days <n>] [--dry-run]   # git mv settled records older than n days (60) to archive/
+ *   session-ledger --index         # write INDEX.md again from the records (a merge that conflicts on it)
  *   session-ledger --help          # usage
  *
  * `--conflicts` prints the paths another session also claims and exits 2 if any.
@@ -227,7 +228,8 @@ function pathInCheckout(raw, root) {
  * *input* — a hook, a rule, a command — and `PROCESS_PATHS` still flags that as `process-change`.
  */
 function isNoisePath(path) {
-  return /scratchpad|\/tool-results\//.test(path) || inLedger(path, KIT);
+  // kitWritten: `.codegraph/` changes while a script runs, so `(shell, by mtime)` would claim it.
+  return /scratchpad|\/tool-results\//.test(path) || inLedger(path, KIT) || kitWritten(path, KIT);
 }
 
 /**
@@ -1245,6 +1247,19 @@ function archivableRecords(cutoff) {
   );
 }
 
+/**
+ * `--index`: write `INDEX.md` again from the records on disk and nothing else, so `worktree-flow
+ * regenerate` can settle a merge that conflicts on it: the index is computed, never merged (#93).
+ */
+function runIndex() {
+  if (!existsSync(LEDGER_DIR)) {
+    console.error(`session-ledger --index: no ledger folder at ${LEDGER_REL}; nothing written`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`session-ledger --index: ${LEDGER_REL}/INDEX.md written from ${renderIndex()} record(s)`);
+}
+
 /** `--archive [--days <n>] [--dry-run]`: validate the window, then move. */
 function runArchive(args) {
   const days = args.includes("--days") ? Number(args[args.indexOf("--days") + 1]) : ARCHIVE_DAYS;
@@ -1453,7 +1468,8 @@ const USAGE = `Session ledger: one Markdown record per Claude Code session, in k
                                                       # marks only its own (--in-child: its sub-sessions')
   session-ledger --sweep [--dry-run] [--as <id8>]     # mark every auto-closed item done, with its reason
   session-ledger --archive [--days <n>] [--dry-run]   # git mv settled records older than n days (60) to archive/
-  session-ledger --help                               # print this and exit 0
+  session-ledger --index                              # write INDEX.md again from the records (a merge that conflicts on it)
+  session-ledger --help                              # print this and exit 0
 
 Auto-closed: an "Open question at Stop" item older than kit.json ledgerAutoClose.questionDays (7),
 an item past its "(until YYYY-MM-DD)", one naming a PR merged since (base merge subjects, else gh
@@ -1477,6 +1493,7 @@ const FLAG_COMMANDS = [
   ["--done", runDone],
   ["--sweep", runSweep],
   ["--archive", runArchive],
+  ["--index", runIndex],
   ["--conflicts", runConflicts],
 ];
 

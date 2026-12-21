@@ -275,6 +275,24 @@ export function inLedger(path, kit) {
   return path === kit.paths.ledger || path.startsWith(`${kit.paths.ledger}/`);
 }
 
+/**
+ * Whether a repo-relative POSIX path is a file the kit's own hooks write into a checkout, which no
+ * session wrote and none commits, claims or must commit before landing (#93, #105):
+ *
+ * 1. `<paths.ledger>/INDEX.md`: the `ledger-stop` hook rewrites it from the records at every Stop,
+ *    in every worktree; it is rebuilt, never merged.
+ * 2. `.codegraph/`: `worktree-setup` builds a worktree-local CodeGraph index there, and the
+ *    `codegraph-sync` hook keeps it current; CodeGraph's own `.gitignore` in it shows as untracked
+ *    in a repo that neither tracks nor ignores the folder.
+ *
+ * Every other file a kit hook writes lives outside the work tree (the git folder, the plugin's
+ * data folder, the transcript's folder). Pure. @param {string} path @param {{ paths: { ledger: string } }} kit
+ */
+export function kitWritten(path, kit) {
+  const clean = path.replace(/\/$/, "");
+  return clean === `${kit.paths.ledger}/INDEX.md` || clean === ".codegraph" || clean.startsWith(".codegraph/");
+}
+
 /** A string for use inside a RegExp source. @param {string} text */
 export function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

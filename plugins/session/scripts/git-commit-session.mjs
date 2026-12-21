@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { isatty } from "node:tty";
 import { fileURLToPath } from "node:url";
 import { isDirectRun } from "../lib/hook-utils.mjs";
-import { escapeRegExp, readKit } from "../lib/kit-config.mjs";
+import { escapeRegExp, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { doneMarks, placeholderSections } from "./ledger-record.mjs";
 import { recordCommit } from "./preflight.mjs";
 import { isChildSession, parentFilesLine, parentOwned, topLevelSdlc } from "./session-role.mjs";
@@ -662,10 +662,21 @@ function cachedDeletionsOnDisk(entries) {
   return [...new Set(kept.map(({ path }) => path))].sort();
 }
 
+/**
+ * Leave out the files the kit's hooks write (`kitWritten`: the ledger index, `.codegraph/`) unless
+ * the caller named that very file: `--worktree` or a folder would otherwise sweep them in, and
+ * `--worktree` refuse them as another session's. Pure. @param {StatusEntry[]} entries
+ * @param {string[]} named the normalized paths the caller passed @param {{ paths: { ledger: string } }} config
+ */
+export function withoutKitWritten(entries, named, config) {
+  const exact = new Set(named);
+  return entries.filter(({ path, from }) => exact.has(path) || !(kitWritten(path, config) && (from === undefined || kitWritten(from, config))));
+}
+
 /** The changed files to commit: the named paths, or everything changed in this session's worktree. */
 function collectPaths(options, reword) {
   const scope = pathScope(options);
-  const entries = scope.length ? statusEntries(scope) : [];
+  const entries = scope.length ? withoutKitWritten(statusEntries(scope), options.worktree ? [] : scope, kit) : [];
   const paths = filesOf(entries);
   if (paths.length === 0) {
     if (!reword) fail(1, `nothing changed under: ${options.paths.join(" ") || "this worktree"}`);

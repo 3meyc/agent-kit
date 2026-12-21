@@ -11,6 +11,7 @@ import {
   hookOff,
   inLedger,
   kitCommand,
+  kitWritten,
   ledgerDir,
   ledgerHookOn,
   lintOnEdit,
@@ -122,6 +123,17 @@ describe("ledger paths", () => {
     expect(inLedger("notes/ledger/2026-10-01-a.md", kit)).toBe(true);
     expect(inLedger("notes/ledger", kit)).toBe(true);
     expect(inLedger("notes/ledger-old/a.md", kit)).toBe(false);
+  });
+
+  // #93, #105: what the kit's hooks write into a checkout is no session's work.
+  it("names the ledger index and the CodeGraph folder as the kit's hooks' output, and nothing else", () => {
+    const kit = { paths: { ledger: "notes/ledger" } };
+    expect(kitWritten("notes/ledger/INDEX.md", kit)).toBe(true);
+    expect(kitWritten(".codegraph/.gitignore", kit)).toBe(true);
+    expect(kitWritten(".codegraph/", kit)).toBe(true);
+    expect(kitWritten("notes/ledger/2026-10-01-aaaaaaaa.md", kit)).toBe(false);
+    expect(kitWritten(".claude/ledger/INDEX.md", kit)).toBe(false);
+    expect(kitWritten("src/.codegraph-notes.md", kit)).toBe(false);
   });
 });
 

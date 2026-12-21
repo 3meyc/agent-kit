@@ -811,8 +811,26 @@ describe("worktree-flow in a real repository", () => {
     expect(flow(w2, "deps", "no-such-ref").stderr).toContain("no commit no-such-ref");
   });
 
+  // #105: worktree-setup's CodeGraph index leaves `.codegraph/.gitignore` untracked; the Stop hook rewrites INDEX.md.
+  it("counts the files the kit's hooks write as neither dirty nor the ledger's, so they block no landing", () => {
+    const w1 = join(root, "w1");
+    mkdirSync(join(w1, ".codegraph"), { recursive: true });
+    writeFileSync(join(w1, ".codegraph", ".gitignore"), "*\n!.gitignore\n");
+    mkdirSync(join(w1, ".claude", "ledger"), { recursive: true });
+    writeFileSync(join(w1, ".claude", "ledger", "INDEX.md"), "# Session ledger\n");
+    const row = JSON.parse(flow(join(root, "main"), "status", "--json").stdout).find((r) => r.branch === "claude/w1");
+    expect(row.dirty).toBe(0);
+    expect(row.dirtyLedger).toBe(0);
+    expect(row.dirtyKit).toBe(2);
+    expect(row.removable).toBe(true);
+    expect(flow(w1, "land", "--dry-run", "--report").stdout).not.toContain("commit everything first");
+    expect(mergedCleanWorktrees(join(root, "main")).map((tree) => tree.branch)).toContain("claude/w1");
+    // Left in place: the next test removes w1 with them, which git allows only with --force.
+  });
+
   it("removes a merged worktree and its branch, and refuses an unmerged one", () => {
     const main = join(root, "main");
+    expect(existsSync(join(root, "w1", ".codegraph", ".gitignore"))).toBe(true);
     expect(flow(main, "remove", join(root, "w2")).stderr).toContain("refusing to remove");
     expect(flow(main, "remove", join(root, "w1")).stdout).toContain("and branch claude/w1");
     expect(git(main, "branch", "--list", "claude/w1").stdout).toBe("");
@@ -1109,6 +1127,36 @@ describe("worktree-flow role and regenerate", () => {
     expect(run.stdout).toMatch(/still conflicted \(no regenerate rule\): notes\.txt/);
     expect(readFileSync(join(dir, "types.txt"), "utf8")).toBe("a|b|c\n");
     expect(git(dir, "diff", "--name-only", "--diff-filter=U").stdout.trim()).toBe("notes.txt");
+    git(dir, "merge", "--abort");
+  });
+
+  // #93: every sub-session's Stop hook rewrites the index, so sibling merges conflicted on it.
+  it("rebuilds a conflicted ledger INDEX.md from the merged records, and conflicts does not report it", () => {
+    const record = (id, title) => `---\nid: ${id}\ndate: 2026-12-20\ntitle: "${title}"\n---\n\n# ${title}\n`;
+    mkdirSync(join(dir, ".claude", "ledger"), { recursive: true });
+    commit(".claude/ledger/INDEX.md", "# Session ledger\n\nbase\n");
+    git(dir, "checkout", "-q", "-b", "sibling");
+    commit(".claude/ledger/2026-12-20-bbbbbbbb.md", record("bbbbbbbb-0000", "from the sibling"));
+    commit(".claude/ledger/INDEX.md", "# Session ledger\n\nsibling\n");
+    git(dir, "checkout", "-q", "dev");
+    commit(".claude/ledger/2026-12-20-aaaaaaaa.md", record("aaaaaaaa-0000", "from dev"));
+    commit(".claude/ledger/INDEX.md", "# Session ledger\n\ndev\n");
+    git(dir, "checkout", "-q", "-b", "claude/probe");
+    git(dir, "config", "branch.claude/probe.kitBase", "sibling");
+    const predicted = flow(dir, "conflicts");
+    expect(predicted.stdout).toContain("✓ claude/probe × sibling (base)");
+    git(dir, "checkout", "-q", "dev");
+    git(dir, "branch", "-D", "claude/probe");
+    expect(git(dir, "merge", "--no-edit", "sibling").status).not.toBe(0);
+    expect(flow(dir, "regenerate", "--dry-run").stdout).toContain("would rebuild .claude/ledger/INDEX.md from the merged records");
+    const run = flow(dir, "regenerate");
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("rebuilt .claude/ledger/INDEX.md from the merged records; staged");
+    const index = readFileSync(join(dir, ".claude", "ledger", "INDEX.md"), "utf8");
+    expect(index).toContain("from dev");
+    expect(index).toContain("from the sibling");
+    expect(index).not.toMatch(/^<<<<<<<|^>>>>>>>/m);
+    expect(git(dir, "diff", "--name-only", "--diff-filter=U").stdout.trim()).toBe("");
     git(dir, "merge", "--abort");
   });
 

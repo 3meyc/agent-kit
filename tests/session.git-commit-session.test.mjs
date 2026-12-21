@@ -21,6 +21,7 @@ import {
   quotePath,
   splitLedgerStatus,
   unattributedFiles,
+  withoutKitWritten,
 } from "../plugins/session/scripts/git-commit-session.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../plugins/session/scripts/", import.meta.url));
@@ -1252,6 +1253,27 @@ describe("holdsCode and auditTail", () => {
     expect(tail[0]).toBe("… 5 earlier line(s) cut");
     expect(tail.at(-1)).toBe("line 25");
     expect(auditTail("a\n\nb\n")).toEqual(["a", "b"]);
+  });
+});
+
+// #93, #105: --worktree or a folder must not sweep in, or refuse, the files the kit's hooks write.
+describe("withoutKitWritten", () => {
+  const kit = { paths: { ledger: ".claude/ledger" } };
+  const entries = [
+    { code: " M", path: ".claude/ledger/INDEX.md" },
+    { code: "??", path: ".codegraph/.gitignore" },
+    { code: "??", path: ".claude/ledger/2026-12-20-aaaaaaaa.md" },
+    { code: " M", path: "src/app.ts" },
+  ];
+
+  it("leaves out the ledger index and the CodeGraph folder", () => {
+    expect(withoutKitWritten(entries, [], kit).map((e) => e.path)).toEqual([".claude/ledger/2026-12-20-aaaaaaaa.md", "src/app.ts"]);
+  });
+
+  it("keeps one the caller named exactly, and leaves it out of a named folder", () => {
+    const named = withoutKitWritten(entries, [".claude/ledger/INDEX.md", ".claude/ledger"], kit).map((e) => e.path);
+    expect(named).toContain(".claude/ledger/INDEX.md");
+    expect(named).not.toContain(".codegraph/.gitignore");
   });
 });
 

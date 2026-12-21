@@ -37,7 +37,9 @@ first, so a conflict is resolved in the worktree that made the change, then `wor
 fast-forwards the base — the integration branch never takes a conflicted merge.
 `worktree-flow conflicts` predicts conflicts with the base and every other active worktree; run it
 before starting a second session on the same files. Ledger records never conflict (one file per
-session).
+session). The files the kit's own hooks write (the ledger's `INDEX.md`, `.codegraph/`) are no
+session's work: `worktree-flow` and `git-commit-session` leave them out, so never commit, claim or
+clean them up to land.
 
 1. **Bring the base in.** When `worktree-flow land --dry-run` says the base has commits this
    branch lacks, merge them here, so any conflict is resolved by this session, in this worktree:
@@ -48,9 +50,10 @@ session).
    tools. Resolve, run the checks (step 4), conclude the merge with `/git commit` (a conflicted
    path resolved by hand is `git add`ed by the user first; exit 7 names any left), and dry-run
    again.
-2. **Generated files.** A conflicted generated file or `<sdlc>/backlog.md` goes to
-   `worktree-flow regenerate` first, never straight to a hand edit: it merges the backlog by its
-   rows and rebuilds each file a `kit.json` `regenerate` rule names, staging each; resolve a
+2. **Generated files.** A conflicted generated file, `<sdlc>/backlog.md` or ledger `INDEX.md` goes
+   to `worktree-flow regenerate` first, never straight to a hand edit: it merges the backlog by its
+   rows, rebuilds each file a `kit.json` `regenerate` rule names and the index from the merged
+   records, staging each; resolve a
    generated file's sources first when they conflict too. Only a backlog it leaves conflicted,
    saying why, is resolved by hand.
 3. **An older start.** When the session started in a worktree cut from an older commit (its

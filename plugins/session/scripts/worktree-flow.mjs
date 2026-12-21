@@ -1,10 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";import { join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
 import { isDirectRun, isProcessPath, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 import { describeSettingsDiff, outerCheckout, settingsDiff, tildePath } from "../lib/worktree-settings.mjs";
-import { escapeRegExp, inLedger, readKit } from "../lib/kit-config.mjs";
+import { escapeRegExp, inLedger, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { backlogPath, ensureBacklogMerge, mergeBacklog, unionLineNote } from "./backlog-merge.mjs";
 import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
 
@@ -24,7 +26,7 @@ import { BASE_KEY, ROLE_KEY, sessionRole } from "./session-role.mjs";
  *   worktree-flow land [--dry-run]   fast-forward the base to this branch; never merges, never pushes
  *   worktree-flow land --dry-run --report   the same dry run, exiting 0 on a refusal too (close-out's preload)
  *   worktree-flow merge <from> into <branch> [--dry-run]   merge into a branch no worktree has checked out (`cmdMerge`)
- *   worktree-flow regenerate [--dry-run]    merge a conflicted backlog by its rows; rebuild conflicted generated files by `kit.json` `regenerate`
+ *   worktree-flow regenerate [--dry-run]    merge a conflicted backlog by its rows; rebuild conflicted generated files by `kit.json` `regenerate`, and the ledger index from the records
  *   worktree-flow remove <path>      remove a clean worktree whose commits are all in its base
  *   worktree-flow stale-remote [--base <b>] [--landing] [<branch>...]
  *                                    which branches on origin the base already holds; deletes nothing
@@ -357,10 +359,13 @@ function baseOf(branch, ref, root, cwd) {
  */
 function dirtyCounts(path) {
   const status = spawnSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], { cwd: path, encoding: "utf8" });
-  const entries = status.status === 0 ? parseStatusZ(status.stdout ?? "") : [];
   const kit = kitOf(path);
+  const all = status.status === 0 ? parseStatusZ(status.stdout ?? "") : [];
+  // The ledger index and the CodeGraph folder are the kit's hooks' output, not uncommitted work;
+  // counted apart only so `remove` knows git wants --force for them.
+  const entries = all.filter((entry) => !kitWritten(entry.path, kit));
   const ledgerEntries = entries.filter((entry) => inLedger(entry.path.replace(/\/$/, ""), kit));
-  return { dirty: entries.length - ledgerEntries.length, dirtyLedger: ledgerEntries.length, ledgerEntries };
+  return { dirty: entries.length - ledgerEntries.length, dirtyLedger: ledgerEntries.length, ledgerEntries, dirtyKit: all.length - entries.length };
 }
 
 /** A ledger line without the `(done <stamp>) ` mark `session-ledger --done` puts after its item number. */
@@ -437,7 +442,7 @@ function collect(cwd) {
     const missing = !existsSync(tree.path);
     const ref = tree.branch ?? tree.head;
     const { base, source } = ref ? baseOf(tree.branch, ref, tree.path, cwd) : { base: null, source: null };
-    const counts = missing ? { dirty: 0, dirtyLedger: 0, ledgerEntries: [] } : dirtyCounts(tree.path);
+    const counts = missing ? { dirty: 0, dirtyLedger: 0, ledgerEntries: [], dirtyKit: 0 } : dirtyCounts(tree.path);
     const ahead = base && ref ? countRange(`${base}..${ref}`, cwd) : null;
     const behind = base && ref ? countRange(`${ref}..${base}`, cwd) : null;
     const unpushed = tree.branch ? upstreamAhead(tree.branch, cwd) : null;
@@ -520,10 +525,12 @@ function resolveRef(input, cwd, { track }) {
 }
 
 function conflictsOf(me, all, cwd) {
+  const kit = kitOf(me.path);
+  // A conflict on a file the kit's hooks write (the ledger index) is rebuilt by `regenerate`, not a collision.
   const versus = (other) => {
     const result = git(["merge-tree", "--write-tree", "--name-only", me.branch, other], cwd);
     if (result.status === 0) return [];
-    if (result.status === 1) return parseMergeTree(result.out);
+    if (result.status === 1) return parseMergeTree(result.out).filter((path) => !kitWritten(path, kit));
     return [`(merge-tree failed: ${result.err.split("\n")[0]})`];
   };
   const report = [];
@@ -877,7 +884,10 @@ function cmdRemove({ args, flags, cwd }) {
     const shown = lacking.map((record) => `${record.path}, lines ${holder} lacks:\n${record.missing.slice(0, 5).map((line) => `  ${line}`).join("\n")}${record.missing.length > 5 ? `\n  … ${record.missing.length - 5} more` : ""}`);
     fail(`${target.path} holds uncommitted ledger record(s) with lines ${holder} lacks; commit them there, or pass --drop-ledger to lose them:\n${shown.join("\n")}`);
   }
-  const removed = git(["worktree", "remove", ...(dropLedger ? ["--force"] : []), target.path], cwd);
+  // git refuses a worktree with any modified or untracked file; the kit's own (the ledger index, the
+  // CodeGraph folder) are rebuilt, so they need the --force a dropped record does.
+  const force = dropLedger || target.dirtyKit > 0;
+  const removed = git(["worktree", "remove", ...(force ? ["--force"] : []), target.path], cwd);
   if (!removed.ok) fail(removed.err);
   for (const record of records) {
     console.log(record.missing.length ? `dropped ${record.path}: ${record.missing.length} line(s) ${holder} lacks, on --drop-ledger` : `dropped ${record.path}: ${holder} holds every line of it`);
@@ -1176,10 +1186,16 @@ function cmdRegenerate({ flags, cwd }) {
   const backlog = backlogPath(kit.paths.sdlc);
   // A refused backlog stays conflicted: no kit.json rule may take it over (C4).
   if (conflicted.includes(backlog)) regenerateBacklog(top, backlog, flags.has("--dry-run"));
-  const unmerged = conflicted.filter((path) => path !== backlog);
-  if (unmerged.length === 0) return undefined;
+  const index = `${kit.paths.ledger}/INDEX.md`;
+  const unmerged = conflicted.filter((path) => path !== backlog && path !== index);
+  // Last, so a kit.json rule has settled its files first; the records themselves never conflict.
+  const rebuildIndex = () => conflicted.includes(index) && regenerateLedgerIndex(top, index, flags.has("--dry-run"));
+  if (unmerged.length === 0) return void rebuildIndex();
   const { steps, left } = regeneratePlan(unmerged, kit.regenerate);
-  if (steps.length === 0) return console.log(`no kit.json regenerate rule matches the conflicted files: ${unmerged.join(", ")}`);
+  if (steps.length === 0) {
+    rebuildIndex();
+    return console.log(`no kit.json regenerate rule matches the conflicted files: ${unmerged.join(", ")}`);
+  }
   for (const step of steps) {
     if (flags.has("--dry-run")) {
       console.log(`would regenerate ${step.paths.join(", ")} with \`${step.command}\``);
@@ -1193,8 +1209,27 @@ function cmdRegenerate({ flags, cwd }) {
     if (!added.ok) fail(added.err);
     console.log(`regenerated ${step.paths.join(", ")} with \`${step.command}\`; staged`);
   }
+  rebuildIndex();
   if (left.length) console.log(`still conflicted (no regenerate rule): ${left.join(", ")}`);
   return undefined;
+}
+
+const SESSION_LEDGER = join(dirname(fileURLToPath(import.meta.url)), "session-ledger.mjs");
+
+/**
+ * A conflicted ledger `INDEX.md`: the `ledger-stop` hook computes it from the records, so it is
+ * rebuilt from the merged ones (`session-ledger --index`) and staged, never merged by hand (#93).
+ * @param {string} top @param {string} path @param {boolean} dryRun
+ */
+function regenerateLedgerIndex(top, path, dryRun) {
+  if (dryRun) return console.log(`would rebuild ${path} from the merged records`);
+  const ours = git(["checkout", "--ours", "--", path], top);
+  if (!ours.ok) fail(`could not take this branch's side of ${path}: ${ours.err}`);
+  const run = spawnSync(process.execPath, [SESSION_LEDGER, "--index"], { cwd: top, encoding: "utf8" });
+  if (run.status !== 0) fail(`session-ledger --index failed (${(run.stderr || run.stdout || `exit ${run.status}`).trim()}); ${path} holds this branch's side, unstaged`);
+  const added = git(["add", "--", path], top);
+  if (!added.ok) fail(added.err);
+  return console.log(`rebuilt ${path} from the merged records; staged`);
 }
 
 /**
@@ -1346,8 +1381,9 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
   worktree-flow regenerate [--dry-run]    during a merge, merge a conflicted <paths.sdlc>/backlog.md
                                           by its rows (a removed row stays removed), and rebuild
                                           each conflicted file a kit.json regenerate rule matches
-                                          (this branch's side, then the rule's command); stage
-                                          each; other conflicts stay
+                                          (this branch's side, then the rule's command), and a
+                                          conflicted ledger INDEX.md from the merged records;
+                                          stage each; other conflicts stay
   worktree-flow remove <path | branch> [--drop-ledger]
                                           remove a clean worktree whose commits are all in its base;
                                           an uncommitted ledger record the base holds is dropped,
