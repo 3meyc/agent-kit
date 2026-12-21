@@ -92,7 +92,11 @@ whole tree run here, once, after the merges and before § 4's push:
 
 1. **Checks.** The commands in `kit.json` `commands` on the merged tree: `check`, `lint`, the
    whole `test` suite, and `build`; or the project's own `/check` command when it has one. They
-   run through the `core` plugin's check runner, with the exceptions Landing step 4 gives.
+   run through the `core` plugin's check runner, with its three exceptions only: one narrowed
+   command inline when a reported cause is too thin; a whole command inline only when the agent
+   cannot start or the user asks for the log; a step the runner reports NOT RUN because it
+   rewrites files, run inline. The child reduction of Landing step 4 does not apply here: even
+   when this session is itself a child, the whole suite and `build` run on the merged tree.
 2. **Main-session preflight.** Each step `preflight status --scope main` lists with commits since
    its last run: `preflight run <id>` when it has a command, else what its description says
    (a docs-review skill, say) over the diff since `git merge-base HEAD <base>`, then

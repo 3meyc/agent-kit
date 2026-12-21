@@ -75,3 +75,10 @@ test("Working together holds as many items as the session has, or none (#95)", (
     assert.doesNotMatch(text, /at most two items|`W1` and `W2`/, name);
   }
 });
+
+test("close-siblings runs the whole suite and build on the merged tree, even as a child", () => {
+  const text = command("close-siblings");
+  assert.match(text, /with its three exceptions only: one narrowed command inline/);
+  assert.match(text, /The child reduction of Landing step 4 does not apply here/);
+  assert.doesNotMatch(text, /with the exceptions Landing step 4 gives/);
+});
