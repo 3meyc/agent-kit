@@ -130,7 +130,10 @@ describe("ledger paths", () => {
     const kit = { paths: { ledger: "notes/ledger" } };
     expect(kitWritten("notes/ledger/INDEX.md", kit, false)).toBe(true);
     expect(kitWritten(".codegraph/.gitignore", kit, true)).toBe(true);
-    expect(kitWritten(".codegraph/", kit, true)).toBe(true);
+    expect(kitWritten(".codegraph/codegraph.db-wal", kit, true)).toBe(true);
+    // K2: named file by file; anything else a person put in .codegraph/ is work.
+    expect(kitWritten(".codegraph/plan.md", kit, true)).toBe(false);
+    expect(kitWritten(".codegraph/", kit, true)).toBe(false);
     // J2: a file the repo tracks in .codegraph/ is the project's, and its edit is work.
     expect(kitWritten(".codegraph/config.json", kit, false)).toBe(false);
     expect(kitWritten("notes/ledger/2026-10-01-aaaaaaaa.md", kit, true)).toBe(false);

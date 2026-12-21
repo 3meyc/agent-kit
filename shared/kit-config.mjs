@@ -280,10 +280,11 @@ export function inLedger(path, kit) {
  *
  * 1. `<paths.ledger>/INDEX.md`: the `ledger-stop` hook rewrites it from the records at every Stop,
  *    in every worktree; it is rebuilt, never merged.
- * 2. an untracked path in `.codegraph/`: `worktree-setup` builds a worktree-local CodeGraph index
- *    there, and the `codegraph-sync` hook keeps it current; CodeGraph's own `.gitignore` in it
- *    shows as untracked in a repo that neither tracks nor ignores the folder. A file the repo
- *    tracks there (a shared CodeGraph config) is the project's, and its edit is work like any other.
+ * 2. an untracked file CodeGraph writes in `.codegraph/` (`CODEGRAPH_FILES`): `worktree-setup`
+ *    builds a worktree-local index there, and the `codegraph-sync` hook keeps it current;
+ *    CodeGraph's own `.gitignore` shows as untracked in a repo that neither tracks nor ignores the
+ *    folder. Named file by file, not the folder: anything else there, a file the repo tracks or
+ *    one a person put there, is work like any other (K2).
  *
  * Every other file a kit hook writes lives outside the work tree (the git folder, the plugin's
  * data folder, the transcript's folder). Pure.
@@ -291,10 +292,25 @@ export function inLedger(path, kit) {
  * @param {boolean} untracked whether git does not track the path (`??` in `git status`)
  */
 export function kitWritten(path, kit, untracked) {
-  const clean = path.replace(/\/$/, "");
-  if (clean === `${kit.paths.ledger}/INDEX.md`) return true;
-  return untracked === true && (clean === ".codegraph" || clean.startsWith(".codegraph/"));
+  if (path === `${kit.paths.ledger}/INDEX.md`) return true;
+  return untracked === true && CODEGRAPH_FILES.includes(path);
 }
+
+/**
+ * The files CodeGraph writes in `.codegraph/`, as seen in indexed checkouts on 2026-12-21: its
+ * `.gitignore` (ignoring all but itself), the database with its SQLite side files, and the
+ * daemon's log, pid files and socket.
+ */
+export const CODEGRAPH_FILES = [
+  ".codegraph/.gitignore",
+  ".codegraph/codegraph.db",
+  ".codegraph/codegraph.db-shm",
+  ".codegraph/codegraph.db-wal",
+  ".codegraph/daemon.log",
+  ".codegraph/daemon.pid",
+  ".codegraph/daemon.sock",
+  ".codegraph/writer.pid",
+];
 
 /** A string for use inside a RegExp source. @param {string} text */
 export function escapeRegExp(text) {

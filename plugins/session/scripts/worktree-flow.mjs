@@ -7,7 +7,7 @@ import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, me
 import { isDirectRun, isProcessPath, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 import { describeSettingsDiff, outerCheckout, settingsDiff, tildePath } from "../lib/worktree-settings.mjs";
-import { escapeRegExp, inLedger, kitWritten, readKit } from "../lib/kit-config.mjs";
+import { CODEGRAPH_FILES, escapeRegExp, inLedger, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { backlogPath, ensureBacklogMerge, mergeBacklog, unionLineNote } from "./backlog-merge.mjs";
 import { ALLOW_KEY, BASE_KEY, ROLE_KEY, allowedParentGlobs, sessionRole } from "./session-role.mjs";
 
@@ -365,13 +365,39 @@ function dirtyCounts(path) {
   const status = spawnSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], { cwd: path, encoding: "utf8" });
   const kit = kitOf(path);
   const all = status.status === 0 ? parseStatusZ(status.stdout ?? "") : [];
-  // The ledger index and an untracked CodeGraph folder are the kit's hooks' output, not
-  // uncommitted work; kept apart so `remove` can clear them before git's own check.
-  const isKit = (entry) => kitWritten(entry.path, kit, entry.code === "??");
+  // The ledger index the hook regenerated and CodeGraph's own files are the kit's hooks' output,
+  // not uncommitted work; kept apart so `remove` can clear them. An index with any other change
+  // (a hand edit, a staged one) is dirty work, outside the ledger records' accounting (K2).
+  const index = `${kit.paths.ledger}/INDEX.md`;
+  const isKit = (entry) => kitWritten(entry.path, kit, entry.code === "??") && (entry.path !== index || indexIsHookOutput(path, entry));
   const entries = all.filter((entry) => !isKit(entry));
-  const ledgerEntries = entries.filter((entry) => inLedger(entry.path.replace(/\/$/, ""), kit));
+  const ledgerEntries = entries.filter((entry) => entry.path !== index && inLedger(entry.path.replace(/\/$/, ""), kit));
   const kitEntries = all.filter(isKit);
   return { dirty: entries.length - ledgerEntries.length, dirtyLedger: ledgerEntries.length, ledgerEntries, dirtyKit: kitEntries.length, kitEntries };
+}
+
+/** A line the ledger index generator writes in a part that changes: a table row, a count footer, the shared-files list, a blank. */
+const GENERATED_INDEX_LINE = /^(?:\|.*\||- .+ \(\d+\)|… .*|## Touched by more than one of the last \d+ sessions|)$/;
+
+/**
+ * Whether a `git diff -U0` of the ledger index changes only lines its generator writes in the
+ * parts that change from Stop to Stop. Pure. @param {string} diff
+ */
+export function generatedIndexDiff(diff) {
+  const changed = diff.split("\n").filter((line) => /^[+-]/.test(line) && !/^(?:\+\+\+|---) /.test(line));
+  return changed.every((line) => GENERATED_INDEX_LINE.test(line.slice(1).trimEnd()));
+}
+
+/**
+ * Whether the index's change is the `ledger-stop` hook's: untracked (the hook made it), or modified
+ * in the work tree only, every changed line one the generator writes. A staged, deleted or
+ * hand-edited index is someone's work. @param {string} tree @param {{ code: string, path: string }} entry
+ */
+function indexIsHookOutput(tree, entry) {
+  if (entry.code === "??") return true;
+  if (entry.code !== " M") return false;
+  const diff = spawnSync("git", ["diff", "-U0", "--no-color", "--", entry.path], { cwd: tree, encoding: "utf8" });
+  return diff.status === 0 && generatedIndexDiff(diff.stdout ?? "");
 }
 
 /** A ledger line without the `(done <stamp>) ` mark `session-ledger --done` puts after its item number. */
@@ -877,26 +903,52 @@ function pathKey(path) {
 }
 
 /**
- * Clear the files the kit's hooks wrote into a worktree (`kitWritten`), so `git worktree remove`
- * needs no --force: an untracked `.codegraph/` goes as a folder when the repo tracks nothing in it
- * (deleting only its `.gitignore` would turn the ignored index into untracked files), else file by
- * file; the ledger index is restored from HEAD, or deleted when untracked. Returns the error, or "".
- * @param {string} path @param {Array<{ code: string, path: string }>} entries
+ * Why git would refuse to remove the worktree at `path` even once the kit's files are gone, or "":
+ * it is locked, it holds a submodule, or `.codegraph/` holds an ignored file CodeGraph does not
+ * write, which turns untracked when CodeGraph's `.gitignore` goes. Asked before anything is
+ * cleared, so a refused removal clears nothing (K2.3). @param {string} path @param {string} cwd
+ */
+function removalBlocker(path, cwd) {
+  const listed = gitOut(["worktree", "list", "--porcelain"], cwd) ?? "";
+  const block = listed.split(/\n\s*\n/).find((lines) => lines.split("\n").some((line) => line.startsWith("worktree ") && pathKey(line.slice(9)) === pathKey(path)));
+  if (block && /^locked\b/m.test(block)) return "it is locked (git worktree unlock first)";
+  // A submodule not checked out (`-` in front) is only a line in .gitmodules; git refuses a checked-out one.
+  const checkedOut = existsSync(join(path, ".gitmodules")) && (gitOut(["submodule", "status"], path) ?? "").split("\n").some((line) => line && !line.startsWith("-"));
+  if (checkedOut) return "it holds a submodule, which git does not remove";
+  const ignored = (gitOut(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ".codegraph"], path) ?? "").split("\0").filter(Boolean);
+  const foreign = ignored.filter((file) => !CODEGRAPH_FILES.includes(file));
+  if (foreign.length) return `.codegraph/ holds files CodeGraph does not write: ${foreign.join(", ")}`;
+  return "";
+}
+
+/**
+ * Clear the files the kit's hooks wrote into a worktree, so `git worktree remove` needs no --force:
+ * CodeGraph's named files (`CODEGRAPH_FILES`, untracked or ignored) and then `.codegraph/` itself
+ * when that leaves it empty; the hook's ledger index, restored from HEAD or deleted when untracked.
+ * Nothing else is touched. Returns the paths cleared. @param {string} path
+ * @param {Array<{ code: string, path: string }>} entries `kitEntries` from `dirtyCounts`
  */
 function clearKitWritten(path, entries) {
-  try {
-    const untracked = entries.filter((entry) => entry.code === "??");
-    const codegraph = untracked.some((entry) => entry.path.startsWith(".codegraph/")) && !gitOut(["ls-files", "--", ".codegraph"], path);
-    if (codegraph) rmSync(join(path, ".codegraph"), { recursive: true, force: true });
-    for (const entry of untracked) if (!(codegraph && entry.path.startsWith(".codegraph/"))) rmSync(join(path, entry.path), { force: true });
-    for (const entry of entries.filter((e) => e.code !== "??")) {
-      const restored = git(["checkout", "HEAD", "--", entry.path], path);
-      if (!restored.ok) return restored.err;
+  const cleared = [];
+  for (const file of CODEGRAPH_FILES) {
+    const abs = join(path, file);
+    const tracked = gitOut(["ls-files", "--", file], path);
+    if (existsSync(abs) && !tracked) {
+      rmSync(abs, { force: true });
+      cleared.push(file);
     }
-    return "";
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
   }
+  const folder = join(path, ".codegraph");
+  if (existsSync(folder) && readdirSync(folder).length === 0) rmSync(folder, { recursive: true, force: true });
+  for (const entry of entries.filter((e) => !e.path.startsWith(".codegraph/"))) {
+    if (entry.code === "??") rmSync(join(path, entry.path), { force: true });
+    else {
+      const restored = git(["checkout", "HEAD", "--", entry.path], path);
+      if (!restored.ok) throw new Error(restored.err);
+    }
+    cleared.push(entry.path);
+  }
+  return cleared;
 }
 
 function cmdRemove({ args, flags, cwd }) {
@@ -916,8 +968,15 @@ function cmdRemove({ args, flags, cwd }) {
   }
   // The kit's own files go first, so git's check still stands for anything else, written since
   // `collect()` or held in a submodule: only a dropped ledger record takes --force (J3).
-  const cleared = clearKitWritten(target.path, target.kitEntries);
-  if (cleared) fail(`could not clear the kit's own files in ${target.path}: ${cleared}`);
+  const blocker = removalBlocker(target.path, cwd);
+  if (blocker) fail(`refusing to remove ${target.path}: ${blocker}; nothing cleared`);
+  let cleared;
+  try {
+    cleared = clearKitWritten(target.path, target.kitEntries);
+  } catch (error) {
+    fail(`could not clear the kit's own files in ${target.path}: ${error instanceof Error ? error.message : error}`);
+  }
+  if (cleared.length) console.log(`cleared: ${cleared.join(", ")} (written by the kit's hooks)`);
   const removed = git(["worktree", "remove", ...(dropLedger ? ["--force"] : []), target.path], cwd);
   if (!removed.ok) fail(removed.err);
   for (const record of records) {

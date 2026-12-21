@@ -10,6 +10,7 @@ import {
   adoptVerdict,
   closeCommand,
   commandArgv,
+  generatedIndexDiff,
   guessBase,
   integrationHolders,
   issueLines,
@@ -285,6 +286,15 @@ describe("parseMergeTree", () => {
     expect(
       parseMergeTree("abc123\nCHANGELOG.md\nsrc/a.ts\nCHANGELOG.md\n\nAuto-merging CHANGELOG.md\nCONFLICT (content)"),
     ).toEqual(["CHANGELOG.md", "src/a.ts"]);
+  });
+});
+
+describe("generatedIndexDiff", () => {
+  it("takes a diff of table rows, the count footer and the shared-files list as the hook's, and nothing else (K2)", () => {
+    const hook = "--- a/INDEX.md\n+++ b/INDEX.md\n@@ -5 +5,2 @@\n-| 2026-12-20 | [a](a.md) | one | 1 |  |\n+| 2026-12-21 | [b](b.md) | two | 2 | uncommitted |\n+\n+… 3 older records in this folder.\n+- src/app.ts (2)\n";
+    expect(generatedIndexDiff(hook)).toBe(true);
+    expect(generatedIndexDiff(`${hook}+My own note.\n`)).toBe(false);
+    expect(generatedIndexDiff("@@ -1 +1 @@\n-# Session ledger\n+# Session ledger (mine)\n")).toBe(false);
   });
 });
 
@@ -1288,19 +1298,75 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     git(main, "submodule", "add", "-q", lib, "vendor/lib");
     git(main, "commit", "-q", "-m", "add a submodule");
     const plain = worktree("plain");
-    writeFileSync(join(plain, ".codegraph", "cache.bin"), "x\n");
+    writeFileSync(join(plain, ".codegraph", "daemon.log"), "x\n");
     const removed = flow(main, "remove", plain);
     expect(removed.status).toBe(0);
+    expect(removed.stdout).toContain("cleared: .codegraph/daemon.log (written by the kit's hooks)");
     expect(existsSync(plain)).toBe(false);
 
     const sub = worktree("with-sub");
     git(sub, "submodule", "update", "--init", "-q");
-    writeFileSync(join(sub, ".codegraph", "cache.bin"), "x\n");
+    writeFileSync(join(sub, ".codegraph", "daemon.log"), "x\n");
     expect(row("claude/with-sub").removable).toBe(true);
     const refused = flow(main, "remove", sub);
     expect(refused.status).toBe(1);
-    expect(refused.stderr).toMatch(/submodule/);
+    expect(refused.stderr).toMatch(/submodule.*nothing cleared/);
     expect(existsSync(join(sub, "vendor", "lib", "lib.txt"))).toBe(true);
+    expect(existsSync(join(sub, ".codegraph", "daemon.log"))).toBe(true);
+  });
+
+  // K2.1: CodeGraph's .gitignore that ignores only *.db, an ignored i.db, and a person's notes.
+  it("keeps a person's file in .codegraph/: it is dirty, and nothing is cleared (K2.1, K2.2)", () => {
+    const main = join(root, "main");
+    const wt = worktree("k21");
+    writeFileSync(join(wt, ".codegraph", ".gitignore"), "*.db\n");
+    writeFileSync(join(wt, ".codegraph", "i.db"), "index\n");
+    writeFileSync(join(wt, ".codegraph", "notes.md"), "my notes\n");
+    expect(row("claude/k21").dirty).toBe(1);
+    expect(flow(main, "remove", wt).stderr).toContain("refusing to remove");
+    expect(existsSync(join(wt, ".codegraph", "notes.md"))).toBe(true);
+    expect(existsSync(join(wt, ".codegraph", ".gitignore"))).toBe(true);
+    // Without the notes, the ignored i.db is still not CodeGraph's: refused before .gitignore goes.
+    rmSync(join(wt, ".codegraph", "notes.md"));
+    expect(row("claude/k21").removable).toBe(true);
+    const refused = flow(main, "remove", wt);
+    expect(refused.stderr).toContain(".codegraph/ holds files CodeGraph does not write: .codegraph/i.db; nothing cleared");
+    expect(existsSync(join(wt, ".codegraph", ".gitignore"))).toBe(true);
+    // A plan someone left there, the only thing in it.
+    const lone = worktree("k22");
+    writeFileSync(join(lone, ".codegraph", "plan.md"), "plan\n");
+    expect(row("claude/k22").removable).toBe(false);
+  });
+
+  // K2.2, K2.3: the index the hook regenerated goes; a hand edit or a staged one stays and refuses.
+  it("clears the hook's regenerated index, keeps a hand-edited or staged one, and clears nothing on a locked worktree", () => {
+    const main = join(root, "main");
+    const index = ".claude/ledger/INDEX.md";
+    const table = (row) => `# Session ledger\n\n| Date | Session | Prompt | Edits | Flags |\n| --- | --- | --- | ---: | --- |\n${row}\n`;
+    commit(main, index, table("| 2026-12-20 | [aaaaaaaa](a.md) | one | 1 |  |"));
+    const regen = table("| 2026-12-21 | [bbbbbbbb](b.md) | two | 2 | uncommitted |");
+
+    const hand = worktree("k22-hand");
+    writeFileSync(join(hand, index), `${table("| 2026-12-20 | [aaaaaaaa](a.md) | one | 1 |  |")}\nMy own note on these sessions.\n`);
+    expect(row("claude/k22-hand").dirty).toBe(1);
+    expect(flow(main, "remove", hand).stderr).toContain("refusing to remove");
+
+    const staged = worktree("k22-staged");
+    writeFileSync(join(staged, index), regen);
+    git(staged, "add", index);
+    expect(row("claude/k22-staged").removable).toBe(false);
+
+    const locked = worktree("k23");
+    writeFileSync(join(locked, index), regen);
+    git(main, "worktree", "lock", locked);
+    expect(row("claude/k23").removable).toBe(true);
+    const refused = flow(main, "remove", locked);
+    expect(refused.stderr).toContain("it is locked");
+    expect(readFileSync(join(locked, index), "utf8")).toBe(regen);
+    git(main, "worktree", "unlock", locked);
+    const removed = flow(main, "remove", locked);
+    expect(removed.status).toBe(0);
+    expect(removed.stdout).toContain(`cleared: ${index} (written by the kit's hooks)`);
   });
 });
 
