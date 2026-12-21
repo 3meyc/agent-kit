@@ -10,7 +10,6 @@ import {
   adoptVerdict,
   closeCommand,
   commandArgv,
-  generatedIndexDiff,
   guessBase,
   integrationHolders,
   issueLines,
@@ -25,6 +24,7 @@ import {
   regeneratePlan,
   splitCommandArgs,
   staleVerdict,
+  uncommittedNote,
   verdictFor,
 } from "../plugins/session/scripts/worktree-flow.mjs";
 
@@ -289,12 +289,12 @@ describe("parseMergeTree", () => {
   });
 });
 
-describe("generatedIndexDiff", () => {
-  it("takes a diff of table rows, the count footer and the shared-files list as the hook's, and nothing else (K2)", () => {
-    const hook = "--- a/INDEX.md\n+++ b/INDEX.md\n@@ -5 +5,2 @@\n-| 2026-12-20 | [a](a.md) | one | 1 |  |\n+| 2026-12-21 | [b](b.md) | two | 2 | uncommitted |\n+\n+… 3 older records in this folder.\n+- src/app.ts (2)\n";
-    expect(generatedIndexDiff(hook)).toBe(true);
-    expect(generatedIndexDiff(`${hook}+My own note.\n`)).toBe(false);
-    expect(generatedIndexDiff("@@ -1 +1 @@\n-# Session ledger\n+# Session ledger (mine)\n")).toBe(false);
+describe("uncommittedNote", () => {
+  it("names what blocks a landing, five at most, and the way out for an index that is not the hook's (N1)", () => {
+    const index = ".claude/ledger/INDEX.md";
+    expect(uncommittedNote({ dirtyPaths: ["a.ts"], ledgerEntries: [], index })).toBe("a.ts");
+    expect(uncommittedNote({ dirtyPaths: ["1", "2", "3", "4", "5", "6"], ledgerEntries: [], index })).toBe("1, 2, 3, 4, 5 and 1 more");
+    expect(uncommittedNote({ dirtyPaths: [index], ledgerEntries: [], index })).toContain("`session-ledger --index` writes it again");
   });
 });
 
@@ -827,7 +827,8 @@ describe("worktree-flow in a real repository", () => {
     mkdirSync(join(w1, ".codegraph"), { recursive: true });
     writeFileSync(join(w1, ".codegraph", ".gitignore"), "*\n!.gitignore\n");
     mkdirSync(join(w1, ".claude", "ledger"), { recursive: true });
-    writeFileSync(join(w1, ".claude", "ledger", "INDEX.md"), "# Session ledger\n");
+    // The index as the hook writes it (N1: anything else is someone's edit).
+    expect(spawnSync(process.execPath, [join(SCRIPTS, "session-ledger.mjs"), "--index"], { cwd: w1, encoding: "utf8" }).status).toBe(0);
     const row = JSON.parse(flow(join(root, "main"), "status", "--json").stdout).find((r) => r.branch === "claude/w1");
     expect(row.dirty).toBe(0);
     expect(row.dirtyLedger).toBe(0);
@@ -1339,26 +1340,47 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     expect(row("claude/k22").removable).toBe(false);
   });
 
-  // K2.2, K2.3: the index the hook regenerated goes; a hand edit or a staged one stays and refuses.
+  // N1, N3, K2.2, K2.3: the index is the hook's exactly when it is what the generator writes now.
   it("clears the hook's regenerated index, keeps a hand-edited or staged one, and clears nothing on a locked worktree", () => {
     const main = join(root, "main");
     const index = ".claude/ledger/INDEX.md";
-    const table = (row) => `# Session ledger\n\n| Date | Session | Prompt | Edits | Flags |\n| --- | --- | --- | ---: | --- |\n${row}\n`;
-    commit(main, index, table("| 2026-12-20 | [aaaaaaaa](a.md) | one | 1 |  |"));
-    const regen = table("| 2026-12-21 | [bbbbbbbb](b.md) | two | 2 | uncommitted |");
+    const ledger = (cwd) => spawnSync(process.execPath, [join(SCRIPTS, "session-ledger.mjs"), "--index"], { cwd, encoding: "utf8" });
+    const record = `---\nid: aaaaaaaa-0000\ndate: 2026-12-20\ntitle: "one"\n---\n\n# one\n`;
+    commit(main, ".claude/ledger/2026-12-20-aaaaaaaa.md", record);
+    // N1: the base holds an index whose intro an older kit worded otherwise.
+    commit(main, index, "# Session ledger\n\nAn older kit's intro.\n\n| Date | Session | Prompt | Edits | Flags |\n| --- | --- | --- | ---: | --- |\n");
+
+    const hook = worktree("n1-hook");
+    expect(ledger(hook).status).toBe(0);
+    const regen = readFileSync(join(hook, index), "utf8");
+    expect(row("claude/n1-hook").dirty).toBe(0);
+    expect(flow(hook, "land", "--dry-run", "--report").stdout).not.toContain("commit everything first");
 
     const hand = worktree("k22-hand");
-    writeFileSync(join(hand, index), `${table("| 2026-12-20 | [aaaaaaaa](a.md) | one | 1 |  |")}\nMy own note on these sessions.\n`);
+    ledger(hand);
+    writeFileSync(join(hand, index), `${regen}\nMy own note on these sessions.\n`);
     expect(row("claude/k22-hand").dirty).toBe(1);
     expect(flow(main, "remove", hand).stderr).toContain("refusing to remove");
+    // N1: land names the index, and the way out.
+    expect(flow(hand, "land", "--dry-run", "--report").stdout).toContain(
+      `commit everything first, the ledger record included: ${index}; ${index} is not what the ledger hook writes now`,
+    );
+
+    // N3: a reworded row and a hand-added row, both shaped like the generator's, are still a hand edit.
+    const rows = worktree("n3-rows");
+    ledger(rows);
+    writeFileSync(join(rows, index), regen.replace("| one |", "| one, reworded |").replace(/\n$/, "\n| 2026-12-21 | [bbbbbbbb](b.md) | added by hand | 1 |  |\n"));
+    expect(row("claude/n3-rows").dirty).toBe(1);
+    expect(flow(main, "remove", rows).stderr).toContain("refusing to remove");
+    expect(existsSync(rows)).toBe(true);
 
     const staged = worktree("k22-staged");
-    writeFileSync(join(staged, index), regen);
+    ledger(staged);
     git(staged, "add", index);
     expect(row("claude/k22-staged").removable).toBe(false);
 
     const locked = worktree("k23");
-    writeFileSync(join(locked, index), regen);
+    ledger(locked);
     git(main, "worktree", "lock", locked);
     expect(row("claude/k23").removable).toBe(true);
     const refused = flow(main, "remove", locked);

@@ -373,31 +373,20 @@ function dirtyCounts(path) {
   const entries = all.filter((entry) => !isKit(entry));
   const ledgerEntries = entries.filter((entry) => entry.path !== index && inLedger(entry.path.replace(/\/$/, ""), kit));
   const kitEntries = all.filter(isKit);
-  return { dirty: entries.length - ledgerEntries.length, dirtyLedger: ledgerEntries.length, ledgerEntries, dirtyKit: kitEntries.length, kitEntries };
-}
-
-/** A line the ledger index generator writes in a part that changes: a table row, a count footer, the shared-files list, a blank. */
-const GENERATED_INDEX_LINE = /^(?:\|.*\||- .+ \(\d+\)|… .*|## Touched by more than one of the last \d+ sessions|)$/;
-
-/**
- * Whether a `git diff -U0` of the ledger index changes only lines its generator writes in the
- * parts that change from Stop to Stop. Pure. @param {string} diff
- */
-export function generatedIndexDiff(diff) {
-  const changed = diff.split("\n").filter((line) => /^[+-]/.test(line) && !/^(?:\+\+\+|---) /.test(line));
-  return changed.every((line) => GENERATED_INDEX_LINE.test(line.slice(1).trimEnd()));
+  const dirtyPaths = entries.filter((entry) => !ledgerEntries.includes(entry)).map((entry) => entry.path);
+  return { dirty: dirtyPaths.length, dirtyPaths, dirtyLedger: ledgerEntries.length, ledgerEntries, dirtyKit: kitEntries.length, kitEntries, index };
 }
 
 /**
- * Whether the index's change is the `ledger-stop` hook's: untracked (the hook made it), or modified
- * in the work tree only, every changed line one the generator writes. A staged, deleted or
- * hand-edited index is someone's work. @param {string} tree @param {{ code: string, path: string }} entry
+ * Whether the index is the `ledger-stop` hook's: untracked or changed in the work tree only, and
+ * exactly what the generator writes now (`session-ledger --index --check`, which writes nothing).
+ * Not a guess at what its lines look like: a reworded intro after a kit update is still the hook's,
+ * and a hand-added row never is (N1, N3). A staged or deleted index is someone's work.
+ * @param {string} tree @param {{ code: string, path: string }} entry
  */
 function indexIsHookOutput(tree, entry) {
-  if (entry.code === "??") return true;
-  if (entry.code !== " M") return false;
-  const diff = spawnSync("git", ["diff", "-U0", "--no-color", "--", entry.path], { cwd: tree, encoding: "utf8" });
-  return diff.status === 0 && generatedIndexDiff(diff.stdout ?? "");
+  if (entry.code !== "??" && entry.code !== " M") return false;
+  return spawnSync(process.execPath, [SESSION_LEDGER, "--index", "--check"], { cwd: tree, encoding: "utf8" }).status === 0;
 }
 
 /** A ledger line without the `(done <stamp>) ` mark `session-ledger --done` puts after its item number. */
@@ -474,7 +463,7 @@ function collect(cwd) {
     const missing = !existsSync(tree.path);
     const ref = tree.branch ?? tree.head;
     const { base, source } = ref ? baseOf(tree.branch, ref, tree.path, cwd) : { base: null, source: null };
-    const counts = missing ? { dirty: 0, dirtyLedger: 0, ledgerEntries: [], dirtyKit: 0, kitEntries: [] } : dirtyCounts(tree.path);
+    const counts = missing ? { dirty: 0, dirtyPaths: [], dirtyLedger: 0, ledgerEntries: [], dirtyKit: 0, kitEntries: [], index: null } : dirtyCounts(tree.path);
     const ahead = base && ref ? countRange(`${base}..${ref}`, cwd) : null;
     const behind = base && ref ? countRange(`${ref}..${base}`, cwd) : null;
     const unpushed = tree.branch ? upstreamAhead(tree.branch, cwd) : null;
@@ -737,11 +726,25 @@ function cmdConflicts({ flags, cwd }) {
   return undefined;
 }
 
+/**
+ * The uncommitted files that stop a landing, by name, at most five; for a ledger index that is not
+ * the generator's, the way out, since `git-commit-session --worktree` leaves it out (N1). Pure.
+ * @param {{ dirtyPaths?: string[], ledgerEntries?: Array<{ path: string }>, index?: string }} tree
+ */
+export function uncommittedNote(tree) {
+  const paths = [...(tree.dirtyPaths ?? []), ...(tree.ledgerEntries ?? []).map((entry) => entry.path)];
+  const shown = paths.slice(0, 5).join(", ") + (paths.length > 5 ? ` and ${paths.length - 5} more` : "");
+  const index = tree.index && paths.includes(tree.index)
+    ? `; ${tree.index} is not what the ledger hook writes now: commit it by name if the change is yours, else \`session-ledger --index\` writes it again`
+    : "";
+  return `${shown}${index}`;
+}
+
 /** Why this worktree cannot land yet ("" when it can): it must be committed and already contain its base. */
 function landRefusal(me, cwd) {
   if (me.main) return "land runs in the worktree being landed, not in the main checkout";
   if (!me.base) return "no base found; record one with `base <ref>`";
-  if (me.dirty > 0 || me.dirtyLedger > 0) return "commit everything first, the ledger record included";
+  if (me.dirty > 0 || me.dirtyLedger > 0) return `commit everything first, the ledger record included: ${uncommittedNote(me)}`;
   if (countRange(`HEAD..${me.base}`, cwd) > 0) {
     return `${me.base} has commits this branch lacks: merge it in here first (app: sync_with_base_branch, or git merge ${me.base}), resolve, run the checks, then land again`;
   }

@@ -83,6 +83,7 @@ import { hookOff, inLedger, kitWritten, ledgerDir, ledgerHookOn, readKit, rootFo
  *   session-ledger --sweep [--dry-run] [--as <id8>]   # mark every auto-closed item done, with its reason
  *   session-ledger --archive [--days <n>] [--dry-run]   # git mv settled records older than n days (60) to archive/
  *   session-ledger --index         # write INDEX.md again from the records (a merge that conflicts on it)
+ *   session-ledger --index --check # write nothing; exit 0 when INDEX.md is what the generator writes now
  *   session-ledger --help          # usage
  *
  * `--conflicts` prints the paths another session also claims and exits 2 if any.
@@ -659,6 +660,33 @@ function indexCountLine(older, archived) {
 }
 
 function renderIndex() {
+  const { text, count } = buildIndex();
+  writeFileAtomic(join(LEDGER_DIR, "INDEX.md"), text);
+  return count;
+}
+
+/**
+ * The index as `--check` compares it: the `uncommitted` flag dropped from each row's Flags cell,
+ * since it alone is computed from git when the index is written, and a commit after the last Stop
+ * changes it without anyone editing the file. Everything else comes from the records. Pure.
+ * @param {string} text
+ */
+export function comparableIndex(text) {
+  return text
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => {
+      if (!/^\|.*\|$/.test(line)) return line;
+      const cells = line.split(" | ");
+      const last = cells.length - 1;
+      cells[last] = cells[last].replace(/\|$/, "").split(" ").filter((word) => word && word !== "uncommitted").join(" ");
+      return `${cells.join(" | ")}|`;
+    })
+    .join("\n");
+}
+
+/** The index text the generator writes now, and how many live records it lists. */
+function buildIndex() {
   const all = listRecords(LEDGER_DIR, { archive: true });
   const records = all
     .filter((r) => !r.archived)
@@ -709,8 +737,7 @@ function renderIndex() {
     for (const [path, n] of sharedRecently) lines.push(`- ${path} (${n})`);
   }
   lines.push("");
-  writeFileAtomic(join(LEDGER_DIR, "INDEX.md"), lines.join("\n"));
-  return records.length;
+  return { text: lines.join("\n"), count: records.length };
 }
 
 /**
@@ -1257,10 +1284,18 @@ function archivableRecords(cutoff) {
  * `--index`: write `INDEX.md` again from the records on disk and nothing else, so `worktree-flow
  * regenerate` can settle a merge that conflicts on it: the index is computed, never merged (#93).
  */
-function runIndex() {
+function runIndex(args) {
   if (!existsSync(LEDGER_DIR)) {
     console.error(`session-ledger --index: no ledger folder at ${LEDGER_REL}; nothing written`);
     process.exitCode = 1;
+    return;
+  }
+  if (args.includes("--check")) {
+    // Writes nothing: exit 0 when INDEX.md is exactly what the generator writes now (`comparableIndex`).
+    const file = join(LEDGER_DIR, "INDEX.md");
+    const same = existsSync(file) && comparableIndex(readFileSync(file, "utf8")) === comparableIndex(buildIndex().text);
+    console.log(`session-ledger --index --check: ${LEDGER_REL}/INDEX.md ${same ? "is the generator's" : "differs from what the generator writes"}`);
+    if (!same) process.exitCode = 1;
     return;
   }
   console.log(`session-ledger --index: ${LEDGER_REL}/INDEX.md written from ${renderIndex()} record(s)`);
@@ -1475,6 +1510,7 @@ const USAGE = `Session ledger: one Markdown record per Claude Code session, in k
   session-ledger --sweep [--dry-run] [--as <id8>]     # mark every auto-closed item done, with its reason
   session-ledger --archive [--days <n>] [--dry-run]   # git mv settled records older than n days (60) to archive/
   session-ledger --index                              # write INDEX.md again from the records (a merge that conflicts on it)
+  session-ledger --index --check                      # write nothing; exit 0 when INDEX.md is what the generator writes now
   session-ledger --help                              # print this and exit 0
 
 Auto-closed: an "Open question at Stop" item older than kit.json ledgerAutoClose.questionDays (7),
