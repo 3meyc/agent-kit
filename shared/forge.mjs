@@ -434,9 +434,9 @@ function annotationOf(forge, jobId, options) {
 }
 
 /**
- * One job's whole log, each line as the job printed it: GitHub's `<job>\t<step>\t<timestamp> `
- * prefix and terminal colour codes taken off, so a pattern meets the text alone (`forge-ci proof`'s
- * ciProof check, #92). GitHub: `gh run view <run> --log --job <id>`; GitLab: the job's trace.
+ * One job's whole log, as the lines its steps printed (`logLines`), for `forge-ci proof`'s ciProof
+ * check (#92). GitHub: `gh run view <run> --log --job <id>`; GitLab: the job's trace. An empty log is
+ * an error, never a log in which a line was looked for and not found.
  * @param {Forge} forge @param {number | string} runId @param {Job} job @param {Parameters<typeof runForge>[2]} [options]
  * @returns {{ lines: string[], error: string | null }}
  */
@@ -448,12 +448,59 @@ export function jobLog(forge, runId, job, options) {
       : ["run", "view", String(runId), "--log", "--job", String(job.id)];
   const run = runForge(forge, args, { timeout: 60000, ...options });
   if (!run.ok) return { lines: [], error: run.error };
-  const plain = (line) => {
-    const text = forge.kind === "gitlab" ? line : line.split("\t").slice(2).join("\t").replace(/^\d{4}-\d{2}-\d{2}T\S+Z ?/, "");
-    // Terminal colour codes (ESC [ … letter), which a GitLab trace keeps.
-    return text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/\r$/, "");
-  };
-  return { lines: run.stdout.split("\n").map(plain), error: null };
+  if (!run.stdout.trim()) return { lines: [], error: "the log is empty" };
+  return { lines: logLines(forge.kind, run.stdout), error: null };
+}
+
+/** Colour codes, as ESC bytes or as gh's caret notation (the characters `^[[36;1m`). */
+const COLOUR = /(?:\u001b|\^\[)\[[0-9;]*[A-Za-z]/g;
+
+/**
+ * The lines a job's steps printed, out of its raw log, for a pattern to meet the text alone. Pure.
+ *
+ * GitHub (`gh run view --log`): each line is `<job>\t<step>\t<timestamp> <text>`, the first of a
+ * step with a BOM before its timestamp (X5); a line without two tabs is kept whole (X7). Colour
+ * codes come in caret notation (X4). A step's own command is not its output (X6): the
+ * `##[group]Run <command>` header and everything up to its `##[endgroup]` (the echoed script, its
+ * shell line, its env block) are left out, as is every other `##[…]` workflow-command line. Checked
+ * against the real logs of this repo's runs on 2026-12-21; a malformed group with no end leaves the
+ * rest of the log out, which reads as a missing line, never as a pass.
+ *
+ * GitLab (`glab ci trace`): a timestamped trace's `<ISO time> 00O ` prefix and the
+ * `section_start:…`/`section_end:…` markers with their `\r ESC[0K` are taken off (X8), as GitLab's
+ * job log documentation shows them; unverified against a live instance.
+ * @param {ForgeKind | null} kind @param {string} text
+ * @returns {string[]}
+ */
+export function logLines(kind, text) {
+  const raw = text.replace(/\r\n/g, "\n").split("\n");
+  if (kind === "gitlab") {
+    return raw.map((line) =>
+      line
+        .replace(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z \d{2}[OE]\+? ?/, "")
+        .replace(/section_(?:start|end):\d+:[^\r\n]*?\r(?:\u001b\[0K)?/g, "")
+        .replace(COLOUR, "")
+        .replace(/\r$/, ""),
+    );
+  }
+  const lines = [];
+  let inEcho = false;
+  for (const line of raw) {
+    const fields = line.split("\t");
+    const body = fields.length >= 3 ? fields.slice(2).join("\t") : line;
+    const plain = body.replace(/^\ufeff/, "").replace(/^\d{4}-\d{2}-\d{2}T\S+Z ?/, "").replace(COLOUR, "").replace(/\r$/, "");
+    if (plain.startsWith("##[group]Run ")) {
+      inEcho = true;
+      continue;
+    }
+    if (inEcho) {
+      if (plain.startsWith("##[endgroup]")) inEcho = false;
+      continue;
+    }
+    if (plain.startsWith("##[")) continue;
+    lines.push(plain);
+  }
+  return lines;
 }
 
 /**

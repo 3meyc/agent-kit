@@ -274,6 +274,30 @@ describe("on a self-hosted GitLab (kit.json forge)", () => {
     assert.match(passed.out, /^  ✓ proof: quality_gate in quality_gate — "Quality gate passed \(3 checks\)"$/m);
     const missing = await forgeCi(kitRepo.dir, { glab: standIn("glab-ciproof-missing", answers("Quality gate failed (2 issues)\n")).file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
     assert.equal(missing.code, EXIT.gateMissing);
+    // X8: section markers and timestamped lines, as GitLab's job log docs show them (unverified against a live instance).
+    const sectioned = [
+      "2024-04-11T13:40:46.012345Z 00O section_start:1712843000:step_script\r\u001b[0K\u001b[0K\u001b[36;1mExecuting \"step_script\" stage\u001b[0;m",
+      "2024-04-11T13:40:46.112345Z 01O Quality gate passed (3 checks)",
+      "2024-04-11T13:40:46.212345Z 00O section_end:1712843001:step_script\r\u001b[0K",
+      "",
+    ].join("\n");
+    const marked = await forgeCi(kitRepo.dir, { glab: standIn("glab-ciproof-sections", answers(sectioned)).file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
+    assert.equal(marked.code, EXIT.success);
+    assert.match(marked.out, /^  ✓ proof: quality_gate in quality_gate — "Quality gate passed \(3 checks\)"$/m);
+  });
+
+  // X1 on GitLab: a named job allowed to fail that failed, in a green pipeline, did not run its gate.
+  test("proof says a GitLab job allowed to fail did not run its gate, exit 7", async () => {
+    const kitRepo = repo("gitlab-ciproof-allowed", "https://git.example.com/grp/app3.git", { project: "k", forge: "gitlab", ciProof: { quality_gate: "Quality gate passed" } });
+    const glab = standIn("glab-ciproof-allowed", {
+      "ci list --sha": [[{ id: 7, status: "success", sha: kitRepo.head, web_url: "u" }]],
+      "ci get --pipeline-id 7 --output": [{ id: 7, status: "success", web_url: "u" }],
+      "ci get --pipeline-id 7 --with-job-details": [{ id: 7, jobs: [{ id: 71, name: "quality_gate", stage: "test", status: "failed", allow_failure: true, started_at: "2026-12-16T10:00:00Z" }] }],
+      "ci trace 71": ["Quality gate failed\n"],
+    });
+    const { code, out } = await forgeCi(kitRepo.dir, { glab: glab.file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.gateMissing);
+    assert.match(out, /^  ✗ proof: quality_gate in quality_gate — did not run its gate: failed, allowed to fail$/m);
   });
 
   test("newest takes the newest pipeline on the base and checks it holds the pushed commit", async () => {
@@ -553,7 +577,7 @@ describe("on GitHub", () => {
     const runOk = () => ({ databaseId: 5, workflowName: "Checks", workflowDatabaseId: 100, status: "completed", conclusion: "success", url: "u5", headSha: kitRepo.head });
     const logLine = (job, text) => `${job}\tRun gate\t2026-12-21T12:00:00.0000000Z ${text}\n`;
     const proof = (ciProof, answers) => {
-      writeFileSync(join(kitRepo.dir, "kit.json"), JSON.stringify({ project: "k", ciProof }));
+      writeFileSync(join(kitRepo.dir, "kit.json"), typeof ciProof === "string" ? ciProof : JSON.stringify({ project: "k", ciProof }));
       const gh = standIn(`gh-ciproof-${Object.keys(answers).length}-${Math.random().toString(36).slice(2, 8)}`, {
         "run list --commit": [[runOk()]],
         "run view 5 --json databaseId": [runOk()],
@@ -609,6 +633,86 @@ describe("on GitHub", () => {
       const unknown = await proof({ deploy: "deployed" }, { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
       assert.equal(unknown.code, EXIT.gateUnchecked);
       assert.match(unknown.out, /^  ⚠︎ proof: deploy — could not check: no job named deploy in this proof's runs$/m);
+    });
+
+    // X1: every job a key names must show its line; a skipped or allowed-to-fail one in a green run did not run its gate.
+    test("a named job skipped, or failed but allowed to fail, in a green run did not run its gate: exit 7, each leg named", async () => {
+      const skipped = (id, name) => ({ databaseId: id, name, status: "completed", conclusion: "skipped", steps: [] });
+      const failed = (id, name) => ({ databaseId: id, name, status: "completed", conclusion: "failure", steps: [{ name: "Run gate", conclusion: "failure" }] });
+      const one = await proof({ gate: "passed" }, { "run view 5 --json jobs": [{ jobs: [skipped(51, "gate")] }] });
+      assert.equal(one.code, EXIT.gateMissing);
+      assert.match(one.out, /^  ✗ proof: gate in gate — did not run its gate: skipped$/m);
+      const allowed = await proof({ gate: "passed" }, {
+        "run view 5 --json jobs": [{ jobs: [failed(51, "gate")] }],
+        "run view 5 --log-failed": ["gate\tRun gate\tgate failed\n"],
+        "api repos/my-org/my-app/check-runs/51/annotations": [[]],
+      });
+      assert.equal(allowed.code, EXIT.gateMissing);
+      assert.match(allowed.out, /^  ✗ proof: gate in gate — did not run its gate: failed, allowed to fail$/m);
+      const leg = await proof({ check: "Tests \\d+ passed" }, {
+        "run view 5 --json jobs": [{ jobs: [green(52, "check (a)"), skipped(53, "check (b)")] }],
+        "run view 5 --log --job 52": [logLine("check (a)", "Tests 3 passed")],
+      });
+      assert.equal(leg.code, EXIT.gateMissing);
+      assert.match(leg.out, /^  ✓ proof: check in check \(a\)/m);
+      assert.match(leg.out, /^  ✗ proof: check in check \(b\) — did not run its gate: skipped$/m);
+    });
+
+    // X2, X3: a check that cannot read its own settings is no pass.
+    test("a kit.json that does not parse, or a ciProof entry that is not a pattern, could not check: exit 8, named", async () => {
+      const broken = await proof('{ "project": "k", "ciProof": { "gate": "never printed" }, }', { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
+      assert.equal(broken.code, EXIT.gateUnchecked);
+      assert.match(broken.out, /could not check: kit\.json: /);
+      for (const value of [["x"], 7, ""]) {
+        const bad = await proof({ gate: value }, { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
+        assert.equal(bad.code, EXIT.gateUnchecked, JSON.stringify(value));
+        assert.match(bad.out, /^  ⚠︎ proof: gate — could not check: its pattern is not a non-empty string$/m);
+      }
+      const notObject = await proof(["gate"], { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
+      assert.equal(notObject.code, EXIT.gateUnchecked);
+      assert.match(notObject.out, /could not check: kit\.json ciProof is not an object of job names and patterns/);
+    });
+
+    // X4, X5, X6, X7: the log as gh really prints it.
+    test("reads gh's log as printed: caret colours and a BOM stripped, the command echo excluded, short lines kept", async () => {
+      const bomLine = (job, text) => `${job}\tRun gate\t\ufeff2026-12-21T12:20:56.1072499Z ${text}\n`;
+      const caret = await proof({ gate: "^Quality gate passed$" }, {
+        "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }],
+        "run view 5 --log --job 51": [logLine("gate", "^[[36;1mQuality gate passed^[[0m")],
+      });
+      assert.equal(caret.code, EXIT.success);
+      assert.match(caret.out, /^  ✓ proof: gate in gate — "Quality gate passed"$/m);
+      const bom = await proof({ gate: "^Quality gate passed" }, {
+        "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }],
+        "run view 5 --log --job 51": [bomLine("gate", "Quality gate passed (3)")],
+      });
+      assert.equal(bom.code, EXIT.success);
+      assert.match(bom.out, /— "Quality gate passed \(3\)"$/m);
+      // The step's own command holds the text; only its output may prove it (X6), as GitHub logs a Run step.
+      const echo = [
+        bomLine("gate", '##[group]Run ./gate.sh && echo "Quality gate passed"'),
+        logLine("gate", '^[[36;1m./gate.sh && echo "Quality gate passed"^[[0m'),
+        logLine("gate", "shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}"),
+        logLine("gate", "##[endgroup]"),
+        logLine("gate", "gate: 2 issues"),
+        logLine("gate", "##[error]Process completed with exit code 1."),
+      ].join("");
+      const echoed = await proof({ gate: "Quality gate passed" }, {
+        "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }],
+        "run view 5 --log --job 51": [echo],
+      });
+      assert.equal(echoed.code, EXIT.gateMissing);
+      const short = await proof({ gate: "^plain line$" }, {
+        "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }],
+        "run view 5 --log --job 51": ["plain line\n"],
+      });
+      assert.equal(short.code, EXIT.success);
+      const empty = await proof({ gate: "passed" }, {
+        "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }],
+        "run view 5 --log --job 51": [""],
+      });
+      assert.equal(empty.code, EXIT.gateUnchecked);
+      assert.match(empty.out, /could not check: the log is empty/);
     });
   });
 

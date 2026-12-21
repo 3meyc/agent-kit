@@ -114,7 +114,24 @@ function checkout(cwd) {
   const kit = readKit(root);
   const forge = orGitHub(forgeOf(gitOut(["remote", "get-url", "origin"], cwd), kit.forge));
   const binVar = forge.kind === "gitlab" ? "FORGE_CI_GLAB" : "FORGE_CI_GH";
-  return { forge, ciProof: kit.ciProof, options: { cwd, override: process.env[binVar] || null, binVar } };
+  return { forge, ciProof: kit.ciProof, ciProofProblems: ciProofProblems(kit), options: { cwd, override: process.env[binVar] || null, binVar } };
+}
+
+/**
+ * What keeps `proof` from checking ciProof as written, each a "could not check" (X2, X3): a kit.json
+ * that does not parse (read as defaults, which would switch the check off), a ciProof that is not
+ * an object, an entry whose pattern is not a non-empty string. Pure.
+ * @param {{ error?: string | null, raw: Record<string, any> | null }} kit
+ * @returns {Array<{ key: string | null, text: string }>}
+ */
+export function ciProofProblems(kit) {
+  if (kit.error) return [{ key: null, text: kit.error }];
+  const value = kit.raw?.ciProof;
+  if (value === undefined) return [];
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [{ key: null, text: "kit.json ciProof is not an object of job names and patterns" }];
+  return Object.entries(value)
+    .filter(([, pattern]) => typeof pattern !== "string" || pattern === "")
+    .map(([key]) => ({ key, text: "its pattern is not a non-empty string" }));
 }
 
 /**
@@ -126,15 +143,23 @@ export function proofMatches(key, name) {
 }
 
 /**
- * The ciProof check (#92): each green job a key names must print the line its pattern matches, the
- * line the job prints when its gate PASSED. One result per job checked, and one per key that is
- * invalid or names no job in these runs. A job that is not green is skipped: it already fails the
- * proof. Never a pass for what could not be read.
- * @param {Array<{ run: { id: number }, jobs: import("../lib/forge.mjs").Job[] }>} runs
- * @returns {Array<{ key: string, job: string | null, status: "proven" | "missing" | "unchecked", text: string }>}
+ * The ciProof check (#92): every job a key names must print the line its pattern matches, the line
+ * the job prints when its gate PASSED, or the proof is not green. One result per job a key names:
+ * proven; missing (green, no such line); not run (skipped, manual, or failed but allowed to fail,
+ * in a green run: its gate did not run, X1); or unchecked. A key that is invalid or names no job is
+ * unchecked too. A named job that is red or cancelled is left to the run, which already fails the
+ * proof. Never a pass for what could not be read. Each job's log is read once (X9).
+ * @param {Array<{ run: { id: number, state: string }, jobs: import("../lib/forge.mjs").Job[] }>} runs
+ * @returns {Array<{ key: string | null, job: string | null, status: "proven" | "missing" | "notRun" | "unchecked", text: string }>}
  */
 function checkProofLines(at, proofs, runs) {
-  const results = [];
+  const results = (at.ciProofProblems ?? []).map(({ key, text }) => ({ key, job: null, status: /** @type {const} */ ("unchecked"), text }));
+  if (results.some((result) => result.key === null)) return results;
+  const logs = new Map();
+  const logOf = (run, job) => {
+    if (!logs.has(job.id)) logs.set(job.id, jobLog(at.forge, run.id, job, at.options));
+    return logs.get(job.id);
+  };
   for (const [key, pattern] of Object.entries(proofs)) {
     let regex;
     try {
@@ -148,8 +173,14 @@ function checkProofLines(at, proofs, runs) {
       results.push({ key, job: null, status: "unchecked", text: `no job named ${key} in this proof's runs` });
       continue;
     }
-    for (const { run, job } of named.filter(({ job }) => job.state === "success")) {
-      const { lines, error } = jobLog(at.forge, run.id, job, at.options);
+    for (const { run, job } of named) {
+      if (job.state !== "success") {
+        // In a green run, a named job that did not succeed did not run its gate; in a red one the run already fails.
+        const didNotRun = job.allowFailure ? "failed, allowed to fail" : job.state;
+        if (run.state === "success") results.push({ key, job: job.name, status: "notRun", text: didNotRun });
+        continue;
+      }
+      const { lines, error } = logOf(run, job);
       if (error) {
         results.push({ key, job: job.name, status: "unchecked", text: error });
         continue;
@@ -163,9 +194,10 @@ function checkProofLines(at, proofs, runs) {
 
 /** One line for a ciProof result. Pure. @param {ReturnType<typeof checkProofLines>[number]} result */
 export function proofLine({ key, job, status, text }) {
-  const where = job ? `${key} in ${job}` : key;
+  const where = job ? `${key} in ${job}` : (key ?? "ciProof");
   if (status === "proven") return `  ✓ proof: ${where} — "${text}"`;
   if (status === "missing") return `  ✗ proof: ${where} — green, but no line matches ${text}`;
+  if (status === "notRun") return `  ✗ proof: ${where} — did not run its gate: ${text}`;
   return `  ⚠︎ proof: ${where} — could not check: ${text}`;
 }
 
@@ -443,7 +475,7 @@ async function cmdProof({ positional, values }, at, out) {
   // kit.json ciProof: every run read here, a stood-for newer commit's included, is checked alike.
   const proofs = checkProofLines(at, at.ciProof ?? {}, readRuns);
   for (const result of proofs) out(proofLine(result));
-  const proofCodes = proofs.map((result) => ({ proven: EXIT.success, missing: EXIT.gateMissing, unchecked: EXIT.gateUnchecked })[result.status]);
+  const proofCodes = proofs.map((result) => ({ proven: EXIT.success, missing: EXIT.gateMissing, notRun: EXIT.gateMissing, unchecked: EXIT.gateUnchecked })[result.status]);
   const code = worstCode([...[...ended.values()].map((result) => result.code), ...proofCodes]);
   const verdict = {
     [EXIT.success]: "✓ green",

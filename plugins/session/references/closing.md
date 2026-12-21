@@ -113,9 +113,10 @@ its work too. No push, no CI, or a child session: skip it.
    3 the CLI is missing or cannot read the repository (say so with the reason it printed, which
    names what the token lacks), 4 still running at its timeout, 5 skipped or waiting on a manual
    job, 6 no run for the commit: no CI for this push (on GitLab a pipeline may run for merge
-   requests only), say that, never green; 7 a green job `kit.json` `ciProof` names lacks the line
-   its gate prints when it passed, so the gate is not proven; 8 a `ciProof` line could not be
-   checked (the log unreadable, the pattern invalid, no job of that name): say which, never green.
+   requests only), say that, never green; 7 a job `kit.json` `ciProof` names lacks the line its
+   gate prints when it passed, or did not run its gate (skipped, or allowed to fail, in a green
+   run), so the gate is not proven; 8 a `ciProof` line could not be checked (kit.json broken, the
+   log unreadable or empty, the pattern invalid, no job of that name): say which, never green.
 3. **Report.** Green: the verdict line; when it names jobs allowed to fail that failed (a GitLab
    gate that leaves the pipeline green), quote them, since green then proves nothing about that
    gate. Red: the jobs it named are a Not done item, and the archive waits for the user's word;
