@@ -107,6 +107,26 @@ test("rename renames the current branch and drops an upstream of another name", 
   assert.equal(tip("refs/heads/dev"), "");
 });
 
+// The path `git-ops` takes: a session's linked worktree sits on a branch cut from the base, which
+// it renames after the work item and pushes with its own upstream.
+test("rename in a linked worktree renames only that worktree's branch, and its push sets its own upstream", () => {
+  const tree = join(dir, "wt");
+  git("worktree", "add", "-q", "-b", "claude/session-x", tree, "origin/dev");
+  const inTree = (file, ...args) => spawnSync(process.execPath, [file, ...args], { cwd: tree, encoding: "utf8" });
+  assert.equal(gitIn(tree, "rev-parse", "--abbrev-ref", "@{upstream}").stdout.trim(), "origin/dev");
+
+  const renamed = inTree(SCRIPT, "rename", "feat/my-app-APP-3");
+  assert.equal(renamed.status, 0, renamed.stderr);
+  assert.match(renamed.stdout, /^renamed claude\/session-x to feat\/my-app-APP-3; dropped its upstream origin\/dev$/m);
+  assert.equal(gitIn(tree, "symbolic-ref", "--short", "HEAD").stdout.trim(), "feat/my-app-APP-3");
+  assert.equal(current(), "dev");
+
+  const pushed = inTree(PUSH);
+  assert.equal(pushed.status, 0, pushed.stderr);
+  assert.equal(gitIn(tree, "rev-parse", "--abbrev-ref", "@{upstream}").stdout.trim(), "origin/feat/my-app-APP-3");
+  assert.equal(gitIn(remote, "rev-parse", "refs/heads/dev").stdout.trim(), tip("refs/remotes/origin/dev"));
+});
+
 test("rename refuses a taken name, a detached HEAD and any flag, and never forces", () => {
   git("branch", "taken", "main");
   const takenTip = tip("refs/heads/taken");

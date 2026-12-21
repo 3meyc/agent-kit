@@ -106,7 +106,12 @@ export function main(args) {
   const known = tracked && gitValue(["rev-parse", "--verify", "--quiet", trackingRef]) !== null;
   const ahead = known ? Number(gitValue(["rev-list", "--count", `${trackingRef}..refs/heads/${branch}`]) ?? "0") : null;
   if (ahead === 0) {
-    console.log(`nothing to push: ${branch} matches ${remote}/${name}`);
+    const behind = Number(gitValue(["rev-list", "--count", `refs/heads/${branch}..${trackingRef}`]) ?? "0");
+    console.log(
+      behind > 0
+        ? `nothing to push: ${branch} is ${behind} commit(s) behind ${remote}/${name}`
+        : `nothing to push: ${branch} matches ${remote}/${name}`,
+    );
     return 0;
   }
 

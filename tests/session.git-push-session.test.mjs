@@ -101,6 +101,17 @@ test("says so when there is nothing to push", () => {
   assert.match(result.stdout, /^nothing to push: main matches origin\/main$/m);
 });
 
+test("says a branch that is only behind is behind, not a match", () => {
+  gitIn(dir, "clone", "-q", remote, other);
+  commit(other, "theirs.txt", "theirs\n");
+  commit(other, "theirs2.txt", "theirs\n");
+  gitIn(other, "push", "-q", "origin", "main");
+  gitIn(repo, "fetch", "-q", "origin");
+  const result = push();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^nothing to push: main is 2 commit\(s\) behind origin\/main$/m);
+});
+
 test("reports a rejected push and never forces it, even with a + refspec in the remote's config", () => {
   gitIn(dir, "clone", "-q", remote, other);
   commit(other, "theirs.txt", "theirs\n");
