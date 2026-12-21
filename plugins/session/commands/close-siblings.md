@@ -37,7 +37,10 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
    contains come along.
 4. Read every commit that changes a test, an e2e spec, an eval expectation or a rule. A loosened
    expectation needs the user's decision recorded in the commit or its evidence; without it the
-   branch is not finished.
+   branch is not finished. Scope a sub-session's report or record names as `added after the
+   brief` (Follow-up sessions, item 5) is checked here against this session's charter: shown in
+   the review table, it joins the charter on the user's § 6 answer; until then the branch is not
+   finished.
 5. Per finished sub-session, its record's open `## Next` (found by its branch, when the project
    keeps a ledger): each item is a row of one triage table against this session's charter
    (What, Why, Source, proposed Lane and, for a Decide row, Verdict: Keep, Open, Defer or Drop),

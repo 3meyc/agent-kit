@@ -55,6 +55,18 @@ test("a build session gets its own model and effort; a design session and a fork
   assert.match(command("ui-fixes"), /`model` and `effort` of a build session/);
 });
 
+test("a sub-session's brief names its landing and owner, and added scope goes back before it lands (#115)", () => {
+  for (const name of ["close-out", "close-siblings", "backlog", "ui-fixes"]) {
+    const text = command(name);
+    assert.match(text, /`Lands on <branch>, owned by <session>\.`/, name);
+    assert.match(text, /`Back to <session>, not decided here:/, name);
+    assert.match(text, /comes back to the owning session for a fresh check/, name);
+  }
+  assert.match(command("ui-fixes"), /Lands on <base>, owned by <this session, linked>\./);
+  assert.match(command("close-out"), /scope `added after the brief` \(Follow-up sessions, item 5\), commits but does not land/);
+  assert.match(command("close-siblings"), /`added after the brief` \(Follow-up sessions, item 5\) is checked here against this session's charter/);
+});
+
 test("Working together holds as many items as the session has, or none (#95)", () => {
   for (const name of ["close-out", "close-siblings"]) {
     const text = command(name);

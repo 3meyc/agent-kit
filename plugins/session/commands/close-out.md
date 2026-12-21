@@ -139,7 +139,10 @@ flagged by `worktree-flow conflicts` too.
    Commit only on the user's word: the close-out question below (§ 5) carries it, so one answer
    commits and lands, never a commit question followed by a landing question.
 2. Land by Landing: bring the base in when the landing preview above says it has commits this
-   branch lacks, run the checks on the branch as it will land, then `worktree-flow land`.
+   branch lacks, run the checks on the branch as it will land, then `worktree-flow land`. A
+   session whose brief names another session as the owner of its landing, and whose work holds
+   scope `added after the brief` (Follow-up sessions, item 5), commits but does not land: its
+   resume names that scope, and the owning session checks it before it lands.
 3. Push by Push, only when the user's answer said push; this session's branch, when it was pushed
    earlier, is deleted on origin by § 4. A top-level session then closes the close list (Close
    list) and waits for the CI run (CI wait); a child session (Child or top-level) skips both.

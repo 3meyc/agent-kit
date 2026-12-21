@@ -69,6 +69,10 @@ This session runs on <model> at <effort> effort; say so in your first reply.
 
 <id>: UI fixes and enhancements for <Scope> (<area description>).
 
+Lands on <base>, owned by <this session, linked>.
+Back to <this session>, not decided here: <choices the brief leaves open, or "none">; and any
+scope the user adds to you directly after this brief.
+
 Area
 - Harness: the dev server via `preview_start`, then <harness route and switches from the map>.
 - UI: <UI paths>
