@@ -64,6 +64,8 @@ test("a sub-session's brief names its landing and owner, and added scope goes ba
   }
   assert.match(command("ui-fixes"), /Lands on <base>, owned by <this session, linked>\./);
   assert.match(command("close-out"), /scope `added after the brief` \(Follow-up sessions, item 5\), commits but does not land/);
+  assert.match(command("close-out"), /offers no landing button: the first is "Commit and hand back"/);
+  assert.match(command("close-out"), /§ 2 step 4 does not archive it/);
   assert.match(command("close-siblings"), /`added after the brief` \(Follow-up sessions, item 5\) is checked here against this session's charter/);
 });
 

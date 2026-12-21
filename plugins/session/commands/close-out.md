@@ -208,7 +208,14 @@ done empty the first button is "Land, push, archive" (message: land on `<base>`,
 wait for its CI run, then archive this session) and the second "Land only". In a child session
 (Child or top-level) the first is "Land and archive" (message: land on `<base>`, then archive this
 session; the parent pushes and waits for the CI run); with Not done items, the first button
-continues the work and the second lands anyway. The triage table (§ 1) is shown before the
+continues the work and the second lands anyway. A session that **does not own its landing and
+holds scope `added after the brief`** (§ 2 step 2) offers no landing button: the first is "Commit
+and hand back" (message: commit the session files, with the record's `## Next` holding
+`for the parent: added after the brief: <what>`; nothing lands, nothing is pushed or archived) and
+the second continues the work. Its worktree stays unmerged, so § 2 step 4 does not archive it: the
+owning session merges it once the user takes the scope into its charter, and archives it then
+(`/close-siblings`, Archive). The recap says the landing waits for that session, by name. The
+triage table (§ 1) is shown before the
 question and rides on every landing button: its message says "with the proposed lanes and
 verdicts", which covers doing the `here` rows, opening the drafted issues of the Log rows (kit
 gaps and the project's own), writing the backlog rows and starting the § 3 sessions; the user may
