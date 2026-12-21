@@ -1182,6 +1182,7 @@ describe("worktree-flow role and regenerate", () => {
     commit(".claude/ledger/INDEX.md", "# Session ledger\n\nours\n");
     expect(git(dir, "merge", "--no-edit", "both-edit").status).not.toBe(0);
     const run = flow(dir, "regenerate");
+    expect(run.status).toBe(1);
     expect(run.stdout).toContain(".claude/ledger/INDEX.md left conflicted: resolve the conflicted record(s) first");
     expect(run.stdout).not.toContain("rebuilt .claude/ledger/INDEX.md");
     expect(git(dir, "diff", "--name-only", "--diff-filter=U").stdout).toContain(".claude/ledger/INDEX.md");
@@ -1443,12 +1444,16 @@ describe("worktree-flow integrate", () => {
     const hooks = join(root, "hooks");
     mkdirSync(hooks, { recursive: true });
     writeFileSync(join(hooks, "commit-msg"), '#!/bin/sh\ngrep -q "^integrate" "$1" && { echo "no integrate commits" >&2; exit 1; }\nexit 0\n', { mode: 0o755 });
+    // K8: post-checkout and post-merge would run inside the throwaway tree too.
+    const ran = join(root, "hooks-ran");
+    for (const name of ["post-checkout", "post-merge"]) writeFileSync(join(hooks, name), `#!/bin/sh\necho ${name} >> "${ran}"\n`, { mode: 0o755 });
     git(parent, "config", "core.hooksPath", hooks);
     try {
       const run = flow(parent, "integrate", "claude/a", "claude/b");
       expect(run.stdout).toContain("✓ claude/a merged");
       expect(run.stdout).toContain("✓ claude/b merged");
       expect(run.status).toBe(0);
+      expect(existsSync(ran)).toBe(false);
       const dir = run.stdout.match(/a throwaway tree at (.+?), detached/)?.[1];
       expect(flow(parent, "integrate", "--clean", dir).status).toBe(0);
     } finally {

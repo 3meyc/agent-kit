@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
@@ -1310,7 +1310,11 @@ function cmdRegenerate({ flags, cwd }) {
   const records = conflictedRecords(conflicted, kit);
   const rebuildIndex = () => {
     if (!conflicted.includes(index)) return;
-    if (records.length) return console.log(`${index} left conflicted: resolve the conflicted record(s) first, then run regenerate again: ${records.join(", ")}`);
+    if (records.length) {
+      // Exit 1: the merge cannot be concluded yet, and a caller reading only the exit must know (K8).
+      process.exitCode = 1;
+      return console.log(`${index} left conflicted: resolve the conflicted record(s) first, then run regenerate again: ${records.join(", ")}`);
+    }
     const error = regenerateLedgerIndex(top, index, flags.has("--dry-run"));
     if (error) fail(error);
   };
@@ -1368,7 +1372,7 @@ function integrateOne(dir, branch, kit) {
   // them, and `--clean` deletes them. The project's commit hooks and signing guard commits that
   // will be shared, so skipping them here bypasses no guard; a commit-msg hook that rejects
   // "integrate <branch>" would otherwise leave every branch out (J6).
-  const quiet = ["-c", "commit.gpgsign=false"];
+  const quiet = NO_HOOKS;
   const merged = spawnSync("git", [...quiet, "merge", "--no-verify", "--no-ff", "--no-edit", "-m", `integrate ${branch}`, branch], options);
   if (merged.status === 0) return { ok: true, commits };
   const conflicted = (gitOut(["diff", "--name-only", "--diff-filter=U", "-z"], dir) ?? "").split("\0").filter(Boolean);
@@ -1376,14 +1380,21 @@ function integrateOne(dir, branch, kit) {
     ? `conflicts with what was merged before it: ${conflicted.join(", ")}`
     : `merge failed: ${(merged.stderr || merged.stdout || merged.error?.message || "").trim().split("\n")[0]}`;
   if (conflicted.length && conflicted.every((path) => path === `${kit.paths.ledger}/INDEX.md`)) {
-    const error = regenerateLedgerIndex(dir, conflicted[0], false);
+    const error = regenerateLedgerIndex(dir, conflicted[0], false, NO_HOOKS);
     const concluded = error ? null : spawnSync("git", [...quiet, "commit", "--no-verify", "--no-edit"], options);
     if (concluded?.status === 0) return { ok: true, commits };
     why = error ? `the ledger index could not be rebuilt: ${error}` : `the merge could not be concluded: ${(concluded?.stderr || "").trim().split("\n")[0]}`;
   }
-  spawnSync("git", ["merge", "--abort"], options);
+  spawnSync("git", [...NO_HOOKS, "merge", "--abort"], options);
   return { ok: false, why };
 }
+
+/**
+ * Git options for every step in the integration tree: no hook runs there, post-checkout and
+ * post-merge included, since the tree is never worked in or shared (K8); hooks are looked up in the
+ * null device, which holds none. Without signing, for the same reason.
+ */
+const NO_HOOKS = ["-c", `core.hooksPath=${devNull}`, "-c", "commit.gpgsign=false"];
 
 /** How long one git merge or commit in the integration tree may take. */
 const INTEGRATE_GIT_TIMEOUT_MS = 120_000;
@@ -1405,7 +1416,7 @@ function cmdIntegrate({ args, values, cwd }) {
   const missing = branches.filter((branch) => !gitOut(["rev-parse", "--verify", "--quiet", `${branch}^{commit}`], cwd));
   if (missing.length) fail(`no branch or commit ${missing.join(", ")}`);
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "agent-kit-integrate-")));
-  const added = git(["worktree", "add", "--detach", dir, start], cwd);
+  const added = git([...NO_HOOKS, "worktree", "add", "--detach", dir, start], cwd);
   if (!added.ok) {
     rmSync(dir, { recursive: true, force: true });
     fail(`could not make the integration tree: ${added.err}`);
@@ -1471,11 +1482,12 @@ function cleanIntegration(dir, cwd) {
 /**
  * A conflicted ledger `INDEX.md`: the `ledger-stop` hook computes it from the records, so it is
  * rebuilt from the merged ones (`session-ledger --index`) and staged, never merged by hand (#93).
- * @param {string} top @param {string} path @param {boolean} dryRun
+ * Returns the error, or "". @param {string} top @param {string} path @param {boolean} dryRun
+ * @param {string[]} [gitOptions] put before each git command (`integrate`'s: no hooks)
  */
-function regenerateLedgerIndex(top, path, dryRun) {
+function regenerateLedgerIndex(top, path, dryRun, gitOptions = []) {
   if (dryRun) return (console.log(`would rebuild ${path} from the merged records`), "");
-  const ours = git(["checkout", "--ours", "--", path], top);
+  const ours = git([...gitOptions, "checkout", "--ours", "--", path], top);
   if (!ours.ok) return `could not take this branch's side of ${path}: ${ours.err}`;
   const run = spawnSync(process.execPath, [SESSION_LEDGER, "--index"], { cwd: top, encoding: "utf8" });
   if (run.status !== 0) return `session-ledger --index failed (${(run.stderr || run.stdout || `exit ${run.status}`).trim()}); ${path} holds this branch's side, unstaged`;
