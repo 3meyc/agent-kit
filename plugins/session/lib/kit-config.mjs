@@ -41,6 +41,7 @@ export const KIT_DEFAULTS = Object.freeze({
   checks: Object.freeze({}),
   preflight: Object.freeze({}),
   parentFiles: Object.freeze([]),
+  ciProof: Object.freeze({}),
   regenerate: Object.freeze([]),
   hooks: Object.freeze({ off: Object.freeze([]) }),
   docsParity: Object.freeze({ ignore: Object.freeze([]) }),
@@ -83,6 +84,17 @@ function relPath(value, fallback) {
 /** String items of a list, or an empty list. @param {unknown} list */
 function strings(list) {
   return Array.isArray(list) ? list.filter((item) => typeof item === "string" && item !== "") : [];
+}
+
+/**
+ * `ciProof` as `{ job name: pattern }`, the passing line each named job must print for `forge-ci
+ * proof` (#92); an entry whose pattern is not a non-empty string is dropped. The pattern is kept as
+ * written: an invalid one is reported by name where it is used, never dropped quietly. Pure.
+ * @param {unknown} value @returns {Record<string, string>}
+ */
+export function ciProofLines(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([job, pattern]) => job !== "" && typeof pattern === "string" && pattern !== ""));
 }
 
 /**
@@ -161,7 +173,7 @@ export function regenerateRules(kit) {
  *   paths: Record<string, string>,
  *   commands: Record<string, string>, lintOnEdit: Array<{ command: string, match: string[] }>,
  *   checks: Record<string, string[]>, preflight: ReturnType<typeof preflightSteps>,
- *   parentFiles: string[], regenerate: ReturnType<typeof regenerateRules>,
+ *   parentFiles: string[], ciProof: Record<string, string>, regenerate: ReturnType<typeof regenerateRules>,
  *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean, tracker: "auto" | "backlog", sessionModel: string, sessionEffort: string }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
  */
 
@@ -203,6 +215,7 @@ export function normalizeKit(raw, error = null) {
     checks: checkSuites(kit),
     preflight: preflightSteps(kit),
     parentFiles: strings(kit.parentFiles),
+    ciProof: ciProofLines(kit.ciProof),
     regenerate: regenerateRules(kit),
     hooks: { off },
     docsParity: { ignore: strings(kit.docsParity?.ignore) },

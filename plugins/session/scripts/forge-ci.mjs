@@ -8,12 +8,12 @@
  */
 import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { failedJobs, forgeOf, jobDetails, jobState, jobSummary, listRuns, notSucceeded, orGitHub, runJobs, runState } from "../lib/forge.mjs";
+import { failedJobs, forgeOf, jobDetails, jobLog, jobState, jobSummary, listRuns, notSucceeded, orGitHub, runJobs, runState } from "../lib/forge.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { readKit, rootFor } from "../lib/kit-config.mjs";
 
 /** Exit codes, so a background `wait` tells its result by its exit alone. */
-export const EXIT = { success: 0, failed: 1, cancelled: 2, unseen: 3, timeout: 4, other: 5, none: 6, usage: 64 };
+export const EXIT = { success: 0, failed: 1, cancelled: 2, unseen: 3, timeout: 4, other: 5, none: 6, gateMissing: 7, gateUnchecked: 8, usage: 64 };
 /** A finished run's exit code: skipped and manual (a GitLab pipeline blocked on a manual job) are neither. */
 export const END_CODE = { success: EXIT.success, failed: EXIT.failed, cancelled: EXIT.cancelled, skipped: EXIT.other, manual: EXIT.other };
 /** Failed reads in a row `wait` takes before it gives up: one blip must not end a long wait. */
@@ -34,7 +34,11 @@ Usage:
                                                hand-overs); then one line per job and the detail of
                                                every job that did not succeed, as failed prints it.
                                                <branch> defaults to <ref> when it names one. Exits
-                                               with the worst result; run it in the background
+                                               with the worst result; run it in the background.
+                                               With kit.json ciProof ({ "<job>": "<regex>" }),
+                                               each green job a key names (a matrix key names
+                                               every leg) must print a line the regex matches:
+                                               the line its gate prints when it PASSED
   forge-ci runs <ref> [--retry <s>] [--json]   the runs of <ref>'s commit; looks once more after
                                                --retry seconds (default 5) when none shows yet
   forge-ci wait <id> [--interval <s>] [--timeout <min>]
@@ -65,6 +69,8 @@ Exit codes:
   4  wait timed out with the run still going
   5  the run ended skipped, or waits on a manual job
   6  proof: the commit has no CI run (no CI proof, never green)
+  7  proof: a green job kit.json ciProof names lacks its passing line
+  8  proof: a ciProof line could not be checked (unreadable log, invalid pattern, no such job)
   64 usage error
 `;
 
@@ -105,9 +111,62 @@ export function runLine(run) {
  */
 function checkout(cwd) {
   const root = rootFor(cwd) ?? cwd;
-  const forge = orGitHub(forgeOf(gitOut(["remote", "get-url", "origin"], cwd), readKit(root).forge));
+  const kit = readKit(root);
+  const forge = orGitHub(forgeOf(gitOut(["remote", "get-url", "origin"], cwd), kit.forge));
   const binVar = forge.kind === "gitlab" ? "FORGE_CI_GLAB" : "FORGE_CI_GH";
-  return { forge, options: { cwd, override: process.env[binVar] || null, binVar } };
+  return { forge, ciProof: kit.ciProof, options: { cwd, override: process.env[binVar] || null, binVar } };
+}
+
+/**
+ * Whether job `name` is one `ciProof` names under `key`: the same name, or a leg of the matrix the
+ * key names (`check` for `check (ubuntu-latest)`). Pure. @param {string} key @param {string} name
+ */
+export function proofMatches(key, name) {
+  return name === key || name.startsWith(`${key} (`);
+}
+
+/**
+ * The ciProof check (#92): each green job a key names must print the line its pattern matches, the
+ * line the job prints when its gate PASSED. One result per job checked, and one per key that is
+ * invalid or names no job in these runs. A job that is not green is skipped: it already fails the
+ * proof. Never a pass for what could not be read.
+ * @param {Array<{ run: { id: number }, jobs: import("../lib/forge.mjs").Job[] }>} runs
+ * @returns {Array<{ key: string, job: string | null, status: "proven" | "missing" | "unchecked", text: string }>}
+ */
+function checkProofLines(at, proofs, runs) {
+  const results = [];
+  for (const [key, pattern] of Object.entries(proofs)) {
+    let regex;
+    try {
+      regex = new RegExp(pattern);
+    } catch (error) {
+      results.push({ key, job: null, status: "unchecked", text: `invalid pattern /${pattern}/: ${error instanceof Error ? error.message : error}` });
+      continue;
+    }
+    const named = runs.flatMap(({ run, jobs }) => jobs.filter((job) => proofMatches(key, job.name)).map((job) => ({ run, job })));
+    if (named.length === 0) {
+      results.push({ key, job: null, status: "unchecked", text: `no job named ${key} in this proof's runs` });
+      continue;
+    }
+    for (const { run, job } of named.filter(({ job }) => job.state === "success")) {
+      const { lines, error } = jobLog(at.forge, run.id, job, at.options);
+      if (error) {
+        results.push({ key, job: job.name, status: "unchecked", text: error });
+        continue;
+      }
+      const line = lines.find((text) => regex.test(text));
+      results.push(line === undefined ? { key, job: job.name, status: "missing", text: `/${pattern}/` } : { key, job: job.name, status: "proven", text: line.trim() });
+    }
+  }
+  return results;
+}
+
+/** One line for a ciProof result. Pure. @param {ReturnType<typeof checkProofLines>[number]} result */
+export function proofLine({ key, job, status, text }) {
+  const where = job ? `${key} in ${job}` : key;
+  if (status === "proven") return `  ✓ proof: ${where} — "${text}"`;
+  if (status === "missing") return `  ✗ proof: ${where} — green, but no line matches ${text}`;
+  return `  ⚠︎ proof: ${where} — could not check: ${text}`;
 }
 
 /** @param {number | undefined} value @param {number} fallback */
@@ -279,7 +338,7 @@ function cmdNewest({ positional, values, flags }, at, out) {
 /** Hand-overs `proof` follows from a run a newer push cancelled, as the CI wait always did. */
 export const MAX_HANDOVERS = 2;
 /** Worst first: the code `proof` exits with when its runs ended differently. */
-const SEVERITY = [EXIT.unseen, EXIT.failed, EXIT.timeout, EXIT.cancelled, EXIT.other, EXIT.success];
+const SEVERITY = [EXIT.unseen, EXIT.failed, EXIT.gateMissing, EXIT.gateUnchecked, EXIT.timeout, EXIT.cancelled, EXIT.other, EXIT.success];
 
 /** The worst of several exit codes (SEVERITY). Pure. @param {number[]} codes */
 export function worstCode(codes) {
@@ -360,6 +419,7 @@ async function cmdProof({ positional, values }, at, out) {
   }
   const lines = num(values["--lines"], 40);
   const allowed = [];
+  const readRuns = [];
   for (const { run, code, line } of ended.values()) {
     out(line);
     if (code === EXIT.unseen || code === EXIT.timeout) continue;
@@ -373,14 +433,28 @@ async function cmdProof({ positional, values }, at, out) {
       continue;
     }
     for (const job of jobs) out(proofJobLine(job));
+    readRuns.push({ run, jobs });
     const failing = jobDetails(at.forge, run.id, jobs, { ...at.options, lines });
     allowed.push(...failing.filter((job) => job.allowFailure).map((job) => job.name));
     if (failing.length === 0) continue;
     printFailed(failing, out);
     out(`run ${run.id}: ${jobSummary(failing)}`);
   }
-  const code = worstCode([...ended.values()].map((result) => result.code));
-  const verdict = { [EXIT.success]: "✓ green", [EXIT.failed]: "✗ red", [EXIT.cancelled]: "cancelled", [EXIT.unseen]: "not read", [EXIT.timeout]: "still running", [EXIT.other]: "skipped or waiting on a manual job" }[code];
+  // kit.json ciProof: every run read here, a stood-for newer commit's included, is checked alike.
+  const proofs = checkProofLines(at, at.ciProof ?? {}, readRuns);
+  for (const result of proofs) out(proofLine(result));
+  const proofCodes = proofs.map((result) => ({ proven: EXIT.success, missing: EXIT.gateMissing, unchecked: EXIT.gateUnchecked })[result.status]);
+  const code = worstCode([...[...ended.values()].map((result) => result.code), ...proofCodes]);
+  const verdict = {
+    [EXIT.success]: "✓ green",
+    [EXIT.failed]: "✗ red",
+    [EXIT.cancelled]: "cancelled",
+    [EXIT.unseen]: "not read",
+    [EXIT.timeout]: "still running",
+    [EXIT.other]: "skipped or waiting on a manual job",
+    [EXIT.gateMissing]: "green, but a gate line is missing",
+    [EXIT.gateUnchecked]: "could not check a gate line",
+  }[code];
   const gate = allowed.length ? `; allowed to fail and failed: ${allowed.join(", ")}` : "";
   // The verdict names what it covers: green means every workflow named here ended green, and no
   // more. Stood for by a newer commit, that is the runs the forge listed for it when read (K1).

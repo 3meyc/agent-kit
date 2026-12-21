@@ -259,6 +259,23 @@ describe("on a self-hosted GitLab (kit.json forge)", () => {
     );
   });
 
+  // V4: the same check on GitLab, reading the job's trace.
+  test("proof checks a ciProof line in a GitLab job's trace, and exits 7 when a green job lacks it", async () => {
+    const kitRepo = repo("gitlab-ciproof", "https://git.example.com/grp/app2.git", { project: "k", forge: "gitlab", ciProof: { quality_gate: "Quality gate passed" } });
+    const started = "2026-12-16T10:00:00Z";
+    const answers = (trace) => ({
+      "ci list --sha": [[{ id: 7, status: "success", sha: kitRepo.head, web_url: "u" }]],
+      "ci get --pipeline-id 7 --output": [{ id: 7, status: "success", web_url: "u" }],
+      "ci get --pipeline-id 7 --with-job-details": [{ id: 7, jobs: [{ id: 71, name: "quality_gate", stage: "test", status: "success", started_at: started }] }],
+      "ci trace 71": [trace],
+    });
+    const passed = await forgeCi(kitRepo.dir, { glab: standIn("glab-ciproof-ok", answers("\u001b[32mQuality gate passed (3 checks)\u001b[0m\n")).file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
+    assert.equal(passed.code, EXIT.success);
+    assert.match(passed.out, /^  ✓ proof: quality_gate in quality_gate — "Quality gate passed \(3 checks\)"$/m);
+    const missing = await forgeCi(kitRepo.dir, { glab: standIn("glab-ciproof-missing", answers("Quality gate failed (2 issues)\n")).file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
+    assert.equal(missing.code, EXIT.gateMissing);
+  });
+
   test("newest takes the newest pipeline on the base and checks it holds the pushed commit", async () => {
     const holds = standIn("glab-newest", { "ci list --ref dev": [[{ id: 9, status: "running", sha: at.head }]] });
     const yes = await forgeCi(at.dir, { glab: holds.file }, "newest", "origin/dev", "--contains", "HEAD~1");
@@ -527,6 +544,72 @@ describe("on GitHub", () => {
     assert.equal(code, EXIT.success);
     assert.match(out, /^  ⚠︎ audit — failed \(allowed to fail\), step Run audit$/m);
     assert.match(out, /✓ green \(1 run\(s\): Checks\); allowed to fail and failed: audit$/);
+  });
+
+  // V1, V2: kit.json ciProof names the line a job prints when its gate passed; a green job without it is not proof.
+  describe("with kit.json ciProof", () => {
+    let kitRepo;
+    const green = (id, name) => ({ databaseId: id, name, status: "completed", conclusion: "success", steps: [{ name: "Run", conclusion: "success" }] });
+    const runOk = () => ({ databaseId: 5, workflowName: "Checks", workflowDatabaseId: 100, status: "completed", conclusion: "success", url: "u5", headSha: kitRepo.head });
+    const logLine = (job, text) => `${job}\tRun gate\t2026-12-21T12:00:00.0000000Z ${text}\n`;
+    const proof = (ciProof, answers) => {
+      writeFileSync(join(kitRepo.dir, "kit.json"), JSON.stringify({ project: "k", ciProof }));
+      const gh = standIn(`gh-ciproof-${Object.keys(answers).length}-${Math.random().toString(36).slice(2, 8)}`, {
+        "run list --commit": [[runOk()]],
+        "run view 5 --json databaseId": [runOk()],
+        ...answers,
+      });
+      return forgeCi(kitRepo.dir, { gh: gh.file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
+    };
+    before(() => {
+      kitRepo = repo("github-ciproof", "https://github.com/my-org/my-app.git", { project: "k" });
+    });
+
+    test("proves a green job by its passing line, quoting it, and checks every matrix leg of a name", async () => {
+      const { code, out } = await proof(
+        { gate: "^Quality gate passed", check: "Tests \\d+ passed" },
+        {
+          "run view 5 --json jobs": [{ jobs: [green(51, "gate"), green(52, "check (ubuntu-latest)"), green(53, "check (macos-latest)")] }],
+          "run view 5 --log --job 51": [logLine("gate", "Quality gate passed (17 passed, 0 failed)")],
+          "run view 5 --log --job 52": [logLine("check (ubuntu-latest)", "Tests 120 passed, 0 failed")],
+          "run view 5 --log --job 53": [logLine("check (macos-latest)", "Tests 120 passed, 0 failed")],
+        },
+      );
+      assert.equal(code, EXIT.success);
+      assert.match(out, /^  ✓ proof: gate in gate — "Quality gate passed \(17 passed, 0 failed\)"$/m);
+      assert.match(out, /^  ✓ proof: check in check \(macos-latest\) — "Tests 120 passed, 0 failed"$/m);
+      assert.match(out, /✓ green \(1 run\(s\): Checks\)$/);
+    });
+
+    test("a green job without its passing line is not proof: exit 7, and a leg that lacks it is named", async () => {
+      const { code, out } = await proof(
+        { check: "Tests \\d+ passed" },
+        {
+          "run view 5 --json jobs": [{ jobs: [green(52, "check (ubuntu-latest)"), green(53, "check (windows-latest)")] }],
+          "run view 5 --log --job 52": [logLine("check (ubuntu-latest)", "Tests 120 passed, 0 failed")],
+          "run view 5 --log --job 53": [logLine("check (windows-latest)", "Quality gate skipped")],
+        },
+      );
+      assert.equal(code, EXIT.gateMissing);
+      assert.match(out, /^  ✗ proof: check in check \(windows-latest\) — green, but no line matches \/Tests \\d\+ passed\/$/m);
+      assert.match(out, /green, but a gate line is missing/);
+    });
+
+    test("a log that cannot be read, an invalid pattern, or a name no job has: could not check, exit 8", async () => {
+      const unread = await proof({ gate: "passed" }, {
+        "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }],
+        "run view 5 --log --job 51": [{ fail: "HTTP 410: log expired" }],
+      });
+      assert.equal(unread.code, EXIT.gateUnchecked);
+      assert.match(unread.out, /^  ⚠︎ proof: gate in gate — could not check: gh failed \(HTTP 410: log expired\)$/m);
+      assert.match(unread.out, /could not check a gate line/);
+      const bad = await proof({ gate: "(unclosed" }, { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
+      assert.equal(bad.code, EXIT.gateUnchecked);
+      assert.match(bad.out, /^  ⚠︎ proof: gate — could not check: invalid pattern \/\(unclosed\/: /m);
+      const unknown = await proof({ deploy: "deployed" }, { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
+      assert.equal(unknown.code, EXIT.gateUnchecked);
+      assert.match(unknown.out, /^  ⚠︎ proof: deploy — could not check: no job named deploy in this proof's runs$/m);
+    });
   });
 
   test("a usage error exits 64 and names the help", async () => {

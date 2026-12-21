@@ -435,6 +435,29 @@ function annotationOf(forge, jobId, options) {
 }
 
 /**
+ * One job's whole log, each line as the job printed it: GitHub's `<job>\t<step>\t<timestamp> `
+ * prefix and terminal colour codes taken off, so a pattern meets the text alone (`forge-ci proof`'s
+ * ciProof check, #92). GitHub: `gh run view <run> --log --job <id>`; GitLab: the job's trace.
+ * @param {Forge} forge @param {number | string} runId @param {Job} job @param {Parameters<typeof runForge>[2]} [options]
+ * @returns {{ lines: string[], error: string | null }}
+ */
+export function jobLog(forge, runId, job, options) {
+  if (job.id === null) return { lines: [], error: "the forge names no id for this job" };
+  const args =
+    forge.kind === "gitlab"
+      ? ["ci", "trace", String(job.id), ...glabRepo(forge)]
+      : ["run", "view", String(runId), "--log", "--job", String(job.id)];
+  const run = runForge(forge, args, { timeout: 60000, ...options });
+  if (!run.ok) return { lines: [], error: run.error };
+  const plain = (line) => {
+    const text = forge.kind === "gitlab" ? line : line.split("\t").slice(2).join("\t").replace(/^\d{4}-\d{2}-\d{2}T\S+Z ?/, "");
+    // Terminal colour codes (ESC [ … letter), which a GitLab trace keeps.
+    return text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/\r$/, "");
+  };
+  return { lines: run.stdout.split("\n").map(plain), error: null };
+}
+
+/**
  * The jobs of a run that did not succeed (`notSucceeded`), with their reasons and logs.
  * @param {Forge} forge @param {number | string} id @param {{ lines?: number } & Parameters<typeof runForge>[2]} [options]
  * @returns {{ jobs: (Job & { log: string[] })[], error: string | null }}

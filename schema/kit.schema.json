@@ -136,6 +136,12 @@
       "description": "Shared files only the main session edits: roadmaps, a changelog's Unreleased lines, release notes, backlog ticks, a layer its sub-sessions all build on. In a sub-session, the session plugin's `parent-files-guard` hook refuses an edit to one and `git-commit-session` refuses a commit of one (exit 10), unless the user let that path through (`worktree-flow allow <glob>`, `--allow-parent-file`). This stops accidents, not intent: a session can run `worktree-flow allow` itself. A folder written as `shared/` means everything under it. The sub-session lists the edit it owes in its own ledger record's `## Next`, and the parent writes it at `/close-siblings`, after the merges. Top-level `<paths.sdlc>/*.md` files follow the same rule without being listed.",
       "examples": [["CHANGELOG.md", "docs/roadmap*.md"]]
     },
+    "ciProof": {
+      "type": "object",
+      "description": "The line each CI job prints when its gate PASSED, for `forge-ci proof` (session plugin): a job name (a matrix key names every leg, `check` for `check (ubuntu-latest)`) and a regular expression matched against each line of that job's log. A green job without such a line fails the proof (exit 7), since a job can end green while its gate never ran or was allowed to fail; a log that cannot be read, an invalid pattern, or a name no job has is `could not check` (exit 8), never a pass. Write the passing line only: `Quality gate passed` or `Tests \\d+ passed`, never `Quality gate (passed|failed)`, which a failed gate also matches and so proves nothing. The matched line is printed in the proof, so a wrong pattern shows.",
+      "additionalProperties": { "type": "string", "minLength": 1 },
+      "examples": [{ "quality_gate": "Quality gate passed", "build&test": "Tests \\d+ passed" }]
+    },
     "stats": {
       "type": "object",
       "description": "What `sdlc-kit stats` counts as product work.",

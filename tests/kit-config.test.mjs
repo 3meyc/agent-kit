@@ -233,6 +233,16 @@ describe("lintOnEdit, kitCommand and raw", () => {
     expect(normalizeKit({ closeOut: { tracker: "jira" } }).closeOut.tracker).toBe("auto");
   });
 
+  // V1: ciProof as { job: pattern }; an invalid pattern is kept, to be reported by name where it is used.
+  it("reads ciProof as job names and their passing-line patterns, dropping unusable entries", () => {
+    expect(normalizeKit({}).ciProof).toEqual({});
+    expect(normalizeKit({ ciProof: ["gate"] }).ciProof).toEqual({});
+    expect(normalizeKit({ ciProof: { gate: "Quality gate passed", empty: "", count: 3, broken: "(unclosed" } }).ciProof).toEqual({
+      gate: "Quality gate passed",
+      broken: "(unclosed",
+    });
+  });
+
   it("reads parentFiles and regenerate rules, dropping unusable ones", () => {
     expect(normalizeKit({}).parentFiles).toEqual([]);
     expect(normalizeKit({ parentFiles: ["CHANGELOG.md", 3, ""] }).parentFiles).toEqual(["CHANGELOG.md"]);
