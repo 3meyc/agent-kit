@@ -1160,6 +1160,24 @@ describe("worktree-flow role and regenerate", () => {
     git(dir, "merge", "--abort");
   });
 
+  // J10: an index built while a record still holds conflict markers would carry them into a row.
+  it("leaves the ledger index conflicted while a record is still conflicted", () => {
+    const record = (title) => `---\nid: cccccccc-0000\ndate: 2026-12-20\ntitle: "${title}"\n---\n\n# ${title}\n`;
+    commit(".claude/ledger/2026-12-20-cccccccc.md", record("base"));
+    git(dir, "checkout", "-q", "-b", "both-edit");
+    commit(".claude/ledger/2026-12-20-cccccccc.md", record("theirs"));
+    commit(".claude/ledger/INDEX.md", "# Session ledger\n\ntheirs\n");
+    git(dir, "checkout", "-q", "dev");
+    commit(".claude/ledger/2026-12-20-cccccccc.md", record("ours"));
+    commit(".claude/ledger/INDEX.md", "# Session ledger\n\nours\n");
+    expect(git(dir, "merge", "--no-edit", "both-edit").status).not.toBe(0);
+    const run = flow(dir, "regenerate");
+    expect(run.stdout).toContain(".claude/ledger/INDEX.md left conflicted: resolve the conflicted record(s) first");
+    expect(run.stdout).not.toContain("rebuilt .claude/ledger/INDEX.md");
+    expect(git(dir, "diff", "--name-only", "--diff-filter=U").stdout).toContain(".claude/ledger/INDEX.md");
+    git(dir, "merge", "--abort");
+  });
+
   it("merges a conflicted backlog by its rows: picked rows stay gone, appended ones land (#56)", () => {
     const table = (...rows) => `# Backlog\n\n| Source | What | Why | Added | Until |\n| --- | --- | --- | --- | --- |\n${rows.map((s) => `| ${s} | w | y | 2026-11-17 | 2026-12-01 |\n`).join("")}`;
     mkdirSync(join(dir, "docs", "sdlc"), { recursive: true });

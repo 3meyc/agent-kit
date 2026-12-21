@@ -1235,8 +1235,15 @@ function cmdRegenerate({ flags, cwd }) {
   if (conflicted.includes(backlog)) regenerateBacklog(top, backlog, flags.has("--dry-run"));
   const index = `${kit.paths.ledger}/INDEX.md`;
   const unmerged = conflicted.filter((path) => path !== backlog && path !== index);
-  // Last, so a kit.json rule has settled its files first; the records themselves never conflict.
-  const rebuildIndex = () => conflicted.includes(index) && regenerateLedgerIndex(top, index, flags.has("--dry-run"));
+  // Last, so a kit.json rule has settled its files first. Records rarely conflict (one per
+  // session), but a record edited on both sides must be resolved before the index is built from it.
+  const records = conflictedRecords(conflicted, kit);
+  const rebuildIndex = () => {
+    if (!conflicted.includes(index)) return;
+    if (records.length) return console.log(`${index} left conflicted: resolve the conflicted record(s) first, then run regenerate again: ${records.join(", ")}`);
+    const error = regenerateLedgerIndex(top, index, flags.has("--dry-run"));
+    if (error) fail(error);
+  };
   if (unmerged.length === 0) return void rebuildIndex();
   const { steps, left } = regeneratePlan(unmerged, kit.regenerate);
   if (steps.length === 0) {
@@ -1359,14 +1366,23 @@ function cleanIntegration(dir, cwd) {
  * @param {string} top @param {string} path @param {boolean} dryRun
  */
 function regenerateLedgerIndex(top, path, dryRun) {
-  if (dryRun) return console.log(`would rebuild ${path} from the merged records`);
+  if (dryRun) return (console.log(`would rebuild ${path} from the merged records`), "");
   const ours = git(["checkout", "--ours", "--", path], top);
-  if (!ours.ok) fail(`could not take this branch's side of ${path}: ${ours.err}`);
+  if (!ours.ok) return `could not take this branch's side of ${path}: ${ours.err}`;
   const run = spawnSync(process.execPath, [SESSION_LEDGER, "--index"], { cwd: top, encoding: "utf8" });
-  if (run.status !== 0) fail(`session-ledger --index failed (${(run.stderr || run.stdout || `exit ${run.status}`).trim()}); ${path} holds this branch's side, unstaged`);
+  if (run.status !== 0) return `session-ledger --index failed (${(run.stderr || run.stdout || `exit ${run.status}`).trim()}); ${path} holds this branch's side, unstaged`;
   const added = git(["add", "--", path], top);
-  if (!added.ok) fail(added.err);
-  return console.log(`rebuilt ${path} from the merged records; staged`);
+  if (!added.ok) return added.err;
+  return (console.log(`rebuilt ${path} from the merged records; staged`), "");
+}
+
+/**
+ * The conflicted ledger records among `conflicted`, the index apart: while one is left, a rebuilt
+ * index would carry its conflict markers into a row (J10). Pure.
+ * @param {string[]} conflicted @param {{ paths: { ledger: string } }} kit
+ */
+export function conflictedRecords(conflicted, kit) {
+  return conflicted.filter((path) => path !== `${kit.paths.ledger}/INDEX.md` && inLedger(path, kit));
 }
 
 /**
