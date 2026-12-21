@@ -676,7 +676,8 @@ function indexStampFile() {
   return gitDir ? join(gitDir, "agent-kit", "ledger-index.sha256") : null;
 }
 
-const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+/** The hash of the index text with CRLF read as LF, as `comparableIndex` reads it: a Windows checkout of the same text matches (T4). */
+const sha256 = (text) => createHash("sha256").update(text.replace(/\r\n/g, "\n")).digest("hex");
 
 /** Record the hash of the index just written. Best effort: without it, `--check` falls back to the generator's output alone. */
 function stampIndex(text) {
@@ -701,9 +702,21 @@ function indexIsGenerated() {
   if (!existsSync(file)) return null;
   const text = readFileSync(file, "utf8");
   if (comparableIndex(text) === comparableIndex(buildIndex().text)) return "now";
-  const stampFile = indexStampFile();
-  const stamp = stampFile && existsSync(stampFile) ? readFileSync(stampFile, "utf8").trim() : null;
+  const stamp = readStamp(indexStampFile());
   return stamp && stamp === sha256(text) ? "stamp" : null;
+}
+
+/**
+ * The stamp, or null when there is none or it cannot be read (no permission, a folder in its
+ * place): an unreadable stamp is no stamp, never a crash that stops every commit's refresh (T1).
+ * @param {string | null} file
+ */
+function readStamp(file) {
+  try {
+    return file ? readFileSync(file, "utf8").trim() || null : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -1336,10 +1349,12 @@ function runIndex(args) {
     return;
   }
   if (args.includes("--check")) {
-    // Writes nothing: exit 0 when INDEX.md is the generator's (`indexIsGenerated`).
+    // Writes nothing: exit 0 when INDEX.md is the generator's (`indexIsGenerated`). Not even git's
+    // own index file: the status reads behind the `uncommitted` flag take no optional lock (T6).
+    process.env.GIT_OPTIONAL_LOCKS = "0";
     const how = indexIsGenerated();
     const said = { now: "is what the generator writes now", stamp: "is what the generator last wrote, untouched since" }[how];
-    console.log(`session-ledger --index --check: ${LEDGER_REL}/INDEX.md ${said ?? "is not the generator's: someone edited it"}`);
+    console.log(`session-ledger --index --check: ${LEDGER_REL}/INDEX.md ${said ?? "is not the generator's: someone edited it since the last Stop"}`);
     if (!how) process.exitCode = 1;
     return;
   }
@@ -1487,11 +1502,13 @@ function runRefresh(args) {
   }
   // The commit that follows takes the record but leaves the index out; an index the generator wrote
   // and no one touched since follows the refreshed record, so landing is not refused for it (R1).
-  // A hand-edited one is never written over, and a hosted side session, which writes no record,
-  // leaves the shared index alone as its Stop hook does.
+  // An index edited since the last Stop is not written over here (the next Stop hook rewrites it:
+  // INDEX.md is generated), and a hosted side session, which writes no record, leaves the shared
+  // index alone as its Stop hook does. Checked again just before the write, so an edit made while
+  // the records were refreshed is kept too (T3).
   const generated = existsSync(LEDGER_DIR) && indexIsGenerated() !== null;
   const written = refreshRecords(own);
-  if (generated && written > 0) renderIndex();
+  if (generated && written > 0 && indexIsGenerated() !== null) renderIndex();
 }
 
 function runOwed(args) {

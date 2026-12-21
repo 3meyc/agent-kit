@@ -1117,6 +1117,36 @@ describe("session-ledger and kit.json", () => {
     expect(readFileSync(index, "utf8")).toContain("My own note.");
   });
 
+  // T1, T4: a stamp that cannot be read is no stamp; a CRLF checkout of the index still matches it.
+  it("treats an unreadable stamp as none, and matches the stamp through a CRLF checkout", () => {
+    setKit({ project: "t", ledger: true });
+    expect(hookMode(repo, payload()).status).toBe(0);
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
+    const ledger = (...args) => spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), ...args], { cwd: repo, encoding: "utf8", env });
+    const dir = join(repo, ".claude", "ledger");
+    const index = join(dir, "INDEX.md");
+    const recordFile = join(dir, readdirSync(dir).find((name) => /-aaaaaaaa\.md$/.test(name)));
+    // Stale since the Stop, so the check has to read the stamp.
+    const text = readFileSync(recordFile, "utf8");
+    writeFileSync(recordFile, /^title: .*$/m.test(text) ? text.replace(/^title: .*$/m, 'title: "Later"') : text.replace(/^---\n/, '---\ntitle: "Later"\n'));
+    // T4: Windows' autocrlf checks the index out with CRLF; the stamp is of the LF text.
+    writeFileSync(index, readFileSync(index, "utf8").replace(/\n/g, "\r\n"));
+    expect(ledger("--index", "--check").stdout).toContain("untouched since");
+    // T1: a folder where the stamp should be: no crash, no stamp, and every commit's refresh still runs.
+    const stamp = join(repo, ".git", "agent-kit", "ledger-index.sha256");
+    rmSync(stamp, { force: true });
+    mkdirSync(stamp);
+    try {
+      const check = ledger("--index", "--check");
+      expect(check.status).toBe(1);
+      expect(check.stdout).toContain("is not the generator's");
+      expect(check.stderr).toBe("");
+      expect(ledger("--refresh", "aaaaaaaa").status).toBe(0);
+    } finally {
+      rmSync(stamp, { recursive: true, force: true });
+    }
+  });
+
   // R2: inside the summarizer's own run, a check must still check.
   it("still refuses a hand-edited index on --index --check with LEDGER_SUMMARIZING set", () => {
     setKit({ project: "t", ledger: true });
