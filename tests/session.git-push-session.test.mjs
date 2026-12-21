@@ -69,6 +69,31 @@ test("refuses to set an upstream on a branch origin already has, so it never mov
   assert.equal(remoteTip("feat/taken"), theirs);
 });
 
+test("pushes to origin only: refuses a branch tracking another remote, a pushRemote and a pushDefault", () => {
+  const fork = join(dir, "fork.git");
+  gitIn(dir, "init", "-q", "--bare", "-b", "main", fork);
+  gitIn(repo, "remote", "add", "fork", fork);
+  gitIn(repo, "push", "-q", "fork", "main");
+
+  gitIn(repo, "checkout", "-q", "-b", "feat/fork", "--track", "fork/main");
+  gitIn(repo, "branch", "-q", "--set-upstream-to=fork/main");
+  gitIn(repo, "config", "branch.feat/fork.merge", "refs/heads/feat/fork");
+  let result = push();
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /pushes to origin only/);
+  gitIn(repo, "checkout", "-q", "main");
+
+  for (const [key, value] of [["branch.main.pushRemote", "fork"], ["remote.pushDefault", "fork"]]) {
+    gitIn(repo, "config", key, value);
+    commit(repo, `${key}.txt`, "x\n");
+    result = push();
+    assert.equal(result.status, 2, key);
+    assert.match(result.stderr, /pushes to origin only/, key);
+    gitIn(repo, "config", "--unset", key);
+  }
+  assert.equal(gitIn(fork, "rev-parse", "--verify", "--quiet", "refs/heads/feat/fork").status, 1);
+});
+
 test("says so when there is nothing to push", () => {
   const result = push();
   assert.equal(result.status, 0, result.stderr);

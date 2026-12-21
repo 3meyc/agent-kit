@@ -72,6 +72,16 @@ export function main(args) {
   const remote = configuredRemote ?? "origin";
   const tracked = configuredRemote !== null && merge !== null;
   const name = tracked ? merge.replace(/^refs\/heads\//, "") : branch;
+  // Git's own push would follow `pushRemote` or `remote.pushDefault`; this command pushes to the
+  // remote it names, so any setting that points elsewhere than origin is refused, not overridden.
+  const pushRemote = gitValue(["config", `branch.${branch}.pushRemote`]) ?? gitValue(["config", "remote.pushDefault"]);
+  // A tracked local branch (`remote = .`) is refused just below, with its own message.
+  const settings = [[`branch.${branch}.remote`, configuredRemote === "." ? null : configuredRemote], ["the push remote", pushRemote]];
+  for (const [setting, value] of settings) {
+    if (value !== null && value !== "origin") {
+      return refuse(`pushes to origin only, and ${setting} is "${value}"; push it by hand`);
+    }
+  }
   if (tracked && (remote === "." || name !== branch)) {
     return refuse(`${branch} tracks ${remote === "." ? "a local branch" : `${remote}/${name}`}, not ${remote}/${branch}; push it by hand`);
   }
