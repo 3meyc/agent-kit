@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "./session/vitest-compat.mjs";
@@ -1507,8 +1507,12 @@ describe("worktree-flow integrate", () => {
     const ran = join(root, "hooks-ran");
     for (const name of ["post-checkout", "post-merge"]) writeFileSync(join(hooks, name), `#!/bin/sh\necho ${name} >> "${ran}"\n`, { mode: 0o755 });
     git(parent, "config", "core.hooksPath", hooks);
+    const emptyHooks = () => readdirSync(tmpdir()).filter((name) => name.startsWith("agent-kit-no-hooks-")).length;
+    const before = emptyHooks();
     try {
       const run = flow(parent, "integrate", "claude/a", "claude/b");
+      // N7: the empty folder that stands in for the hooks is gone with the run.
+      expect(emptyHooks()).toBe(before);
       expect(run.stdout).toContain("✓ claude/a merged");
       expect(run.stdout).toContain("✓ claude/b merged");
       expect(run.status).toBe(0);

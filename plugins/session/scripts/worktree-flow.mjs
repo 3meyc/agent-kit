@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
@@ -1380,15 +1380,14 @@ export function integrateBranches(me, all, named) {
  * merge concluded; any other is aborted and the branch left out, naming the files.
  * @returns {{ ok: true, commits: number } | { ok: false, why: string }}
  */
-function integrateOne(dir, branch, kit) {
+function integrateOne(dir, branch, kit, quiet) {
   const commits = countRange(`HEAD..${branch}`, dir) ?? 0;
   const env = { ...process.env, GIT_MERGE_AUTOEDIT: "no", GIT_TERMINAL_PROMPT: "0" };
   const options = { cwd: dir, encoding: /** @type {const} */ ("utf8"), env, timeout: INTEGRATE_GIT_TIMEOUT_MS };
   // These merge commits live only in the throwaway tree: nothing pushes them, no branch points at
   // them, and `--clean` deletes them. The project's commit hooks and signing guard commits that
   // will be shared, so skipping them here bypasses no guard; a commit-msg hook that rejects
-  // "integrate <branch>" would otherwise leave every branch out (J6).
-  const quiet = NO_HOOKS;
+  // "integrate <branch>" would otherwise leave every branch out (J6). `quiet`: `noHooks`.
   const merged = spawnSync("git", [...quiet, "merge", "--no-verify", "--no-ff", "--no-edit", "-m", `integrate ${branch}`, branch], options);
   if (merged.status === 0) return { ok: true, commits };
   const conflicted = (gitOut(["diff", "--name-only", "--diff-filter=U", "-z"], dir) ?? "").split("\0").filter(Boolean);
@@ -1396,21 +1395,24 @@ function integrateOne(dir, branch, kit) {
     ? `conflicts with what was merged before it: ${conflicted.join(", ")}`
     : `merge failed: ${(merged.stderr || merged.stdout || merged.error?.message || "").trim().split("\n")[0]}`;
   if (conflicted.length && conflicted.every((path) => path === `${kit.paths.ledger}/INDEX.md`)) {
-    const error = regenerateLedgerIndex(dir, conflicted[0], false, NO_HOOKS);
+    const error = regenerateLedgerIndex(dir, conflicted[0], false, quiet);
     const concluded = error ? null : spawnSync("git", [...quiet, "commit", "--no-verify", "--no-edit"], options);
     if (concluded?.status === 0) return { ok: true, commits };
     why = error ? `the ledger index could not be rebuilt: ${error}` : `the merge could not be concluded: ${(concluded?.stderr || "").trim().split("\n")[0]}`;
   }
-  spawnSync("git", [...NO_HOOKS, "merge", "--abort"], options);
+  spawnSync("git", [...quiet, "merge", "--abort"], options);
   return { ok: false, why };
 }
 
 /**
  * Git options for every step in the integration tree: no hook runs there, post-checkout and
- * post-merge included, since the tree is never worked in or shared (K8); hooks are looked up in the
- * null device, which holds none. Without signing, for the same reason.
+ * post-merge included, since the tree is never worked in or shared (K8); hooks are looked up in
+ * `empty`, a folder that holds none, which behaves the same on every OS (N7). Without signing, for
+ * the same reason. @param {string} empty
  */
-const NO_HOOKS = ["-c", `core.hooksPath=${devNull}`, "-c", "commit.gpgsign=false"];
+function noHooks(empty) {
+  return ["-c", `core.hooksPath=${empty}`, "-c", "commit.gpgsign=false"];
+}
 
 /** How long one git merge or commit in the integration tree may take. */
 const INTEGRATE_GIT_TIMEOUT_MS = 120_000;
@@ -1432,7 +1434,11 @@ function cmdIntegrate({ args, values, cwd }) {
   const missing = branches.filter((branch) => !gitOut(["rev-parse", "--verify", "--quiet", `${branch}^{commit}`], cwd));
   if (missing.length) fail(`no branch or commit ${missing.join(", ")}`);
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "agent-kit-integrate-")));
-  const added = git([...NO_HOOKS, "worktree", "add", "--detach", dir, start], cwd);
+  // Gone before every exit below: nothing reads it after this run.
+  const empty = mkdtempSync(join(tmpdir(), "agent-kit-no-hooks-"));
+  const quiet = noHooks(empty);
+  process.on("exit", () => rmSync(empty, { recursive: true, force: true }));
+  const added = git([...quiet, "worktree", "add", "--detach", dir, start], cwd);
   if (!added.ok) {
     rmSync(dir, { recursive: true, force: true });
     fail(`could not make the integration tree: ${added.err}`);
@@ -1449,7 +1455,7 @@ function cmdIntegrate({ args, values, cwd }) {
     console.log(`integrate: a throwaway tree at ${dir}, detached at ${onto} (${start.slice(0, 7)}); no branch is moved`);
     const kit = kitOf(dir);
     for (const branch of branches) {
-      const result = integrateOne(dir, branch, kit);
+      const result = integrateOne(dir, branch, kit, quiet);
       if (result.ok) console.log(`✓ ${branch} merged (${result.commits} commit(s))`);
       else {
         left.push(branch);
