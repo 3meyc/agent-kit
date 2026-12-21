@@ -1251,7 +1251,10 @@ describe("worktree-flow role and regenerate", () => {
 // Review J2–J4: only untracked .codegraph/ and the ledger index are the kit's; remove keeps git's own check.
 describe("worktree-flow with a .codegraph/ the repo tracks", () => {
   let root;
-  const git = (cwd, ...args) => spawnSync("git", ["-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", ...args], { cwd, encoding: "utf8" });
+  // An identity on every call: the helper repos (a submodule's, a nested clone's) get no config of
+  // their own, and a CI runner has no global identity, so their commits failed there (U1).
+  const git = (cwd, ...args) =>
+    spawnSync("git", ["-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", "-c", "user.email=t@example.com", "-c", "user.name=t", ...args], { cwd, encoding: "utf8" });
   const flow = (cwd, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
   const commit = (cwd, file, text) => {
     mkdirSync(join(cwd, file, ".."), { recursive: true });
@@ -1302,8 +1305,8 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     const lib = join(root, "lib");
     spawnSync("git", ["init", "-q", "-b", "dev", lib]);
     commit(lib, "lib.txt", "lib\n");
-    git(main, "submodule", "add", "-q", lib, "vendor/lib");
-    git(main, "commit", "-q", "-m", "add a submodule");
+    expect(git(main, "submodule", "add", "-q", lib, "vendor/lib").status).toBe(0);
+    expect(git(main, "commit", "-q", "-m", "add a submodule").status).toBe(0);
     const plain = worktree("plain");
     writeFileSync(join(plain, ".codegraph", "daemon.log"), "x\n");
     const removed = flow(main, "remove", plain);
@@ -1312,7 +1315,10 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     expect(existsSync(plain)).toBe(false);
 
     const sub = worktree("with-sub");
-    git(sub, "submodule", "update", "--init", "-q");
+    expect(git(sub, "submodule", "update", "--init", "-q").status).toBe(0);
+    // The fixture first: without a checked-out submodule the refusal below would test nothing.
+    expect(existsSync(join(sub, "vendor", "lib", ".git"))).toBe(true);
+    expect(existsSync(join(sub, "vendor", "lib", "lib.txt"))).toBe(true);
     writeFileSync(join(sub, ".codegraph", "daemon.log"), "x\n");
     expect(row("claude/with-sub").removable).toBe(true);
     const refused = flow(main, "remove", sub);
@@ -1328,11 +1334,17 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     const nested = join(root, "nested-src");
     spawnSync("git", ["init", "-q", "-b", "dev", nested]);
     commit(nested, "n.txt", "nested\n");
-    git(main, "clone", "-q", nested, "vendor-nested");
-    git(main, "add", "vendor-nested");
-    git(main, "commit", "-q", "-m", "a nested clone, no .gitmodules");
+    expect(git(main, "clone", "-q", nested, "vendor-nested").status).toBe(0);
+    expect(git(main, "add", "vendor-nested").status).toBe(0);
+    expect(git(main, "commit", "-q", "-m", "a nested clone, no .gitmodules").status).toBe(0);
     const wt = worktree("n4");
-    git(wt, "clone", "-q", nested, "vendor-nested");
+    expect(git(wt, "clone", "-q", nested, "vendor-nested").status).toBe(0);
+    // The fixture first: a gitlink in the index, populated in the worktree, and no .gitmodules entry
+    // for it (the J3 test's submodule has one of its own).
+    expect(git(wt, "ls-files", "--stage", "--", "vendor-nested").stdout).toMatch(/^160000 /);
+    expect(existsSync(join(wt, "vendor-nested", ".git"))).toBe(true);
+    const gitmodules = join(wt, ".gitmodules");
+    expect(existsSync(gitmodules) ? readFileSync(gitmodules, "utf8") : "").not.toContain("vendor-nested");
     writeFileSync(join(wt, ".codegraph", "daemon.log"), "x\n");
     expect(row("claude/n4").removable).toBe(true);
     const refused = flow(main, "remove", wt);
@@ -1454,6 +1466,8 @@ describe("worktree-flow integrate", () => {
     spawnSync("git", ["init", "-q", "-b", "dev", main]);
     git(main, "config", "user.email", "t@example.com");
     git(main, "config", "user.name", "t");
+    // Git for Windows sets core.autocrlf=true system-wide; the tests compare file bytes (U2).
+    git(main, "config", "core.autocrlf", "false");
     commit(main, "shared.txt", "base\n");
     commit(main, ".claude/ledger/INDEX.md", "# Session ledger\n");
     git(main, "worktree", "add", "-q", "-b", "claude/parent", join(root, "parent"), "dev");

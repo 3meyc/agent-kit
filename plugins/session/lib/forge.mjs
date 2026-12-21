@@ -105,10 +105,17 @@ export function shimMessage(shim, name, stderr, binary, binVar) {
   return `${name} on PATH is ${shim.manager}'s shim and cannot resolve ${name} in this folder (${code}), and ${binary} does not exist: declare ${name} in a ${shim.declares} here, or ${point}`;
 }
 
+/**
+ * How much a CLI may print: a failed run's log (`gh run view --log-failed`) ran to some 17,000 lines
+ * and past spawnSync's 1 MiB default, which ended the read with ENOBUFS and no log at all (U3). A
+ * caller keeps only the tail it needs; past this, the error still says so.
+ */
+const CLI_MAX_BUFFER = 256 * 1024 * 1024;
+
 /** @param {string} cli @param {string[]} args @param {string | undefined} cwd @param {number} timeout */
 function spawnCli(cli, args, cwd, timeout) {
   const [command, argv] = /\.m?js$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
-  return spawnSync(command, argv, { cwd, encoding: "utf8", timeout });
+  return spawnSync(command, argv, { cwd, encoding: "utf8", timeout, maxBuffer: CLI_MAX_BUFFER });
 }
 
 /**

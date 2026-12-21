@@ -320,6 +320,22 @@ describe("on GitHub", () => {
     assert.equal(out, "✗ lint — failed, step Run lint\n  line 1\n  error: no-unused-vars\nrun 5: 1 job(s) did not succeed: 1 failed");
   });
 
+  // U3: a real run's failed log ran past spawnSync's default buffer and printed "(no log: … ENOBUFS)".
+  test("failed reads a failed log larger than the default buffer and keeps its last lines", async () => {
+    const noise = Array.from({ length: 20000 }, (_, i) => `lint\tRun lint\tnoise line ${i} ${"x".repeat(60)}`).join("\n");
+    const gh = standIn("gh-big-log", {
+      "run view 7 --json jobs": [
+        { jobs: [{ databaseId: 71, name: "lint", status: "completed", conclusion: "failure", steps: [{ name: "Run lint", conclusion: "failure" }] }] },
+      ],
+      "run view 7 --log-failed": [`${noise}\nlint\tRun lint\terror: the real failure\n`],
+      "api repos/my-org/my-app/check-runs/71/annotations": [[]],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "failed", "7", "--lines", "2");
+    assert.equal(code, 0);
+    assert.doesNotMatch(out, /ENOBUFS|no log/);
+    assert.match(out, /^  error: the real failure$/m);
+  });
+
   // #113: a macOS job no hosted runner picked up ends the run red with no failed step.
   test("failed names a job no runner picked up, with the forge's annotation, as an outage", async () => {
     const gh = standIn("gh-outage", {
