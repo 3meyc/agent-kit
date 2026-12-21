@@ -1,7 +1,7 @@
 ---
 description: Start a child session for UI fixes and enhancements of one area of the app (a page section, a tab or a free-text area) from one brief, so each UI polish sub-session starts the same way. Areas, harness routes and paths come from the project's scope map, kit.json paths.uiScopes. In a child session it runs the brief in place
 argument-hint: [scope]
-allowed-tools: Bash(git branch:*), Bash(git status:*), Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*)
+allowed-tools: Bash(git branch --show-current), Bash(git status:*), Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*)
 ---
 
 Arguments: $ARGUMENTS
