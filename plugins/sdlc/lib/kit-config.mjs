@@ -14,6 +14,9 @@ export const KIT_FILE = "kit.json";
 /** The `commands` keys schema v1 defines, in the order tools list them. A `checks` suite may not reuse one. */
 export const KIT_COMMANDS = Object.freeze(["install", "dev", "check", "lint", "test", "build", "commit", "land", "commitAudit", "commitMessage", "evolutionRender"]);
 
+/** The efforts a started session may get (`closeOut.sessionEffort`), as the desktop app's start call takes them. */
+export const SESSION_EFFORTS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
+
 /** Defaults for the fields the plugins read; they match `schema/kit.schema.json`. */
 export const KIT_DEFAULTS = Object.freeze({
   baseBranch: "dev",
@@ -41,7 +44,7 @@ export const KIT_DEFAULTS = Object.freeze({
   regenerate: Object.freeze([]),
   hooks: Object.freeze({ off: Object.freeze([]) }),
   docsParity: Object.freeze({ ignore: Object.freeze([]) }),
-  closeOut: Object.freeze({ feedback: true, tracker: "auto" }),
+  closeOut: Object.freeze({ feedback: true, tracker: "auto", sessionModel: "opus", sessionEffort: "high" }),
   devServer: null,
 });
 
@@ -159,7 +162,7 @@ export function regenerateRules(kit) {
  *   commands: Record<string, string>, lintOnEdit: Array<{ command: string, match: string[] }>,
  *   checks: Record<string, string[]>, preflight: ReturnType<typeof preflightSteps>,
  *   parentFiles: string[], regenerate: ReturnType<typeof regenerateRules>,
- *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean, tracker: "auto" | "backlog" }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
+ *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean, tracker: "auto" | "backlog", sessionModel: string, sessionEffort: string }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
  */
 
 /**
@@ -203,7 +206,12 @@ export function normalizeKit(raw, error = null) {
     regenerate: regenerateRules(kit),
     hooks: { off },
     docsParity: { ignore: strings(kit.docsParity?.ignore) },
-    closeOut: { feedback: kit.closeOut?.feedback !== false, tracker: kit.closeOut?.tracker === "backlog" ? "backlog" : "auto" },
+    closeOut: {
+      feedback: kit.closeOut?.feedback !== false,
+      tracker: kit.closeOut?.tracker === "backlog" ? "backlog" : "auto",
+      sessionModel: typeof kit.closeOut?.sessionModel === "string" && kit.closeOut.sessionModel.trim() ? kit.closeOut.sessionModel.trim() : KIT_DEFAULTS.closeOut.sessionModel,
+      sessionEffort: SESSION_EFFORTS.includes(kit.closeOut?.sessionEffort) ? kit.closeOut.sessionEffort : KIT_DEFAULTS.closeOut.sessionEffort,
+    },
     devServer: kit.devServer && typeof kit.devServer === "object" ? kit.devServer : null,
     // The parsed file as written, for a caller that must tell "set" from "defaulted".
     raw,

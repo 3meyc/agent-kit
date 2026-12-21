@@ -335,7 +335,7 @@ starts none (Triage, item 8).
    checkout has out does it), or that the sessions can start outside the checkout, and wait for
    their word. Never start them anyway and mention it afterwards.
 2. **The call.** One `mcp__ccd_session__start_session` per triage row (or per group of rows, item
-   4), `initiation: "user_asked"`, `use_worktree: true`, after the landing when there is one, so
+   5), `initiation: "user_asked"`, `use_worktree: true`, after the landing when there is one, so
    the base already holds this work:
    1. **Do now, `fork`**: `context: "fork"`. It inherits this conversation, so the evidence that
       made the row clear (what was tried, read or ruled out) comes along. Its `prompt` is short:
@@ -344,15 +344,29 @@ starts none (Triage, item 8).
       done looks like, and the entry point (`/sdlc:intent <new-slug>` for anything that needs an
       agreed outcome first, which a Keep usually does), with the row's What, Why and Source as its
       charter.
-3. **Opening and closing lines.** Every `prompt` a close-out writes opens with
-   `First run: worktree-flow adopt <base> — this worktree's base is <base>.` (a new session's
+3. **Model and effort.** A session started to **build** from something already agreed (a
+   `do now: fresh` row, a `/backlog pick` charter of clear rows, a `/ui-fixes` brief, a Keep whose
+   outcome is agreed) gets `model` from `kit.json` `closeOut.sessionModel` (default `opus`: a family
+   word becomes that family's newest model id this session knows) and `effort` from
+   `closeOut.sessionEffort` (default `high`). A session that **designs or decides** (its entry
+   point is `/sdlc:intent`, or it writes a contract, an ADR or an architecture choice) gets
+   neither, so it keeps this session's model. The app takes `model` and `effort` only with
+   `context: "fresh"`, never above this session's own: a **fork** always runs on this session's
+   model. So a `do now` row that wants the cheaper model is proposed `fresh` with a full brief,
+   and a row the triage proposes as `fork` says in its Lane cell that it runs on this session's
+   model (`do now: fork (this model)`). The prompt's first line names what it got:
+   `This session runs on <model> at <effort> effort; say so in your first reply.`, or, when it
+   keeps the parent's, `This session runs on its parent's model; say so in your first reply.`
+4. **Opening and closing lines.** Every `prompt` a close-out writes opens with
+   `First run: worktree-flow adopt <base> — this worktree's base is <base>.`, after the model
+   line of item 3 (a new session's
    worktree may be cut from the repository's default branch rather than `<base>`; `adopt` steps
    past the files the SessionStart hooks already wrote, `.codegraph/` and the ledger's
    `INDEX.md`) and closes with
    `When the work is done (after /sdlc:finish for an SDLC item), run /close-out; it lands your branch on <base>. Your parent's close-out is over: at yours you are top-level, so you push <base> and wait for its CI run yourself.`
    Every sub-session brief says who lands its branch, this session or its parent when notified, so
    a finished branch never waits on a question the user may archive away.
-4. **Three per close-out at most**: when the triage proposes more, it proposes them as fewer
+5. **Three per close-out at most**: when the triage proposes more, it proposes them as fewer
    sessions with several rows each (one charter, `F2, F5`) instead, and says so in the table.
 
 ## Working together

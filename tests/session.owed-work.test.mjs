@@ -44,6 +44,17 @@ test("the triage sorts every row into do now, log or decide, and leaves nothing 
   assert.doesNotMatch(closeOut, /`initiation: "own_initiative"`/);
 });
 
+test("a build session gets its own model and effort; a design session and a fork keep the parent's (#96)", () => {
+  for (const name of ["close-out", "close-siblings", "backlog", "ui-fixes"]) {
+    const text = command(name);
+    assert.match(text, /`model` from `kit\.json` `closeOut\.sessionModel` \(default `opus`/, name);
+    assert.match(text, /`effort` from `closeOut\.sessionEffort` \(default `high`\)/, name);
+    assert.match(text, /a \*\*fork\*\* always runs on this session's model/, name);
+    assert.match(text, /This session runs on <model> at <effort> effort; say so in your first reply\./, name);
+  }
+  assert.match(command("ui-fixes"), /`model` and `effort` of a build session/);
+});
+
 test("Working together holds as many items as the session has, or none (#95)", () => {
   for (const name of ["close-out", "close-siblings"]) {
     const text = command(name);

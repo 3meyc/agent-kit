@@ -40,6 +40,7 @@ record "add the scope map at `paths.uiScopes`" in the ledger record's `## Next`.
    `worktree-flow process-gate` (Follow-up sessions, item 1, below).
 4. **Start.** Load `mcp__ccd_session__start_session` if it is deferred, then call it with
    `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <base>`,
+   `model` and `effort` of a build session (Follow-up sessions, item 3),
    `title: "<id>: <Scope> UI fixes and enhancements"`, `name` `<id>-<scope>-ui` in lower case,
    `prompt` the brief below filled from the scope's row, and `background` the paragraph below. Name
    in **Avoid** the folders of any sibling session still running (its title says its area).
@@ -64,6 +65,8 @@ starting with step 1, and say that you are doing so.
 Fill every `<…>`; drop a line that does not apply to the scope.
 
 ```markdown
+This session runs on <model> at <effort> effort; say so in your first reply.
+
 <id>: UI fixes and enhancements for <Scope> (<area description>).
 
 Area

@@ -30,8 +30,9 @@ Moves rows out of the backlog into one new session, whose charter they become.
 
 1. Refuse an unknown B-number, and refuse in a sub-session. A due row may be picked. Run
    `worktree-flow process-gate` first (Follow-up sessions, item 1).
-2. Start it by Follow-up sessions, `context: "fresh"` (the user named the rows). The `prompt`
-   opens with
+2. Start it by Follow-up sessions, `context: "fresh"` (the user named the rows), with the model
+   and effort item 3 there gives: a build session when its rows are clear, the parent's model
+   when one needs `/sdlc:intent` first. The `prompt` opens with that item's model line, then
    `First run: worktree-flow adopt <base> — this worktree's base is <base>.`, then
    `Charter: B3 <What> (why: <Why>; ledger <Source>), B7 …`, then names the files and what done
    looks like, and closes with `When the work is done, run /close-out (/close-siblings first when

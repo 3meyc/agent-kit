@@ -199,9 +199,16 @@ describe("lintOnEdit, kitCommand and raw", () => {
   });
 
   it("keeps close-out feedback on unless closeOut.feedback is false", () => {
-    expect(normalizeKit({}).closeOut).toEqual({ feedback: true, tracker: "auto" });
-    expect(normalizeKit({ closeOut: { feedback: false } }).closeOut).toEqual({ feedback: false, tracker: "auto" });
-    expect(normalizeKit({ closeOut: { feedback: "no" } }).closeOut).toEqual({ feedback: true, tracker: "auto" });
+    const rest = { tracker: "auto", sessionModel: "opus", sessionEffort: "high" };
+    expect(normalizeKit({}).closeOut).toEqual({ feedback: true, ...rest });
+    expect(normalizeKit({ closeOut: { feedback: false } }).closeOut).toEqual({ feedback: false, ...rest });
+    expect(normalizeKit({ closeOut: { feedback: "no" } }).closeOut).toEqual({ feedback: true, ...rest });
+  });
+
+  it("starts build sessions on closeOut.sessionModel and sessionEffort, Opus at high effort by default (#96)", () => {
+    expect(normalizeKit({ closeOut: { sessionModel: " sonnet ", sessionEffort: "medium" } }).closeOut).toMatchObject({ sessionModel: "sonnet", sessionEffort: "medium" });
+    expect(normalizeKit({ closeOut: { sessionModel: "", sessionEffort: "huge" } }).closeOut).toMatchObject({ sessionModel: "opus", sessionEffort: "high" });
+    expect(normalizeKit({ closeOut: { sessionModel: 5 } }).closeOut.sessionModel).toBe("opus");
   });
 
   it("sends the triage's Log lane to the backlog only when closeOut.tracker is backlog", () => {

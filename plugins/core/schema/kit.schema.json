@@ -270,6 +270,18 @@
           "enum": ["auto", "backlog"],
           "default": "auto",
           "description": "Where the triage's Log lane writes a project follow-up (the session plugin's Triage). `auto`: an issue in the project's own repo when `origin` is a GitHub or GitLab remote and `gh` or `glab` can read it, else a `logged` row of `<paths.sdlc>/backlog.md`. `backlog`: always the backlog row, for a project whose team tracks work elsewhere. Kit gaps go to the kit's issues either way."
+        },
+        "sessionModel": {
+          "type": "string",
+          "minLength": 1,
+          "default": "opus",
+          "description": "The model a follow-up session that builds from an agreed spec or plan starts on (a triage's `do now: fresh` row, `/backlog pick`, `/ui-fixes`): a model id, or a family word (`opus`, `sonnet`, `haiku`) the starting session turns into that family's newest id it knows. A session that designs or decides (one that opens with `/sdlc:intent`, an ADR, a contract) keeps the parent's model, and a forked session always runs on it. The desktop app ignores a model above the parent's."
+        },
+        "sessionEffort": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "xhigh", "max"],
+          "default": "high",
+          "description": "The reasoning effort such a build session starts at. The desktop app takes an effort at or below the parent's."
         }
       }
     },
