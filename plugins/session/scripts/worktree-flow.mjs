@@ -915,9 +915,11 @@ function removalBlocker(path, cwd) {
   const listed = gitOut(["worktree", "list", "--porcelain"], cwd) ?? "";
   const block = listed.split(/\n\s*\n/).find((lines) => lines.split("\n").some((line) => line.startsWith("worktree ") && pathKey(line.slice(9)) === pathKey(path)));
   if (block && /^locked\b/m.test(block)) return "it is locked (git worktree unlock first)";
-  // A submodule not checked out (`-` in front) is only a line in .gitmodules; git refuses a checked-out one.
-  const checkedOut = existsSync(join(path, ".gitmodules")) && (gitOut(["submodule", "status"], path) ?? "").split("\n").some((line) => line && !line.startsWith("-"));
-  if (checkedOut) return "it holds a submodule, which git does not remove";
+  // git refuses a worktree holding a populated gitlink (mode 160000 with a .git in its folder),
+  // whether or not a .gitmodules names it; a gitlink not checked out is an empty folder (N4).
+  const staged = (gitOut(["ls-files", "--stage", "-z"], path) ?? "").split("\0").filter((line) => line.startsWith("160000 "));
+  const populated = staged.map((line) => line.split("\t")[1]).filter((link) => link && existsSync(join(path, link, ".git")));
+  if (populated.length) return `it holds a submodule or nested repository (${populated.join(", ")}), which git does not remove`;
   const ignored = (gitOut(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ".codegraph"], path) ?? "").split("\0").filter(Boolean);
   const foreign = ignored.filter((file) => !CODEGRAPH_FILES.includes(file));
   if (foreign.length) return `.codegraph/ holds files CodeGraph does not write: ${foreign.join(", ")}`;
@@ -928,11 +930,10 @@ function removalBlocker(path, cwd) {
  * Clear the files the kit's hooks wrote into a worktree, so `git worktree remove` needs no --force:
  * CodeGraph's named files (`CODEGRAPH_FILES`, untracked or ignored) and then `.codegraph/` itself
  * when that leaves it empty; the hook's ledger index, restored from HEAD or deleted when untracked.
- * Nothing else is touched. Returns the paths cleared. @param {string} path
- * @param {Array<{ code: string, path: string }>} entries `kitEntries` from `dirtyCounts`
+ * Nothing else is touched. Pushes each path it clears into `cleared`, and returns it. @param {string} path
+ * @param {Array<{ code: string, path: string }>} entries `kitEntries` from `dirtyCounts` @param {string[]} [cleared]
  */
-function clearKitWritten(path, entries) {
-  const cleared = [];
+function clearKitWritten(path, entries, cleared = []) {
   for (const file of CODEGRAPH_FILES) {
     const abs = join(path, file);
     const tracked = gitOut(["ls-files", "--", file], path);
@@ -973,11 +974,13 @@ function cmdRemove({ args, flags, cwd }) {
   // `collect()` or held in a submodule: only a dropped ledger record takes --force (J3).
   const blocker = removalBlocker(target.path, cwd);
   if (blocker) fail(`refusing to remove ${target.path}: ${blocker}; nothing cleared`);
-  let cleared;
+  // Filled as it goes, so a failure midway still names what was already cleared (N4).
+  const cleared = [];
   try {
-    cleared = clearKitWritten(target.path, target.kitEntries);
+    clearKitWritten(target.path, target.kitEntries, cleared);
   } catch (error) {
-    fail(`could not clear the kit's own files in ${target.path}: ${error instanceof Error ? error.message : error}`);
+    const done = cleared.length ? `; cleared before it stopped: ${cleared.join(", ")}` : "; nothing cleared";
+    fail(`could not clear the kit's own files in ${target.path}: ${error instanceof Error ? error.message : error}${done}`);
   }
   if (cleared.length) console.log(`cleared: ${cleared.join(", ")} (written by the kit's hooks)`);
   const removed = git(["worktree", "remove", ...(dropLedger ? ["--force"] : []), target.path], cwd);
@@ -1226,7 +1229,9 @@ function cmdRole({ args, cwd }) {
   const me = thisWorktree(cwd);
   if (args[0]) {
     if (args[0] !== "child" && args[0] !== "main") fail(`usage: role [child | main], not ${args[0]}`);
-    git(["config", ROLE_KEY(me.branch), args[0]], cwd);
+    // The way out the parent-files guard names: it must not claim a role git did not record (N5).
+    const recorded = git(["config", ROLE_KEY(me.branch), args[0]], cwd);
+    if (!recorded.ok) fail(`could not record the role: ${recorded.err || `git config exit ${recorded.status}`}`);
     return console.log(`${me.branch} → ${args[0]} session (recorded)`);
   }
   const { role, source } = sessionRole(cwd);

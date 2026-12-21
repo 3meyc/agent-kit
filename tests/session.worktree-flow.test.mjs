@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "./session/vitest-compat.mjs";
@@ -1315,6 +1315,41 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     expect(refused.stderr).toMatch(/submodule.*nothing cleared/);
     expect(existsSync(join(sub, "vendor", "lib", "lib.txt"))).toBe(true);
     expect(existsSync(join(sub, ".codegraph", "daemon.log"))).toBe(true);
+  });
+
+  // N4: a nested clone committed as a gitlink, with no .gitmodules: git refuses it, so nothing is cleared.
+  it("refuses a worktree holding a populated gitlink with no .gitmodules, before clearing anything", () => {
+    const main = join(root, "main");
+    const nested = join(root, "nested-src");
+    spawnSync("git", ["init", "-q", "-b", "dev", nested]);
+    commit(nested, "n.txt", "nested\n");
+    git(main, "clone", "-q", nested, "vendor-nested");
+    git(main, "add", "vendor-nested");
+    git(main, "commit", "-q", "-m", "a nested clone, no .gitmodules");
+    const wt = worktree("n4");
+    git(wt, "clone", "-q", nested, "vendor-nested");
+    writeFileSync(join(wt, ".codegraph", "daemon.log"), "x\n");
+    expect(row("claude/n4").removable).toBe(true);
+    const refused = flow(main, "remove", wt);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("it holds a submodule or nested repository (vendor-nested)");
+    expect(refused.stderr).toContain("nothing cleared");
+    expect(existsSync(join(wt, ".codegraph", "daemon.log"))).toBe(true);
+  });
+
+  // N5: the way out the guard names must not claim a role git did not record.
+  it("role says so, with exit 1, when git cannot record it", { skip: process.platform === "win32" || process.getuid?.() === 0 }, () => {
+    const repo = join(root, "role-ro");
+    spawnSync("git", ["init", "-q", "-b", "claude/ro", repo]);
+    chmodSync(join(repo, ".git"), 0o555);
+    try {
+      const result = flow(repo, "role", "main");
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("could not record the role");
+      expect(result.stdout).not.toContain("(recorded)");
+    } finally {
+      chmodSync(join(repo, ".git"), 0o755);
+    }
   });
 
   // K2.1: CodeGraph's .gitignore that ignores only *.db, an ignored i.db, and a person's notes.
