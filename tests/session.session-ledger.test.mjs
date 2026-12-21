@@ -1088,6 +1088,32 @@ describe("session-ledger and kit.json", () => {
     expect(existsSync(join(repo, ".claude", "ledger"))).toBe(false);
   });
 
+  // R1: a record changed after the Stop leaves the index stale, not edited; the commit's refresh follows it.
+  it("keeps the index the generator wrote, untouched, as the hook's, rewrites it on --refresh, and never a hand-edited one", () => {
+    setKit({ project: "t", ledger: true });
+    expect(hookMode(repo, payload()).status).toBe(0);
+    const ledger = (...args) =>
+      spawnSync(process.execPath, [join(plugin, "scripts", "session-ledger.mjs"), ...args], { cwd: repo, encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } });
+    const dir = join(repo, ".claude", "ledger");
+    const index = join(dir, "INDEX.md");
+    const recordFile = join(dir, readdirSync(dir).find((name) => /-aaaaaaaa\.md$/.test(name)));
+    expect(ledger("--index", "--check").status).toBe(0);
+    // The session names itself after the Stop: the index is stale, and still nobody's edit.
+    const text = readFileSync(recordFile, "utf8");
+    const titled = /^title: .*$/m.test(text) ? text.replace(/^title: .*$/m, 'title: "Renamed after the Stop"') : text.replace(/^---\n/, '---\ntitle: "Renamed after the Stop"\n');
+    writeFileSync(recordFile, titled);
+    const stale = ledger("--index", "--check");
+    expect(stale.status).toBe(0);
+    expect(stale.stdout).toContain("untouched since");
+    expect(ledger("--refresh", "aaaaaaaa").status).toBe(0);
+    expect(readFileSync(index, "utf8")).toContain("Renamed after the Stop");
+    // A hand edit is neither what the generator writes nor what it wrote: refused, and kept.
+    writeFileSync(index, `${readFileSync(index, "utf8")}\nMy own note.\n`);
+    expect(ledger("--index", "--check").status).toBe(1);
+    expect(ledger("--refresh", "aaaaaaaa").status).toBe(0);
+    expect(readFileSync(index, "utf8")).toContain("My own note.");
+  });
+
   it("prints the session id with no record path on --refresh when the ledger is off, and writes nothing", () => {
     setKit({ project: "t" });
     const env = { ...process.env, HOME: home, USERPROFILE: home };

@@ -9,6 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -83,7 +84,7 @@ import { hookOff, inLedger, kitWritten, ledgerDir, ledgerHookOn, readKit, rootFo
  *   session-ledger --sweep [--dry-run] [--as <id8>]   # mark every auto-closed item done, with its reason
  *   session-ledger --archive [--days <n>] [--dry-run]   # git mv settled records older than n days (60) to archive/
  *   session-ledger --index         # write INDEX.md again from the records (a merge that conflicts on it)
- *   session-ledger --index --check # write nothing; exit 0 when INDEX.md is what the generator writes now
+ *   session-ledger --index --check # write nothing; exit 0 when INDEX.md is what the generator writes now, or last wrote, untouched
  *   session-ledger --help          # usage
  *
  * `--conflicts` prints the paths another session also claims and exits 2 if any.
@@ -662,7 +663,47 @@ function indexCountLine(older, archived) {
 function renderIndex() {
   const { text, count } = buildIndex();
   writeFileAtomic(join(LEDGER_DIR, "INDEX.md"), text);
+  stampIndex(text);
   return count;
+}
+
+/**
+ * Where the hash of the index this checkout's generator last wrote is kept: the worktree's own git
+ * folder, so no branch carries it and each worktree has its own. Null outside git.
+ */
+function indexStampFile() {
+  const gitDir = gitText(["rev-parse", "--absolute-git-dir"])?.trim();
+  return gitDir ? join(gitDir, "agent-kit", "ledger-index.sha256") : null;
+}
+
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+/** Record the hash of the index just written. Best effort: without it, `--check` falls back to the generator's output alone. */
+function stampIndex(text) {
+  const file = indexStampFile();
+  if (!file) return;
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${sha256(text)}\n`);
+  } catch {
+    // A read-only git folder: the stamp only spares a refused landing.
+  }
+}
+
+/**
+ * Whether INDEX.md is the generator's: what it writes now (`comparableIndex`), or, stale since, the
+ * very text it last wrote here, untouched, as its stamp records (R1: a record edited after the
+ * Stop, a title among them, leaves the index stale but no one's edit). A hand edit matches neither.
+ * @returns {"now" | "stamp" | null}
+ */
+function indexIsGenerated() {
+  const file = join(LEDGER_DIR, "INDEX.md");
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, "utf8");
+  if (comparableIndex(text) === comparableIndex(buildIndex().text)) return "now";
+  const stampFile = indexStampFile();
+  const stamp = stampFile && existsSync(stampFile) ? readFileSync(stampFile, "utf8").trim() : null;
+  return stamp && stamp === sha256(text) ? "stamp" : null;
 }
 
 /**
@@ -860,6 +901,7 @@ function refreshRecord(transcriptPath) {
   // So does every session of a project that keeps no ledger.
   const { id, path } = recordFromTranscript(transcriptPath);
   console.log(`${id}\t${path ?? ""}`);
+  return path ?? null;
 }
 
 /**
@@ -871,10 +913,11 @@ function refreshRecord(transcriptPath) {
  * @param {string[]} prefixes
  */
 function refreshRecords(prefixes) {
+  let written = 0;
   for (const prefix of prefixes) {
     // A worktree session's record is merged here once its branch lands, and outlives the worktree.
     const { paths, foreign } = sessionTranscripts(prefix, transcriptDirs(ROOT));
-    if (!foreign) for (const transcriptPath of paths) refreshRecord(transcriptPath);
+    if (!foreign) for (const transcriptPath of paths) if (refreshRecord(transcriptPath)) written += 1;
     if (paths.length > 0 && !foreign) continue;
     const records = recordsFor(prefix);
     for (const { path: file } of records) {
@@ -883,6 +926,7 @@ function refreshRecords(prefixes) {
     }
     if (records.length === 0) for (const transcriptPath of paths) console.log(`${basename(transcriptPath, ".jsonl")}\t`);
   }
+  return written;
 }
 
 /**
@@ -1291,11 +1335,11 @@ function runIndex(args) {
     return;
   }
   if (args.includes("--check")) {
-    // Writes nothing: exit 0 when INDEX.md is exactly what the generator writes now (`comparableIndex`).
-    const file = join(LEDGER_DIR, "INDEX.md");
-    const same = existsSync(file) && comparableIndex(readFileSync(file, "utf8")) === comparableIndex(buildIndex().text);
-    console.log(`session-ledger --index --check: ${LEDGER_REL}/INDEX.md ${same ? "is the generator's" : "differs from what the generator writes"}`);
-    if (!same) process.exitCode = 1;
+    // Writes nothing: exit 0 when INDEX.md is the generator's (`indexIsGenerated`).
+    const how = indexIsGenerated();
+    const said = { now: "is what the generator writes now", stamp: "is what the generator last wrote, untouched since" }[how];
+    console.log(`session-ledger --index --check: ${LEDGER_REL}/INDEX.md ${said ?? "is not the generator's: someone edited it"}`);
+    if (!how) process.exitCode = 1;
     return;
   }
   console.log(`session-ledger --index: ${LEDGER_REL}/INDEX.md written from ${renderIndex()} record(s)`);
@@ -1440,7 +1484,13 @@ function runRefresh(args) {
     process.exitCode = 1;
     return;
   }
-  refreshRecords(own);
+  // The commit that follows takes the record but leaves the index out; an index the generator wrote
+  // and no one touched since follows the refreshed record, so landing is not refused for it (R1).
+  // A hand-edited one is never written over, and a hosted side session, which writes no record,
+  // leaves the shared index alone as its Stop hook does.
+  const generated = existsSync(LEDGER_DIR) && indexIsGenerated() !== null;
+  const written = refreshRecords(own);
+  if (generated && written > 0) renderIndex();
 }
 
 function runOwed(args) {
@@ -1510,7 +1560,8 @@ const USAGE = `Session ledger: one Markdown record per Claude Code session, in k
   session-ledger --sweep [--dry-run] [--as <id8>]     # mark every auto-closed item done, with its reason
   session-ledger --archive [--days <n>] [--dry-run]   # git mv settled records older than n days (60) to archive/
   session-ledger --index                              # write INDEX.md again from the records (a merge that conflicts on it)
-  session-ledger --index --check                      # write nothing; exit 0 when INDEX.md is what the generator writes now
+  session-ledger --index --check                      # write nothing; exit 0 when INDEX.md is what the generator writes now,
+                                                      # or what it last wrote here, untouched since
   session-ledger --help                              # print this and exit 0
 
 Auto-closed: an "Open question at Stop" item older than kit.json ledgerAutoClose.questionDays (7),

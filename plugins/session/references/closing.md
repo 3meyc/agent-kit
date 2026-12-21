@@ -38,9 +38,10 @@ first, so a conflict is resolved in the worktree that made the change, then `wor
 fast-forwards the base — the integration branch never takes a conflicted merge.
 `worktree-flow conflicts` predicts conflicts with the base and every other active worktree; run it
 before starting a second session on the same files. Ledger records never conflict (one file per
-session). The files the kit's own hooks write (the ledger's `INDEX.md`, `.codegraph/`) are no
-session's work: `worktree-flow` and `git-commit-session` leave them out, so never commit, claim or
-clean them up to land.
+session). The files the kit's own hooks write (the ledger's `INDEX.md`, CodeGraph's files in
+`.codegraph/`) are no session's work: `worktree-flow` and `git-commit-session` leave them out, and
+the commit's record refresh rewrites an index nobody edited, so never commit, claim or clean them
+up to land. Only an index someone edited stops a landing; `land` names it, with the way out.
 
 1. **Bring the base in.** When `worktree-flow land --dry-run` says the base has commits this
    branch lacks, merge them here, so any conflict is resolved by this session, in this worktree:
