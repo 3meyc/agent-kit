@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { EXIT, main, parseArgs } from "../plugins/session/scripts/forge-ci.mjs";
+import { EXIT, main, parseArgs, pollInterval } from "../plugins/session/scripts/forge-ci.mjs";
 import { githubRunState, gitlabRunState } from "../shared/forge.mjs";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "forge-ci-")));
@@ -63,16 +63,18 @@ function standIn(name, answers) {
 
 /** `main` with a stand-in, collecting what it prints; `proto` is PROTO_HOME (none by default). */
 async function forgeCi(cwd, env, ...argv) {
-  const saved = { gh: process.env.FORGE_CI_GH, glab: process.env.FORGE_CI_GLAB, proto: process.env.PROTO_HOME };
+  const saved = { gh: process.env.FORGE_CI_GH, glab: process.env.FORGE_CI_GLAB, proto: process.env.PROTO_HOME, min: process.env.FORGE_CI_MIN_INTERVAL };
   process.env.FORGE_CI_GH = env.gh ?? join(root, "no-such-gh");
   process.env.FORGE_CI_GLAB = env.glab ?? join(root, "no-such-glab");
   process.env.PROTO_HOME = env.proto ?? join(root, "no-such-proto");
+  // The stand-ins answer at once: no need for the 1 s floor between reads.
+  process.env.FORGE_CI_MIN_INTERVAL = "0";
   const lines = [];
   try {
     const code = await main(argv, { cwd, out: (line) => lines.push(line) });
     return { code, out: lines.join("\n") };
   } finally {
-    for (const [key, name] of [["gh", "FORGE_CI_GH"], ["glab", "FORGE_CI_GLAB"], ["proto", "PROTO_HOME"]]) {
+    for (const [key, name] of [["gh", "FORGE_CI_GH"], ["glab", "FORGE_CI_GLAB"], ["proto", "PROTO_HOME"], ["min", "FORGE_CI_MIN_INTERVAL"]]) {
       if (saved[key] === undefined) delete process.env[name];
       else process.env[name] = saved[key];
     }
@@ -434,6 +436,39 @@ describe("on GitHub", () => {
     assert.equal(code, EXIT.none);
     assert.match(out, /^no CI run for \w{7} on github: no CI proof for this push/);
     assert.equal(gh.calls().split("\n").filter((line) => line.startsWith("run list --commit")).length, 4, "looks three more times");
+  });
+
+  // J9: --base reaches git fetch; a 0 interval would spin on the API; continue-on-error needs a word.
+  test("proof refuses a --base git would read as an option, and floors the interval at a second", async () => {
+    const refused = await forgeCi(at.dir, {}, "proof", "HEAD", "--base", "--upload-pack=x");
+    assert.equal(refused.code, EXIT.usage);
+    const odd = await forgeCi(at.dir, {}, "proof", "HEAD", "--base", "-x");
+    assert.equal(odd.code, EXIT.usage);
+    assert.match(odd.out, /--base -x is not a branch name/);
+    assert.equal(pollInterval("0", 1), 1);
+    assert.equal(pollInterval(undefined, 1), 15);
+    assert.equal(pollInterval("30", 1), 30);
+  });
+
+  test("proof marks a GitHub job that failed in a green run (continue-on-error) as allowed to fail", async () => {
+    const gh = standIn("gh-proof-continue", {
+      "run list --commit": [[run5("completed", "success")]],
+      "run view 5 --json databaseId": [run5("completed", "success")],
+      "run view 5 --json jobs": [
+        {
+          jobs: [
+            { databaseId: 51, name: "lint", status: "completed", conclusion: "success", steps: [{ name: "Run", conclusion: "success" }] },
+            { databaseId: 52, name: "audit", status: "completed", conclusion: "failure", steps: [{ name: "Run audit", conclusion: "failure" }] },
+          ],
+        },
+      ],
+      "run view 5 --log-failed": ["audit\tRun audit\t1 high severity\n"],
+      "api repos/my-org/my-app/check-runs/52/annotations": [[]],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.success);
+    assert.match(out, /^  ⚠︎ audit — failed \(allowed to fail\), step Run audit$/m);
+    assert.match(out, /✓ green \(1 run\(s\)\); allowed to fail and failed: audit$/);
   });
 
   test("a usage error exits 64 and names the help", async () => {

@@ -37,7 +37,7 @@ Usage:
                                                --retry seconds (default 5) when none shows yet
   forge-ci wait <id> [--interval <s>] [--timeout <min>]
                                                wait for run <id> to end, reading its state every
-                                               --interval seconds (default 15) for at most
+                                               --interval seconds (default 15, at least 1) for at most
                                                --timeout minutes (default 60); run it in the
                                                background so its exit wakes the session
   forge-ci failed <id> [--lines <n>]           every job of run <id> that did not succeed (failed,
@@ -111,6 +111,22 @@ function checkout(cwd) {
 /** @param {number | undefined} value @param {number} fallback */
 const num = (value, fallback) => (value === undefined || Number.isNaN(Number(value)) ? fallback : Number(value));
 
+/**
+ * Seconds between reads of a run: `--interval`, default 15, never under `min` (1 s), so a 0 cannot
+ * spin on the forge's API until the timeout. FORGE_CI_MIN_INTERVAL lowers the floor for the tests'
+ * stand-in CLIs, as FORGE_CI_GH points at one. Pure. @param {string | undefined} value
+ */
+export function pollInterval(value, min = Number(process.env.FORGE_CI_MIN_INTERVAL ?? 1)) {
+  return Math.max(num(value, 15), Number.isNaN(min) ? 1 : min);
+}
+
+/**
+ * Whether `name` is a branch name git accepts and no option: it goes into `git fetch`. @param {string} name @param {string} cwd
+ */
+function validBranch(name, cwd) {
+  return !name.startsWith("-") && spawnSync("git", ["check-ref-format", "--branch", name], { cwd, encoding: "utf8" }).status === 0;
+}
+
 async function cmdRuns({ positional, values, flags }, at, out) {
   const ref = positional[0];
   if (!ref) return usage("runs needs a ref (the pushed branch or commit)", out);
@@ -134,7 +150,7 @@ async function cmdRuns({ positional, values, flags }, at, out) {
  * @returns {Promise<{ run: import("../lib/forge.mjs").Run | null, code: number, line: string }>}
  */
 async function waitRun(at, id, values) {
-  const interval = num(values["--interval"], 15) * 1000;
+  const interval = pollInterval(values["--interval"]) * 1000;
   const minutes = num(values["--timeout"], 60);
   const deadline = Date.now() + minutes * 60_000;
   let failures = 0;
@@ -248,6 +264,7 @@ function cmdNewest({ positional, values, flags }, at, out) {
   const sha = gitOut(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], at.options.cwd);
   if (!sha) return usage(`no commit ${ref}`, out);
   const branch = base.replace(/^origin\//, "");
+  if (!validBranch(branch, at.options.cwd)) return usage(`${base} is not a branch name`, out);
   const { run, contains, why, error } = newestHolding(at, branch, sha);
   if (error) return (out(`cannot list the runs of ${branch}: ${error}`), EXIT.unseen);
   if (!run) return (out(`no CI run on ${branch}`), 1);
@@ -303,6 +320,7 @@ async function cmdProof({ positional, values }, at, out) {
   if (!sha) return usage(`no commit ${ref}`, out);
   const short = sha.slice(0, 7);
   const base = values["--base"]?.replace(/^origin\//, "") ?? branchOf(ref, cwd);
+  if (base !== null && !validBranch(base, cwd)) return usage(`--base ${base} is not a branch name`, out);
   let { runs, error } = await runsOf(at, sha, num(values["--retry"], 10));
   if (error) return (out(`cannot list the runs of ${short}: ${error}`), EXIT.unseen);
   if (runs.length === 0 && base) {
@@ -338,7 +356,11 @@ async function cmdProof({ positional, values }, at, out) {
   for (const { run, code, line } of ended.values()) {
     out(line);
     if (code === EXIT.unseen || code === EXIT.timeout) continue;
-    const { jobs, error: jobError } = runJobs(at.forge, run.id, at.options);
+    const read = runJobs(at.forge, run.id, at.options);
+    const jobError = read.error;
+    // A job that failed in a green run was allowed to: GitHub's continue-on-error (which `gh` does
+    // not report as such), GitLab's allow_failure. Marked, so ✗ never sits under "✓ green" unexplained.
+    const jobs = read.jobs.map((job) => (run.state === "success" && job.state === "failed" ? { ...job, allowFailure: true } : job));
     if (jobError) {
       out(`  (jobs not read: ${jobError})`);
       continue;
