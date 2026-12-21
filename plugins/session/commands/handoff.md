@@ -35,7 +35,7 @@ plus an optional fourth at close-out:
   ``1. `/sdlc:intent journal-revert` — undo a grant from the journal, … — why: a wrong grant can only be fixed by hand`` —
   so the next session skips its own triage. An item with no natural entry point starts with the
   file to open. After the entry point comes the **What** (the change), then `— why:` and the
-  **Why** (who or what is hurt if it is left undone). The triage (`/backlog` § triage) reads the
+  **Why** (who or what is hurt if it is left undone). The triage (the session plugin's Triage) reads the
   What and Why to sort the item into a lane (do it now, log it, or decide it: keep, defer or
   drop); an item without a Why is proposed for Drop. `## Next` is an inbox: the close-out's
   triage empties it of everything but a kit gap it could not open and, in a sub-session, the Decide
@@ -43,12 +43,12 @@ plus an optional fourth at close-out:
   Two things are never Next items. A **check only the user can make** (a live system behind
   their sign-in, a fetch only their VPN reaches, hand testing in a built app) is said once, in the
   recap or report, as not run; from there it is theirs, not owed work. A **kit gap** is an issue
-  in the kit's repo (`/close-out` § 1, Kit gaps, a Log row of the triage); Next holds one only as
+  in the kit's repo (step 5 below, a Log row of the triage); Next holds one only as
   ``kit gap, not opened (<reason>): <title>`` when it could not be opened.
 - In a session that starts sub-sessions, `## Intent` opens with its **charter**:
-  `Charter: T1 …, T2 …`, the items it set out to do, in the user's ids (`/close-out` § 1, Charter).
-- `## Working together` — optional, after `## Next`, written only at close-out (`/close-out`
-  § 1, Working together), never by `/handoff` mid-task: the two-way points about the
+  `Charter: T1 …, T2 …`, the items it set out to do, in the user's ids (`/close-out`, Charter).
+- `## Working together` — optional, after `## Next`, written only at close-out (the closing
+  commands' Working together), never by `/handoff` mid-task: the two-way points about the
   collaboration, numbered, one per item, each opening with who raised it, e.g.
   ``1. Claude: scope map — I think the three-level scope map is overcomplicated for two apps; one flat list would route the same way.``
   or ``2. User: number every option I may answer.`` No section at all when there is none: it has
@@ -78,7 +78,7 @@ only the session that owns a worktree edit its `.claude/`, so the Stop hook writ
 and `session-ledger --record` above and the session-start brief say so. Its record's text goes to
 its parent instead: the session ends its final report with a `for the parent:` item holding the
 `title:`, `## Intent`, `## Decisions` and `## Next` in the format below, and the parent writes the
-record from it (`/close-siblings` § 2 step 4, `/close-out` § 1 Main-session steps). The hook
+record from it (`/close-siblings` after its merges, `/close-out` in its Main-session steps). The hook
 counts it as hosted only when the app marks it as started by another session
 (`CLAUDE_CODE_CHILD_SESSION=1`), its tree is a linked worktree, and a session that started in that
 worktree before it wrote between five minutes before its start and its last line; otherwise it
@@ -134,7 +134,7 @@ Do steps 1–6 first; the export renders the record, it never replaces it.
 1. Pick the **Suggested start**: the skills, commands or docs the receiving side should load
    first, named by path (for a reader in this repo, the `Next` entry points; for another repo,
    what it needs to read here).
-2. Write the note in the session-resume format of `/close-out` § 6: "Where: what — why" lines
+2. Write the note in the format of `/close-out`'s Session resume: "Where: what — why" lines
    for the major changes and the follow-ups (the _where_ a recipe from the project's recipe index,
    `kit.json` `paths.recipes`, when one fits), no branch, commit or push detail — the script's
    header carries that. The user's own words after `--export` lead the note when they gave any.

@@ -1,7 +1,7 @@
 ---
 description: Start a child session for UI fixes and enhancements of one area of the app (a page section, a tab or a free-text area) from one brief, so each UI polish sub-session starts the same way. Areas, harness routes and paths come from the project's scope map, kit.json paths.uiScopes. In a child session it runs the brief in place
 argument-hint: [scope]
-allowed-tools: Bash(git branch --show-current), Bash(git status:*), Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*)
+allowed-tools: Bash(git branch --show-current), Bash(git status:*), Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs:*)
 ---
 
 Arguments: $ARGUMENTS
@@ -37,8 +37,7 @@ record "add the scope map at `paths.uiScopes`" in the ledger record's `## Next`.
    (`list_sessions {"linked": true}`), plus one. None found → ask for the id and stop.
 3. **Branch.** `git branch --show-current` is the base. Uncommitted work stays here, so if the
    area's files hold uncommitted edits, say so and ask whether to commit first. Then run
-   `worktree-flow process-gate`: on exit 1 start nothing, name its files to the user and say this
-   session's process change must land on that checkout first (`/close-out` § 3, Process gate first).
+   `worktree-flow process-gate` (Follow-up sessions, item 1, below).
 4. **Start.** Load `mcp__ccd_session__start_session` if it is deferred, then call it with
    `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <base>`,
    `title: "<id>: <Scope> UI fixes and enhancements"`, `name` `<id>-<scope>-ui` in lower case,
@@ -87,3 +86,9 @@ Area
    the user's word. The full test suite and build, and the main-session-only steps, run in the
    parent at `/close-siblings`.
 ```
+
+## Shared procedures
+
+The procedure cited above by name, shared with `/close-out`, `/close-siblings` and `/backlog`:
+
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs sessions`

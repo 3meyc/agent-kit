@@ -4,9 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildPrompt } from "../plugins/session/scripts/ledger-summarize.mjs";
+import { loadedCommand } from "./session/loaded-command.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ");
-const command = (name) => read(`plugins/session/commands/${name}.md`);
+// What the agent reads when the command loads: its text with the shared procedures it prints.
+const command = (name) => loadedCommand(name).replace(/\s+/g, " ");
 
 test("a check only the user can make is said once and never written as owed work", () => {
   assert.match(command("handoff"), /Two things are never Next items\. A \*\*check only the user can make\*\*/);

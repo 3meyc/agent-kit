@@ -1,0 +1,402 @@
+# Closing procedures
+
+The procedures the closing commands share, each written once. A command prints the sections it
+follows when it loads (`session-ref <names>`, see `scripts/session-ref.mjs`) and cites them by
+name: Child or top-level, Landing, Push, CI wait, Close list, Triage, Backlog file, Follow-up
+sessions, Working together. `<base>` is the branch the work lands on, `<sdlc>` and `<ledger>` the
+`kit.json` `paths.sdlc` and `paths.ledger`; "the report" is the command's resume or closing report,
+and "the question" its one closing question.
+
+## Child or top-level
+
+A **child session** (a "sub-session" anywhere in the kit) is one whose parent merges and lands its
+branch: `mcp__ccd_session_mgmt__get_session` with `"self"` shows a `parentSessionId` and `detached`
+not `true` (a proposal card, `start_session`, a side session), or its base (`worktree-flow base`)
+is another session's `claude/*` branch, which it lands into and never pushes. Its parent pushes and
+waits for the CI run (`/close-out`, or `/close-siblings`); a push the user asked for in the child
+is named with its commit in the report, so the parent's run covers it.
+
+It is **top-level** instead, for pushing, the CI wait and the question's buttons, when:
+
+1. **its parent is archived**: `get_session` on the `parentSessionId` shows `isArchived: true` (or
+   no session) — a card the user started after its proposer was archived, or a parent archived
+   since. Its base is then an integration branch, not a `claude/*` one;
+2. **its parent works in another repository**: that parent cannot merge this branch;
+3. **a parent's close-out started it** (Follow-up sessions), as its brief says: that close-out is
+   over, so the parent will never push for it, whether or not the user archived it.
+
+Once this says child, record it with `worktree-flow role child`, so the kit's scripts see it too
+(`preflight` reminders, `session-ledger --done`, the commit's `parent-files:` line; without a
+record they take a `claude/*` base as the sign).
+
+## Landing
+
+Merge back into the integration branch one branch at a time: the base is merged into this branch
+first, so a conflict is resolved in the worktree that made the change, then `worktree-flow land`
+fast-forwards the base — the integration branch never takes a conflicted merge.
+`worktree-flow conflicts` predicts conflicts with the base and every other active worktree; run it
+before starting a second session on the same files. Ledger records never conflict (one file per
+session).
+
+1. **Bring the base in.** When `worktree-flow land --dry-run` says the base has commits this
+   branch lacks, merge them here, so any conflict is resolved by this session, in this worktree:
+   the app's `sync_with_base_branch` with `base: <base>`, or `git merge --no-edit <base>` when the
+   app refuses that base. Right after a merge (the base's, or a sub-session's in
+   `/close-siblings`), `worktree-flow deps` reinstalls dependencies when it changed a lockfile or
+   manifest (`kit.json` `commands.install`), so the checks and the lint hook run against the merged
+   tools. Resolve, run the checks (step 4), conclude the merge with `/git commit` (a conflicted
+   path resolved by hand is `git add`ed by the user first; exit 7 names any left), and dry-run
+   again.
+2. **Generated files.** A conflicted generated file or `<sdlc>/backlog.md` goes to
+   `worktree-flow regenerate` first, never straight to a hand edit: it merges the backlog by its
+   rows and rebuilds each file a `kit.json` `regenerate` rule names, staging each; resolve a
+   generated file's sources first when they conflict too. Only a backlog it leaves conflicted,
+   saying why, is resolved by hand.
+3. **An older start.** When the session started in a worktree cut from an older commit (its
+   SessionStart said `starts <n> commit(s) behind <base>` and it was not adopted), its work was
+   done against older files: name that in the report, and check the merged base's changes to the
+   files this session touched (`git diff <merge-base>..<base> -- <those files>`) before step 4.
+4. **Checks**, on the branch as it will land (after the base is merged in): every command in
+   `kit.json` `commands` that CI also runs (`check`, `lint`, `test`, `build`), or the project's own
+   `/check` command when it has one, so a failure is caught here rather than on the base. They run
+   through the `core` plugin's check runner (`/core:check` or the `core:check-runner` agent), so
+   only its pass/fail lines and failing `path:line` reach this session: one narrowed command (one
+   test file, one file's lint) inline when a reported cause is too thin to act on, a whole command
+   inline only when that agent cannot start or the user asks for the log, and the report says
+   which. A step the runner reports NOT RUN because its only form rewrites files (a `lint` that
+   applies fixes) is run inline by this session, its fixes committed through `/git commit`, and
+   the checks run again. A child session (Child or top-level) runs `check`, `lint` and the tests
+   that cover the files it changed; its parent runs the whole suite and `build` on the merged tree
+   (`/close-siblings`), and the report names them as deferred to the parent. A failure the session
+   introduced is fixed and committed first; one it did not (the base already fails) is named in the
+   report. Either stops the landing until fixed or the user says land anyway; a step not run is
+   reported as such.
+5. **Land.** `worktree-flow land` — a fast-forward of the base, nothing else. It refuses when the
+   checkout holding the base has an uncommitted edit in a file the landing changes: report that
+   file; the user settles that checkout.
+
+## Push
+
+1. Push the base (`/git push` from the checkout holding it, or `git push origin <base>`) only when
+   the user's answer said push. Never push a session branch for a landed change, this session's
+   or a sub-session's: the base carries it now. A branch pushed earlier is deleted on origin by
+   the command's own step, on that answer's word.
+2. After that push, a top-level session (Child or top-level) closes the close list (Close list,
+   item 4) and waits for the CI run (CI wait). A child session pushes only when the user asked it
+   to, closes nothing and waits for nothing: its parent does both.
+
+## CI wait
+
+After a push from a **top-level session** (Child or top-level), wait for the CI run on the pushed
+commit, when the repository has CI. A child session skips it: its parent's run is the CI proof for
+its work too. `forge-ci` does the forge's side, GitHub runs through `gh` and GitLab pipelines
+through `glab` alike.
+
+1. Find the run with `forge-ci runs <base>` (it looks once more when none shows yet), then one
+   `forge-ci wait <id>` with `run_in_background`, so its exit wakes this session: no polling loop
+   here.
+2. Its exit tells the result: 0 green, 1 red, 2 cancelled, 3 the CLI is missing or cannot read the
+   repository (say so with the reason it printed, which names what the token lacks), 4 still
+   running at its timeout, 5 skipped or waiting on a manual job.
+3. Green: one line in the report. Red: `forge-ci failed <id>` names each failed job, where it
+   failed and the end of its log; that run is a Not done item, and the archive waits for the
+   user's word.
+4. **Cancelled is not red** when the forge cancels a run in progress for a newer push to the same
+   branch: `forge-ci newest <base> --contains <pushed commit>` names the newest run on the base and
+   whether it holds the pushed commit; when it does, wait for that one the same way. Follow at most
+   two such hand-overs; after that, name the jobs that passed before each cancel and the newest
+   run's link as not waited for, and let the user decide the archive.
+5. `runs` finding no run means no CI for this push (on GitLab, a pipeline may run for merge
+   requests only): say that, never green. No push, no CI, or a child session: skip the wait.
+
+## Close list
+
+`worktree-flow issues` (with `--base <base>` in `/close-siblings`, so the merged sub-sessions'
+commits count; a sub-session closes none itself) names every issue the landing's commits close
+(`Closes #n`, `fixes owner/repo#n` …) or only mention, with its state on GitHub. GitHub closes an
+issue from a commit only when the commit reaches the default branch, so an issue fixed on any other
+base stays open unless this step closes it. None is left out:
+
+1. An issue a commit closes is named on its Done line as `owner/repo#n`. So is a charter item that
+   is an issue (the user said `#n`) and is done although no commit names it, and an issue a
+   sub-session's report or record says it fixed without naming it in a commit; each joins the close
+   list by hand.
+2. A mention-only issue joins the close list when this work finishes it; otherwise the recap names
+   it as left open, with why.
+3. The **close list** is the open issues the list marks `✓` when the base is not the default
+   branch, plus the ones items 1 and 2 added. It is shown in the report and rides on the button
+   that pushes: its message adds "then close <owner/repo#n …>", and the recap names the issues that
+   stay open. With no push the report names them as closing on the next one.
+4. **Closing**, after the push (Push), by a top-level session: each with the line
+   `worktree-flow issues` printed (`gh issue close … --comment "Fixed on <base> by: <commit
+   subjects>"`; on GitLab `glab issue note … --message "…"; glab issue close …`), one visible
+   command per issue, the same shape for one added by hand. On the default branch the push closes
+   them itself: it closes none and confirms each closed instead (`worktree-flow issues` again,
+   which reads each state); one still open is closed the same way. The click authorizes this; each
+   `gh issue close` (`glab issue close`) still goes through the normal permission ask.
+5. A child session closes nothing: its commits reach the parent's landing, whose own list names
+   them.
+6. When the list says the state is unknown (`gh` or `glab` missing, signed out or refused, no
+   GitHub or GitLab remote), the report names the issues as not checked, with that reason; nothing
+   is closed.
+
+## Triage
+
+`/close-out` and `/close-siblings` run this one triage on their follow-ups, and `/backlog triage`
+on the inbox. A sub-session with an open parent runs it too, on its own follow-ups, and leaves only
+its Decide rows to the parent (item 8). The follow-ups are one triage table, never a card each.
+
+The triage has one aim: **after it, no triaged item waits in `## Next`.** Each one is done,
+started, filed in a tracker, written to the backlog, or dropped on the user's word. A follow-up
+left in a record is a follow-up asked about again by every later triage, and lost once nobody
+reads that record. Inside a close-out it spends the context the session still has before the
+archive drops it. The user settles the lanes and verdicts before anything is carried out.
+
+1. **Rows.** Every follow-up becomes a row; leave out a `Resume:` item of a session still running
+   and `mark done:` and `for the parent:` items (main-session steps, not work). A kit gap is a row
+   in the Log lane (item 2.2). A check only the user can make (a live system behind
+   their sign-in, a fetch only their VPN reaches, hand testing in a built app) is never a new row:
+   the recap says it once as not run (`/handoff`, `## Next`). One already open in the inbox from
+   an earlier record is a row proposed Drop, Why `a check only the user can make; the recap said
+   it`, so it leaves the inbox. Columns: **#** (F1, F2 …, stable across replies),
+   **What** (the change, one line), **Why** (who or what is hurt if it is left undone, one line;
+   from the item's `— why:`, else written here, else `(no reason given)`), **Source**
+   (`<id8> <n>`, or `this session`), **Lane** (proposed, item 2: `do now: here`,
+   `do now: fork`, `do now: fresh`, `log: <owner/repo>`, `log: backlog` or `decide`), **Verdict**
+   (Decide rows only, `—` in the others; proposed, its marker before the word, a text symbol, not
+   an emoji: `☑︎ Keep`, `□ Open`, `↓ Defer`, `☒︎ Drop`; the first and the last carry U+FE0E so
+   they draw as text). The markers live in the Verdict cell only, never as bullets in the text
+   around the table. Rows go in lane order, Do now, then Log, then Decide (Keep and Open, then
+   Defer, then Drop); each keeps the id it was given, so the ids may run out of order.
+2. **Proposed lane.** Ask of each row, in this order:
+   1. **Do now** when it is clear what to do, it needs no choice from the user, and the context
+      to do it is in this session: a fix for what was found here, a missing test, a doc line, a
+      check that failed. Doing it now costs less than writing it down for a session that has to
+      find it all again. Where:
+      1. `here` when it is small (a few edits, files this session knows), done before the landing.
+      2. `fork` when it is bigger and its evidence lives in this conversation (what was tried,
+         read or ruled out): a sub-session started with `context: "fork"`, which inherits it.
+      3. `fresh` when it is bigger and its evidence lives in files: a sub-session started with
+         `context: "fresh"` and a brief this session writes (the files, what done looks like).
+   2. **Log** when it is real and clear but not for now, and writing it down needs no decision:
+      a defect seen in passing in code this work did not touch, an enhancement with an obvious
+      shape. The home is the first that exists:
+      1. a kit gap (a skill, hook, rule, recipe or script an installed plugin supplies, not a file
+         of this repo): the kit's issues, `log: <kit owner/repo>`, drafted and opened as item 3
+         says;
+      2. a project item, when the project has a tracker: an issue in its own repo,
+         `log: <owner/repo>`. It has one when `git remote get-url origin` is a GitHub or GitLab
+         remote, `gh repo view` (or `glab repo view`) answers for it, and `kit.json`
+         `closeOut.tracker` is not `"backlog"`;
+      3. otherwise the backlog, `log: backlog`, a `logged` row. A project without git, a forge or
+         a signed-in CLI keeps its follow-ups there.
+   3. **Decide** when it needs the user: a choice of approach, a priority, a cost only they can
+      weigh, or work too big to start without an agreed outcome. Its proposed verdict:
+      1. **Keep** only when leaving it hurts concretely: a defect a user sees, a release blocker, a
+         failing or missing check, or an unfinished item of the current charter.
+      2. **Open** when Claude has no verdict: the evidence points both ways, or the choice is the
+         user's (taste, priority, a cost only they can weigh). Its Why says what the choice hangs on;
+         the user decides.
+      3. **Defer** for the rest: polish, wording, refactors, process tweaks.
+      4. **Drop** when the Why does not hold up: already done elsewhere, superseded, no reason
+         given, or a check only the user can make.
+3. **Kit gaps.** A follow-up whose fix belongs to a kit (a skill, hook, rule, recipe or script an
+   installed plugin supplies from the plugin cache, not a file of this repo) is a Log row, never a
+   session: it is an issue in that kit's repo, the one list of every project's gaps. For each:
+   1. `kit-repo <plugin, plugin@marketplace or the kit file's path>` names the repo from the
+      plugin's marketplace source.
+   2. Draft it by the kit's `kit-gap` template: title `<plugin>: <the gap>`; body sections Plugin,
+      File, What happens, What should happen, Found in. When the kit's repo is public, Found in
+      describes this project generically (stack, plugins, the stage that ran), never by name, link
+      or domain detail.
+   3. The answer to the question opens them (item 5.2), with `--label kit-gap` (a repo without the
+      label takes it without, and the report says so); the record's `## Decisions` names each
+      `owner/repo#n`.
+   4. When `kit-repo` names no repo, `gh` is missing or signed out, `gh repo view <owner/repo>`
+      fails, or the user leaves them out, the gap goes to the record's `## Next` as
+      ``kit gap, not opened (<reason>): <title>``, so a later session opens it. Such an item from
+      an earlier record is retried the same way and marked done once opened.
+4. **Ask.** Show the table (its columns are the structure; the words in them and around it follow
+   the user's output style, core chat rule 13), with the drafted issues of the Log rows under it
+   (title and a two-line body each), then end the turn with `mcp__ccd_turn__wrap_up` (elsewhere,
+   one closing question); inside `/close-out` or `/close-siblings` it rides on their one question
+   instead. The first button accepts the proposed lanes and verdicts; that answer is the user's
+   word for each Do now row to join the charter, for each sub-session to start and for each issue
+   to be opened. The user may answer by ids instead, lists and ranges alike, moving a row to another
+   lane or giving a verdict (`F1 log, F3 fork, F4 keep, F5–F7 drop`); a row the answer does not
+   name keeps its proposal. A kit gap the answer drops or leaves unopened stays in `## Next` as not
+   opened.
+5. **Carry out**, after the answer:
+   1. **Do now** rows join the charter, `(added <date>)` (`/close-out`, Charter). `here`: done
+      in this session before the landing (inside `/close-siblings`, after the merges and before its
+      checks), committed with the rest. `fork` and `fresh`: started after the landing, when
+      there is one, as Follow-up sessions says; each lands itself through its own `/close-out`.
+   2. **Log** rows: each issue opened (`gh issue create --repo <owner/repo> --title "<title>"
+      --body-file <draft in the scratch folder>`, a kit gap with `--label kit-gap`; `glab issue
+      create` on GitLab), and its `owner/repo#n` reported. One that cannot be opened (the CLI is
+      missing or signed out, the repo refused) falls back: a project item becomes a `logged`
+      backlog row; a kit gap stays in `## Next` as ``kit gap, not opened (<reason>): <title>``,
+      the one item this triage leaves there, and the next close-out retries it.
+      `log: backlog` rows: a `logged` row in `<sdlc>/backlog.md` (Added today, Until `—`).
+   3. **Keep**: a session of its own, its charter that one row, started after the landing as
+      Follow-up sessions says, never left as a proposal card that can expire unseen. It lands
+      itself through `/close-out`; nothing waits for it.
+   4. **Open** the user turned into another lane or verdict: carried out as that. One the answer
+      leaves Open: an `open` row in `<sdlc>/backlog.md` (Added today, Until in 14 days), its Why
+      saying what the choice hangs on; `/backlog review` asks again.
+   5. **Defer**: a `deferred` row in `<sdlc>/backlog.md` (Added today, Until in 14 days).
+   6. **Drop**: nothing more.
+   7. Every row with a Source, except a kit gap that could not be opened:
+      `session-ledger --done <id8> <n>`, so it leaves the inbox.
+   8. Every row: one line in this session's record's `## Decisions`:
+      `F1 a1b2c3d4 1: do now here`, `F2 a1b2c3d4 2: do now fork — <session title>`,
+      `F3 a1b2c3d4 3: log — my-org/my-app#41`, `F4 a1b2c3d4 4: log — backlog`,
+      `F5 a1b2c3d4 5: keep — <session title>`, `F6 a1b2c3d4 6: defer`,
+      `F7 a1b2c3d4 7: open — <what the choice hangs on>`, `F8 a1b2c3d4 8: drop — <why>`.
+   A backlog row is one row of the table in `<sdlc>/backlog.md`, columns
+   `| Source | What | Why | Kind | Added | Until |`; a missing file starts as `# Backlog`, a line
+   saying the rows enter through a triage and leave by `/backlog pick` or a Drop, and that table
+   (`/backlog` shows the whole format). Only a main session writes it.
+6. **Order.** The `do now: here` rows are done first, right after the answer, so the landing's
+   checks cover them and they land with the rest; the Log rows' issues are opened and the backlog
+   rows written in the same pass.
+7. **Commit** the backlog and the records through `/git commit`. A `<sdlc>/backlog.md merge=union`
+   line in `.gitattributes` is deleted in that commit (and `.gitattributes` itself when the line
+   was all it held): a union merge brings removed rows back.
+8. **In a sub-session with an open parent** (Child or top-level) the lanes run in its own
+   `/close-out`, while it still has the context, with three limits. Do now is `here` only: a row
+   too big for that is a Decide row. A `log: backlog` row is not written (the backlog is the
+   parent's file): it goes to the record's `## Next` as
+   `for the parent: <sdlc>/backlog.md: logged row — <What> — why: <Why>`. And the Decide rows
+   are not decided here: each stays in the record's `## Next` with its What and `— why:`, and
+   the parent's triage decides it. The rest (`here` rows done, issues opened) is carried out
+   as above. It starts no sessions; its recap names the Decide rows in a few words each, so the
+   parent's note shows them. A child whose parent is archived triages and starts them as a
+   top-level session does.
+
+## Backlog file
+
+`<sdlc>/backlog.md` holds every follow-up a triage sent there, and nothing else. A row enters only
+through a triage and leaves only by `/backlog pick`, or by a Drop the user gives in
+`/backlog review` or a triage. Nothing leaves it on a date alone. It is a top-level `<sdlc>/*.md`
+file, so only a main session writes it: a sub-session lists the edit for its parent
+(`for the parent: <sdlc>/backlog.md: <row>`), and its commit of the file is refused (exit 10).
+
+```markdown
+# Backlog
+
+Follow-ups nobody is doing yet. Rows enter through `/backlog triage` (or the triage of
+`/close-out` and `/close-siblings`) and leave by `/backlog pick` or a Drop the user gives.
+
+| Source | What | Why | Kind | Added | Until |
+| --- | --- | --- | --- | --- | --- |
+| a1b2c3d4 3 | Merge the two import result tables | Users read two counts for one run | deferred | 2026-11-14 | 2026-11-28 |
+| a1b2c3d4 5 | Export skips rows with an empty date | A user loses those rows without a warning | logged | 2026-11-14 | — |
+```
+
+1. **Source** is the row's key: the ledger item it came from, `<id8> <n>`, unique and permanent.
+   The B-numbers (B1, B2 …) are the rows' order in the file, shown by `/backlog` and used by `pick`
+   and `review` in the same conversation; they are never written into the file.
+2. **Kind** says how the row got here: `logged` (the Log lane, in a project with no tracker: the
+   backlog is the tracker), `deferred` (a Defer: not now, ask again) or `open` (an Open the user
+   left undecided). An older table without the column reads as all `deferred`; the next change to
+   the file adds the column.
+3. **Until** is **Added** plus 14 days for `deferred` and `open` rows, and `—` for `logged` ones.
+   A row past it is **due**: `review` asks about it again. It is never removed for being due: an
+   item nobody picked may still be needed, and a date cannot tell.
+4. Two main sessions may change the file at once (two roots closing out). It merges as text, so
+   that is a conflict, and `worktree-flow regenerate` settles it by the rows' Source: a row either
+   side removed stays removed, a row either side added lands once, a row one side edited keeps
+   the edit (edited on both sides, this branch's edit stands); it stages the file. Resolve it by
+   hand only when `regenerate` leaves it conflicted and says why: both sides changed the text
+   around the table, one side deleted the file, or a side has no table. Removing rows (`pick`,
+   `review`) is for one session at a time, normally the daily one.
+5. Never add `merge=union` for the file: a union merge brings removed rows back. Older versions
+   of `/backlog` added `<sdlc>/backlog.md merge=union` to `.gitattributes`; a triage, `pick` and
+   `review` delete that line when they find it (and `.gitattributes` itself when the line was all
+   it held), in the commit of their own change. Until then `worktree-flow conflicts` names it,
+   and the clone's `.git/info/attributes` (set by the session plugin) keeps the file merging as
+   text either way.
+
+## Follow-up sessions
+
+The sessions a triage answer starts (a `do now: fork` or `do now: fresh` row, a Keep), and the
+ones `/backlog pick` and `/ui-fixes` start. The user's answer or command is the word for them, so
+they are started, not proposed: a proposal card expires unseen after a week, and the item it
+carried would be gone from both the inbox and the backlog. A child session with an open parent
+starts none (Triage, item 8).
+
+1. **Process gate first.** Before the first start, run `worktree-flow process-gate`. A sub-session
+   in a worktree reads the `.claude/` of the checkout its worktree sits in, not its branch's, so a
+   process change of this session (a record flagged `process-change`: settings, skills, agents,
+   commands, rules, MCP config, `CLAUDE.md`, `kit.json`) that has not reached that checkout's
+   working tree reaches no sub-session. Exit 0: start them. Exit 1: start none; tell the user the
+   files it names and that the change must land there first (the landing on the branch that
+   checkout has out does it), or that the sessions can start outside the checkout, and wait for
+   their word. Never start them anyway and mention it afterwards.
+2. **The call.** One `mcp__ccd_session__start_session` per triage row (or per group of rows, item
+   4), `initiation: "user_asked"`, `use_worktree: true`, after the landing when there is one, so
+   the base already holds this work:
+   1. **Do now, `fork`**: `context: "fork"`. It inherits this conversation, so the evidence that
+      made the row clear (what was tried, read or ruled out) comes along. Its `prompt` is short:
+      which row (`F3: <What>`), what done looks like, and the opening and closing lines below.
+   2. **Do now, `fresh`**, and **Keep**: `context: "fresh"`. Its `prompt` names the files, what
+      done looks like, and the entry point (`/sdlc:intent <new-slug>` for anything that needs an
+      agreed outcome first, which a Keep usually does), with the row's What, Why and Source as its
+      charter.
+3. **Opening and closing lines.** Every `prompt` a close-out writes opens with
+   `First run: worktree-flow adopt <base> — this worktree's base is <base>.` (a new session's
+   worktree may be cut from the repository's default branch rather than `<base>`; `adopt` steps
+   past the files the SessionStart hooks already wrote, `.codegraph/` and the ledger's
+   `INDEX.md`) and closes with
+   `When the work is done (after /sdlc:finish for an SDLC item), run /close-out; it lands your branch on <base>. Your parent's close-out is over: at yours you are top-level, so you push <base> and wait for its CI run yourself.`
+   Every sub-session brief says who lands its branch, this session or its parent when notified, so
+   a finished branch never waits on a question the user may archive away.
+4. **Three per close-out at most**: when the triage proposes more, it proposes them as fewer
+   sessions with several rows each (one charter, `F2, F5`) instead, and says so in the table.
+
+## Working together
+
+Unless `kit.json` `closeOut.feedback` is `false`, the report ends with Working together, a short
+two-way exchange about the collaboration, the last thing before the question, so the user answers
+it there. In `/close-siblings` it is one for the whole family of sessions, not one per child, drawn
+from this work and the sub-sessions' records' `## Working together` items.
+
+1. **Claude's half**: at most two items, `W1` and `W2`, in the first person, said the way a
+   colleague would say it across the desk: an opinion or an assumption, with what, where and why,
+   and what Claude would do instead. It is about the work's direction and the partnership, not
+   its bookkeeping:
+   1. are we going the right way: a design that grew too complicated, a goal that drifted, a
+      shortcut that will cost later;
+   2. what we missed: a question nobody asked, a user or case left out, a check that never ran;
+   3. how we talk: the conversation buried under logs and tables, a joke answered with a report,
+      an ask that was unclear, an answer that waited.
+
+   Either side's habits count. Counts, costs, line totals and commit messages stay out unless one
+   is the reason for the point; nothing that would fit any session; no flattery and no apologies.
+   A habit worth keeping may go in as a suggestion ("keep doing X: it is why Y went fast"). With
+   nothing worth saying there are no items. Examples:
+   `W1: scope map — I think the three-level scope map is overcomplicated for two apps: every brief now explains it before doing anything. One flat list would route the same way; I'd cut it before it spreads.`
+   `W2: our chat — my last three replies were mostly check output, and your joke about the naming got a table back. I'll keep the logs in the files and talk to you here.`
+2. **The user's half**: one line under it inviting the user's own, answered by reference in the
+   same message as the answer to the question (`W1 agree; and stop doing X`). It is shown even
+   when Claude has no items, and costs no extra turn. The user may answer in words instead of a
+   click, the landing choice first and their points after it (`land, push, archive; W1 agree, and
+   stop doing X`); a click means none from the user. It needs no button of its own.
+3. **Into the record.** Every item from either side goes into the record's `## Working together`
+   (`/handoff`), one per point, opening with `Claude:` or `User:`: Claude's when the report is
+   written, the user's from the answer, before the commit that lands. A child with an open
+   parent writes it there like its follow-ups, so the parent reads it; a child sharing the
+   worktree puts it into its `for the parent:` item. With the ledger off it stays in chat, and
+   repeats go unseen.
+4. **Repeats.** The session-start brief lists the newest Working together items of recent records
+   (the records' `## Working together` hold the rest). A point from either side that makes the
+   same point as one there is marked `(repeat of <id8>)`, and the command proposes the exact line
+   for its one home: voice in the user's output-style file (`~/.claude/output-styles/<style>.md`),
+   how the user and Claude work in the global `~/.claude/CLAUDE.md`, project facts in project
+   memory. For Claude's own item the line comes with it before the question; for a repeat the user
+   raises in the answer, it closes the command's last message, counted apart from any word limit.
+   It names the file and the line and never writes either file itself.
+5. **Not repeated afterwards.** The last report (close-out's session resume, close-siblings'
+   closing report) has no Working together: it came before the question, where it could be
+   answered, and lives in the record; only the proposed line of item 4 closes it.

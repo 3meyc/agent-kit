@@ -1,7 +1,7 @@
 /**
  * Whether this checkout's session is a sub-session (a child whose parent lands its branch) or the
  * main session, as far as git can tell. The agent's own check is the desktop app's `get_session`
- * (`/close-out` § 2 step 6); scripts cannot call it, so they read what git records:
+ * (Child or top-level in `references/closing.md`); scripts cannot call it, so they read what git records:
  *
  *   1. `branch.<branch>.kitRole` (`child` or `main`), written by `worktree-flow role <child|main>`;
  *   2. else `branch.<branch>.kitBase`, the base `worktree-flow base`/`adopt` recorded: another

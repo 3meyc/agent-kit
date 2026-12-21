@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- session: what the closing commands repeated is written once, in `references/closing.md`: who counts as a child session, landing, the push, the CI wait, the issue close list, the triage, the backlog file's format, starting follow-up sessions and Working together. `/close-out`, `/close-siblings`, `/backlog` and `/ui-fixes` print the sections they follow when they load (`scripts/session-ref.mjs`) and cite them by name; no command cites another by section number any more. `close-out.md` drops from 476 to 280 lines and `backlog.md` from 205 to 66; a close-out now loads about 7,800 words in all, where following its references to `/backlog` had meant about 8,700. Behaviour is unchanged.
+
 ## 2026-12-21 — thirty-third `stable`
 
 `stable` points at the commit that adds this entry. Checks run in the check runner by default, a session's claims and record follow its conversation, and `/git` pushes and makes branches through guarded commands that never force or delete.

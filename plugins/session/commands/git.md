@@ -58,13 +58,13 @@ as a docs review or an audit), and the script prints a `preflight:` line for a s
 relay those lines. `preflight run <id>` runs a step's command and clears its count; `preflight done
 <id>` clears a step that ran another way. Never run a step unasked: say which are due. A step
 scoped to the main session (`[main session]` in the status above) prints no line in a sub-session:
-its parent runs it on the merged tree (`/close-siblings` § 3).
+its parent runs it on the merged tree (`/close-siblings`, Check).
 
 In a sub-session, a commit that holds a top-level `<paths.sdlc>/*.md` file (the backlog, an index)
 is refused with exit 10 and commits nothing, unless `--allow-parent-file <path>` names it on the
 user's word; a commit that holds a `kit.json` `parentFiles` path prints a `parent-files:` line;
 relay either. Those files (a changelog, roadmaps, backlog rows) are the parent's to write: the
-session undoes the edit and lists it in its record's `## Next` (`/close-out` § 1, Main-session
+session undoes the edit and lists it in its record's `## Next` (`/close-out`, Main-session
 steps).
 
 `merge <from> into <branch>` merges into a local branch no worktree has checked out, through

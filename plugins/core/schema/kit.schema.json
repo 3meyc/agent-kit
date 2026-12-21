@@ -269,7 +269,7 @@
           "type": "string",
           "enum": ["auto", "backlog"],
           "default": "auto",
-          "description": "Where the triage's Log lane writes a project follow-up (`/backlog` § triage). `auto`: an issue in the project's own repo when `origin` is a GitHub or GitLab remote and `gh` or `glab` can read it, else a `logged` row of `<paths.sdlc>/backlog.md`. `backlog`: always the backlog row, for a project whose team tracks work elsewhere. Kit gaps go to the kit's issues either way."
+          "description": "Where the triage's Log lane writes a project follow-up (the session plugin's Triage). `auto`: an issue in the project's own repo when `origin` is a GitHub or GitLab remote and `gh` or `glab` can read it, else a `logged` row of `<paths.sdlc>/backlog.md`. `backlog`: always the backlog row, for a project whose team tracks work elsewhere. Kit gaps go to the kit's issues either way."
         }
       }
     },

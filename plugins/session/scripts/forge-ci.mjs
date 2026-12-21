@@ -1,7 +1,7 @@
 /**
  * `forge-ci` (on the Bash PATH, from the plugin's `bin/`): the CI runs of a pushed commit on the
  * checkout's forge, GitHub Actions through `gh` or GitLab pipelines through `glab`, in one form.
- * `/close-out` § 2 step 6 and `/close-siblings` § 4 call it after a push: `runs` finds the run,
+ * `/close-out` and `/close-siblings` call it after a push (CI wait in `references/closing.md`): `runs` finds the run,
  * `wait` (in the background, so its exit wakes the session) waits for it, `failed` names what
  * broke, `newest --contains` takes over from a run a newer push cancelled. Read-only on the forge.
  */

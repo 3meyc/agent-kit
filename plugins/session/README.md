@@ -28,6 +28,11 @@ A project adds its own close-out steps (a status check of its clones, rows in it
 skill named `session-ext-close-out` or `session-ext-close-out-<name>`: `/close-out` and
 `/close-siblings` load every such skill listed in the session, in name order, before landing.
 
+What the closing commands share is written once, in [references/closing.md](references/closing.md):
+who counts as a child session, landing, the push, the CI wait, the issue close list, the triage,
+the backlog file's format, starting follow-up sessions and Working together. Each command prints
+the sections it follows when it loads (`scripts/session-ref.mjs <names>`) and cites them by name.
+
 ## Sub-sessions and the main session
 
 A session that fans work out to sub-sessions lands them with `/close-siblings`. Steps that need the
@@ -42,11 +47,12 @@ sub-session, where they repeat on overlapping diffs and conflict at the merge.
 | 4 | Another session's ledger item done | Its own record's `## Next` says `mark done: <id8> <n> — <why>`; `session-ledger --done` refuses | `/close-siblings` § 2 step 4 runs `session-ledger --done` |
 | 5 | `kit.json` `parentFiles` and top-level `<paths.sdlc>/*.md` (changelog lines, roadmap and backlog ticks, release notes) | Its record's `## Next` says `for the parent: <file>: <edit>`; a commit of a top-level `<paths.sdlc>/*.md` file is refused (exit 10, `--allow-parent-file` on the user's word), of a `parentFiles` path prints `parent-files:` | `/close-siblings` § 2 step 4 writes them after the merges |
 | 6 | A conflict in a generated file or in `<paths.sdlc>/backlog.md` | `worktree-flow regenerate` merges the backlog by its rows and rebuilds the files a `kit.json` `regenerate` rule names | The same, when merging the sub-sessions |
-| 7 | A follow-up found along the way | No session card mid-task; at its close-out it does the Do now rows that fit and opens the Log rows' issues, and only the Decide rows go to its record's `## Next` with their What and `— why:` | `/close-siblings` § 1 decides them against the main session's charter (`/backlog` § triage): Keep, Open, Defer to `<paths.sdlc>/backlog.md`, or Drop |
+| 7 | A follow-up found along the way | No session card mid-task; at its close-out it does the Do now rows that fit and opens the Log rows' issues, and only the Decide rows go to its record's `## Next` with their What and `— why:` | `/close-siblings` § 1 decides them against the main session's charter (Triage): Keep, Open, Defer to `<paths.sdlc>/backlog.md`, or Drop |
 | 8 | Landing its branch | Its brief says who lands it: the sub-session at its `/close-out`, or the parent when notified | Whether a branch landed is read from git (`git log <base>`, `git reflog <base>`, the branch's existence, `git merge-base --is-ancestor`), never from a session's note or an archive notice |
 | 9 | Starting a sub-session into a worktree | Starts none while its parent is open | `worktree-flow process-gate` first. A worktree session reads the `.claude/` of the checkout its worktree sits in, not its branch's, so a process change (settings, skills, agents, commands, rules, MCP config, `CLAUDE.md`, `kit.json`) not yet in that checkout's working tree reaches no sub-session. Exit 1 names the files; none starts until the change lands there or the user says otherwise |
 
-Whether this is a sub-session is the desktop app's answer (`/close-out` § 2 step 6). The scripts
+Whether this is a sub-session is the desktop app's answer (Child or top-level, in the shared
+[closing procedures](references/closing.md)). The scripts
 cannot ask the app, so they read git: `worktree-flow role child` records it, and a recorded base on
 another session's `claude/*` branch means child too; `worktree-flow role` shows which. With
 neither, a script treats the session as the main one and behaves as before.
