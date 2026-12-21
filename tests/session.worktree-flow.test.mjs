@@ -1404,7 +1404,7 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     expect(flow(main, "remove", hand).stderr).toContain("refusing to remove");
     // N1: land names the index, and the way out.
     expect(flow(hand, "land", "--dry-run", "--report").stdout).toContain(
-      `commit everything first, the ledger record included: ${index}; ${index} is not what the ledger hook writes now`,
+      `commit everything first, the ledger record included: ${index}; ${index} is edited or staged, so not the ledger hook's`,
     );
 
     // N3: a reworded row and a hand-added row, both shaped like the generator's, are still a hand edit.

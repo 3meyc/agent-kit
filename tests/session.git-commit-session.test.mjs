@@ -58,7 +58,7 @@ function commitSession(
 function fakeLedger(
   status,
   output = "",
-  { refresh, files = [], recordText = "record\n" } = {},
+  { refresh, files = [], recordText = "record\n", indexCheck = 0 } = {},
 ) {
   const dir = `${repo}-hooks`;
   mkdirSync(dir, { recursive: true });
@@ -68,6 +68,8 @@ function fakeLedger(
     `import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 const args = process.argv.slice(2);
+// \`--index --check\`: 0 says the index is the hook's, 1 that someone edited it.
+if (args[0] === "--index") process.exit(${indexCheck});
 if (args[0] === "--files") {
   for (const line of ${JSON.stringify(files)}) console.log(line);
   process.exit(0);
@@ -817,6 +819,19 @@ require("node:module").syncBuiltinESMExports();`,
       const named = commitSession([".claude/ledger/INDEX.md"], "test: named", { cwd: wt, args: ["--session", "a"], env: hooks.env });
       expect(named.status).toBe(0);
       expect(inWorktree(wt, "show", "--name-only", "--format=", "HEAD")).toBe(".claude/ledger/INDEX.md");
+    });
+
+    // T5: an index someone edited is left out as edited, not as kit-written.
+    it("says an edited index it leaves out is edited, and how to commit it", () => {
+      const wt = linkedWorktree();
+      mkdirSync(join(wt, ".claude", "ledger"), { recursive: true });
+      writeFileSync(join(wt, ".claude", "ledger", "INDEX.md"), "# Session ledger\n\nMy own note.\n");
+      writeFileSync(join(wt, "mine.txt"), "mine\n");
+      const hooks = fakeLedger(0, "", { files: ["mine.txt", ".claude/ledger/INDEX.md"], indexCheck: 1 });
+      const swept = commitSession([], "test: sweep", { cwd: wt, args: ["--worktree", "--session", "a"], env: hooks.env });
+      expect(swept.status).toBe(0);
+      expect(swept.stdout).toContain("left out: .claude/ledger/INDEX.md (edited: name it to commit it)");
+      expect(swept.stdout).not.toContain("left out (kit-written)");
     });
 
     it("lets a main session commit a top-level <sdlc>/*.md", () => {

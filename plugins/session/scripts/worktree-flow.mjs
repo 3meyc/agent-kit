@@ -381,9 +381,10 @@ function dirtyCounts(path) {
 
 /**
  * Whether the index is the `ledger-stop` hook's: untracked or changed in the work tree only, and
- * exactly what the generator writes now (`session-ledger --index --check`, which writes nothing).
- * Not a guess at what its lines look like: a reworded intro after a kit update is still the hook's,
- * and a hand-added row never is (N1, N3). A staged or deleted index is someone's work.
+ * what the generator writes now or last wrote, untouched (`session-ledger --index --check`, which
+ * writes nothing). Not a guess at what its lines look like: a reworded intro after a kit update is
+ * still the hook's, and a hand-added row never is (N1, N3). An index edited since the last Stop, or
+ * staged, or deleted, is someone's work; the next Stop rewrites it all the same (T2).
  * @param {string} tree @param {{ code: string, path: string }} entry
  */
 function indexIsHookOutput(tree, entry) {
@@ -737,7 +738,7 @@ export function uncommittedNote(tree) {
   const paths = [...(tree.dirtyPaths ?? []), ...(tree.ledgerEntries ?? []).map((entry) => entry.path)];
   const shown = paths.slice(0, 5).join(", ") + (paths.length > 5 ? ` and ${paths.length - 5} more` : "");
   const index = tree.index && paths.includes(tree.index)
-    ? `; ${tree.index} is not what the ledger hook writes now: commit it by name if the change is yours, else \`session-ledger --index\` writes it again`
+    ? `; ${tree.index} is edited or staged, so not the ledger hook's: commit it by name if the change is yours, else \`session-ledger --index\` writes it again`
     : "";
   return `${shown}${index}`;
 }

@@ -687,7 +687,14 @@ function collectPaths(options, reword) {
   // Never silent: a project that tracks the index or .codegraph/.gitignore must learn how to commit it.
   const kept = new Set(paths);
   const dropped = filesOf(all).filter((path) => !kept.has(path));
-  const note = dropped.length ? `left out (kit-written): ${dropped.join(", ")}; name the file to commit it` : "";
+  // An index someone edited since the last Stop is not the hook's output: say so (T5).
+  const index = `${kit.paths.ledger}/INDEX.md`;
+  const indexEdited = dropped.includes(index) && spawnSync(process.execPath, [LEDGER, "--index", "--check"], { cwd: top, encoding: "utf8" }).status !== 0;
+  const kitOnes = dropped.filter((path) => !(indexEdited && path === index));
+  const note = [
+    kitOnes.length ? `left out (kit-written): ${kitOnes.join(", ")}; name the file to commit it` : "",
+    indexEdited ? `left out: ${index} (edited: name it to commit it)` : "",
+  ].filter(Boolean).join("; ");
   if (paths.length === 0) {
     if (!reword) fail(1, `nothing changed under: ${options.paths.join(" ") || "this worktree"}${note ? `; ${note}` : ""}`);
     return paths;
