@@ -800,6 +800,24 @@ require("node:module").syncBuiltinESMExports();`,
       expect(allowed.stdout).toContain("parent-files: CHANGELOG.md belong to the main session and went in on the user's word");
     });
 
+    // J5: dropping a kit-written file is said, with how to commit it anyway.
+    it("names the kit-written files it leaves out, and commits one named exactly", () => {
+      const wt = linkedWorktree();
+      mkdirSync(join(wt, ".claude", "ledger"), { recursive: true });
+      writeFileSync(join(wt, ".claude", "ledger", "INDEX.md"), "# Session ledger\n");
+      writeFileSync(join(wt, "mine.txt"), "mine\n");
+      const hooks = fakeLedger(0, "", { files: ["mine.txt", ".claude/ledger/INDEX.md"] });
+      const swept = commitSession([], "test: sweep", { cwd: wt, args: ["--worktree", "--session", "a"], env: hooks.env });
+      expect(swept.status).toBe(0);
+      expect(swept.stdout).toContain("left out (kit-written): .claude/ledger/INDEX.md; name the file to commit it");
+      const folder = commitSession([".claude/ledger"], "test: folder", { cwd: wt, args: ["--session", "a"], env: hooks.env });
+      expect(folder.status).toBe(1);
+      expect(folder.stderr).toContain("nothing changed under: .claude/ledger; left out (kit-written): .claude/ledger/INDEX.md");
+      const named = commitSession([".claude/ledger/INDEX.md"], "test: named", { cwd: wt, args: ["--session", "a"], env: hooks.env });
+      expect(named.status).toBe(0);
+      expect(inWorktree(wt, "show", "--name-only", "--format=", "HEAD")).toBe(".claude/ledger/INDEX.md");
+    });
+
     it("lets a main session commit a top-level <sdlc>/*.md", () => {
       const wt = linkedWorktree();
       mkdirSync(join(wt, "docs", "sdlc"), { recursive: true });

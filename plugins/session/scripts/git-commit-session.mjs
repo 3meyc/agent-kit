@@ -681,12 +681,18 @@ export function withoutKitWritten(entries, named, config) {
 /** The changed files to commit: the named paths, or everything changed in this session's worktree. */
 function collectPaths(options, reword) {
   const scope = pathScope(options);
-  const entries = scope.length ? withoutKitWritten(statusEntries(scope), options.worktree ? [] : scope, kit) : [];
+  const all = scope.length ? statusEntries(scope) : [];
+  const entries = withoutKitWritten(all, options.worktree ? [] : scope, kit);
   const paths = filesOf(entries);
+  // Never silent: a project that tracks the index or .codegraph/.gitignore must learn how to commit it.
+  const kept = new Set(paths);
+  const dropped = filesOf(all).filter((path) => !kept.has(path));
+  const note = dropped.length ? `left out (kit-written): ${dropped.join(", ")}; name the file to commit it` : "";
   if (paths.length === 0) {
-    if (!reword) fail(1, `nothing changed under: ${options.paths.join(" ") || "this worktree"}`);
+    if (!reword) fail(1, `nothing changed under: ${options.paths.join(" ") || "this worktree"}${note ? `; ${note}` : ""}`);
     return paths;
   }
+  if (note) console.log(note);
   const keptOnDisk = cachedDeletionsOnDisk(entries);
   if (keptOnDisk.length) {
     fail(
