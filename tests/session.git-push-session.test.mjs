@@ -57,6 +57,18 @@ test("pushes a new branch with an upstream on origin, then counts later commits"
   assert.match(second.stdout, /^pushed 2 commit\(s\) to origin\/feat\/x$/m);
 });
 
+test("refuses to set an upstream on a branch origin already has, so it never moves someone's branch", () => {
+  gitIn(dir, "clone", "-q", remote, other);
+  gitIn(other, "push", "-q", "origin", "main:refs/heads/feat/taken");
+  const theirs = remoteTip("feat/taken");
+  gitIn(repo, "checkout", "-q", "-b", "feat/taken");
+  commit(repo, "mine.txt", "mine\n");
+  const result = push();
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /origin already has a branch feat\/taken/);
+  assert.equal(remoteTip("feat/taken"), theirs);
+});
+
 test("says so when there is nothing to push", () => {
   const result = push();
   assert.equal(result.status, 0, result.stderr);

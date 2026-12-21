@@ -59,12 +59,20 @@ function gitFailed(result, what) {
   return 1;
 }
 
-/** Why `name` cannot be the new branch's name, or null when it can. */
+/**
+ * Why `name` cannot be the new branch's name, or null when it can. Origin is asked itself: the
+ * local copy of its branches may predate a push, and the first push would then fast-forward that
+ * branch. No `origin` remote, nothing to collide with; one that cannot be reached, refused.
+ */
 function nameProblem(name) {
   if (name.startsWith("-")) return `"${name}" is a flag, not a branch name`;
   if (git(["check-ref-format", "--branch", name]).status !== 0) return `"${name}" is not a valid branch name`;
   if (refExists(`refs/heads/${name}`)) return `branch ${name} already exists`;
-  if (refExists(`refs/remotes/origin/${name}`)) return `origin/${name} already exists`;
+  if (refExists(`refs/remotes/origin/${name}`)) return `origin already has a branch ${name}`;
+  if (gitValue(["remote", "get-url", "origin"]) === null) return null;
+  const asked = git(["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${name}`]);
+  if (asked.status === 0) return `origin already has a branch ${name}`;
+  if (asked.status !== 2) return `could not ask origin whether ${name} exists (${asked.stderr.trim() || `exit ${asked.status}`}); nothing done`;
   return null;
 }
 

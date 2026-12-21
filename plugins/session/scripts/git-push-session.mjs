@@ -80,6 +80,18 @@ export function main(args) {
     return refuse(`remote "${remote}" is a mirror, whose pushes force; push it by hand`);
   }
 
+  // Setting an upstream on a name origin already has would fast-forward that branch, which may be
+  // someone else's: ask origin itself, since the local copy of its branches may predate a push.
+  if (!tracked) {
+    const asked = git(["ls-remote", "--exit-code", "--heads", remote, `refs/heads/${name}`]);
+    if (asked.status === 0) {
+      return refuse(`${remote} already has a branch ${name}; set ${branch}'s upstream by hand if it is this branch's`);
+    }
+    if (asked.status !== 2) {
+      return refuse(`could not ask ${remote} whether ${name} exists (${asked.stderr.trim() || `exit ${asked.status}`}); nothing pushed`);
+    }
+  }
+
   const trackingRef = `refs/remotes/${remote}/${name}`;
   const known = tracked && gitValue(["rev-parse", "--verify", "--quiet", trackingRef]) !== null;
   const ahead = known ? Number(gitValue(["rev-list", "--count", `${trackingRef}..refs/heads/${branch}`]) ?? "0") : null;

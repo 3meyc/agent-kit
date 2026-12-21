@@ -81,6 +81,21 @@ test("create refuses a name that exists here or on origin, a missing start point
   assert.equal(tip("refs/heads/fresh"), "");
 });
 
+// The local copy of origin's branches can be stale: a name someone pushed since the last fetch
+// must not pass, or the first push fast-forwards their branch.
+test("create and rename ask origin itself whether the name is taken, not the last fetch", () => {
+  const other = join(dir, "other");
+  gitIn(dir, "clone", "-q", remote, other);
+  gitIn(other, "push", "-q", "origin", "main:refs/heads/theirs");
+  assert.equal(tip("refs/remotes/origin/theirs"), "");
+  for (const args of [["rename", "theirs"], ["create", "theirs", "origin/main"]]) {
+    const result = branch(...args);
+    assert.equal(result.status, 2, args.join(" "));
+    assert.match(result.stderr, /origin already has a branch theirs/);
+  }
+  assert.equal(current(), "dev");
+});
+
 test("rename renames the current branch and drops an upstream of another name", () => {
   const before = tip("HEAD");
   const result = branch("rename", "feat/my-app-APP-2");
