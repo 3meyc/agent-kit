@@ -1273,6 +1273,13 @@ describe("adopt", () => {
     }
   });
 
+  // A `git push` rule would also pass `--force` (a rule's `*` matches any text); the push command
+  // takes no arguments, so it is allowed by its exact name.
+  it("allows session's push only as the exact git-push-session, never a git push rule", () => {
+    assert.ok(PLUGIN_ALLOW.session.includes("Bash(git-push-session)"));
+    assert.ok(!Object.values(PLUGIN_ALLOW).flat().some((rule) => /git push|git-push-session[ :*]/.test(rule)));
+  });
+
   it("writes only the keys it adds and leaves the file's own lines as they were (#77)", () => {
     const original = [
       "{",
