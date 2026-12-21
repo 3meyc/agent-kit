@@ -1,6 +1,7 @@
-// `git-push-session`: the one push `/git` pre-approves. It takes no arguments, pushes the current
-// branch to its upstream (or sets one on `origin`) with an explicit refspec that has no `+`, and
-// never forces: a permission rule cannot tell `git push` from `git push --force`, a command name can.
+// `git-push-session [<branch>]`: the one push `/git` pre-approves. It pushes the current branch, or
+// the one local branch it names, to its upstream on `origin` (or sets one there) with an explicit
+// refspec that has no `+`, and never forces. A permission rule cannot tell `git push` from
+// `git push --force`; this command refuses every argument of its own but a local branch name.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
