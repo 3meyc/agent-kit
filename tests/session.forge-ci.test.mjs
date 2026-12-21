@@ -348,7 +348,7 @@ describe("on GitHub", () => {
     assert.doesNotMatch(gh.calls(), /--log-failed/, "no failed-step log to read when nothing ran");
   });
 
-  const run5 = (status, conclusion) => ({ databaseId: 5, workflowName: "Checks", status, conclusion, url: "u5", headSha: at.head });
+  const run5 = (status, conclusion) => ({ databaseId: 5, workflowName: "Checks", workflowDatabaseId: 100, status, conclusion, url: "u5", headSha: at.head });
   const okJobs = { jobs: [{ databaseId: 51, name: "lint", status: "completed", conclusion: "success", steps: [{ name: "Run", conclusion: "success" }] }] };
 
   // #92: one call gives the whole CI proof of a pushed commit.
@@ -371,8 +371,8 @@ describe("on GitHub", () => {
       // The newer commit's quick Docs run is newest; it must not stand in for Checks.
       "run list --branch dev": [
         [
-          { databaseId: 9, workflowName: "Docs", status: "completed", conclusion: "success", url: "u9", headSha: at.head },
-          { databaseId: 8, workflowName: "Checks", status: "in_progress", url: "u8", headSha: at.head },
+          { databaseId: 9, workflowName: "Docs", workflowDatabaseId: 300, status: "completed", conclusion: "success", url: "u9", headSha: at.head },
+          { databaseId: 8, workflowName: "Checks", workflowDatabaseId: 100, status: "in_progress", url: "u8", headSha: at.head },
         ],
       ],
       "run view 8 --json databaseId": [{ databaseId: 8, workflowName: "Checks", status: "completed", conclusion: "failure", url: "u8" }],
@@ -394,7 +394,7 @@ describe("on GitHub", () => {
         "✗ lint — failed, step Run lint",
         "  error: no-unused-vars",
         "run 8: 1 job(s) did not succeed: 1 failed",
-        `proof for ${short}: ✗ red (1 run(s): Checks)`,
+        `proof for ${short}: ✗ red (1 run(s): Checks (run 8 of newer ${at.head.slice(0, 7)}))`,
       ].join("\n"),
     );
   });
@@ -437,6 +437,20 @@ describe("on GitHub", () => {
       "run list --commit": [[ci(5, 100, at.parent, "in_progress", null)]],
       "run view 5 --json databaseId": [ci(5, 100, at.parent, "completed", "cancelled")],
       "run list --branch dev": [[ci(9, 200, at.head, "completed", "success"), ci(5, 100, at.parent, "completed", "cancelled")]],
+      "run view 5 --json jobs": [okJobs],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "HEAD~1", "--base", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.cancelled);
+    assert.doesNotMatch(out, /run 9/);
+  });
+
+  // N2: with no workflow id, nothing tells two workflow files apart, so nothing takes over.
+  test("proof keeps a cancelled run cancelled when the forge gives no workflow id", async () => {
+    const bare = (id, sha, status, conclusion) => ({ databaseId: id, workflowName: "CI", status, conclusion, url: `u${id}`, headSha: sha });
+    const gh = standIn("gh-proof-no-id", {
+      "run list --commit": [[bare(5, at.parent, "in_progress", null)]],
+      "run view 5 --json databaseId": [bare(5, at.parent, "completed", "cancelled")],
+      "run list --branch dev": [[bare(9, at.head, "completed", "success")]],
       "run view 5 --json jobs": [okJobs],
     });
     const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "HEAD~1", "--base", "dev", "--interval", "0", "--retry", "0");

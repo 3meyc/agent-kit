@@ -241,6 +241,7 @@ const SUCCESSOR_WINDOW = 20;
  * @returns {import("../lib/forge.mjs").Run | null}
  */
 function successorOf(at, branch, run, sha) {
+  if (!run.workflow) return null;
   const { runs, error } = listRuns(at.forge, { ref: branch, limit: SUCCESSOR_WINDOW }, at.options);
   if (error) return null;
   const next = runs.find((r) => r.workflow === run.workflow && r.id !== run.id && r.sha && r.sha !== run.sha);
@@ -352,7 +353,8 @@ async function cmdProof({ positional, values }, at, out) {
         run = newer;
         continue;
       }
-      ended.set(run.id, { ...result, run: result.run ?? run });
+      // The listed run knows its commit even when the read of its state does not.
+      ended.set(run.id, { ...result, run: { ...run, ...(result.run ?? {}), sha: result.run?.sha ?? run.sha } });
       break;
     }
   }
@@ -382,7 +384,9 @@ async function cmdProof({ positional, values }, at, out) {
   const gate = allowed.length ? `; allowed to fail and failed: ${allowed.join(", ")}` : "";
   // The verdict names what it covers: green means every workflow named here ended green, and no
   // more. Stood for by a newer commit, that is the runs the forge listed for it when read (K1).
-  const covers = [...new Set([...ended.values()].map((result) => result.run.name || `run ${result.run.id}`))].join(", ");
+  // A run handed over to says whose it is: a newer commit's, not the pushed one's (N6).
+  const whose = (run) => (!stoodFor && run.sha && run.sha !== sha ? ` (run ${run.id} of newer ${run.sha.slice(0, 7)})` : "");
+  const covers = [...new Set([...ended.values()].map((result) => `${result.run.name || `run ${result.run.id}`}${whose(result.run)}`))].join(", ");
   const from = stoodFor ? `, ${stoodFor.slice(0, 7)}'s runs as listed when read` : "";
   out(`proof for ${short}: ${verdict} (${ended.size} run(s): ${covers}${from})${gate}`);
   return code;

@@ -237,7 +237,7 @@ export function closeIssueCommand(forge, repo, number, comment) {
 
 /**
  * @typedef {"running" | "success" | "failed" | "cancelled" | "skipped" | "manual"} RunState
- * @typedef {{ id: number, name: string, workflow: string, state: RunState, sha: string | null, url: string | null }} Run
+ * @typedef {{ id: number, name: string, workflow: string | null, state: RunState, sha: string | null, url: string | null }} Run
  * A CI run: a GitHub Actions workflow run, or a GitLab pipeline.
  */
 
@@ -273,7 +273,9 @@ function toRun(forge, r) {
     : {
         id: r.databaseId,
         name: r.workflowName ?? "",
-        workflow: String(r.workflowDatabaseId ?? r.workflowName ?? ""),
+        // No id, no workflow: a name alone cannot tell two workflow files apart, so such a run takes
+        // no successor (N2).
+        workflow: r.workflowDatabaseId == null ? null : String(r.workflowDatabaseId),
         state: githubRunState(r.status, r.conclusion),
         sha: r.headSha ?? null,
         url: r.url ?? null,
