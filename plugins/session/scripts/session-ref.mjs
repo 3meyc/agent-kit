@@ -24,6 +24,7 @@ export const SECTIONS = Object.freeze({
   "backlog-file": ["references/closing.md", "Backlog file"],
   sessions: ["references/closing.md", "Follow-up sessions"],
   together: ["references/closing.md", "Working together"],
+  tools: ["references/host-tools.md", "Host tools"],
 });
 
 /** The `## <heading>` section of `text`, heading included, up to the next `## ` line. */

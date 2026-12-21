@@ -60,7 +60,7 @@ three lists names them, `Not run, yours to check: <check>; <check>`, and nothing
 done, as before.
 
 **Children's follow-ups.** A child with an open parent leaves its follow-ups to that parent (§ 3),
-so the parent reads them. In the desktop app, `mcp__ccd_session_mgmt__list_sessions` with
+so the parent reads them. In the desktop app, `list_sessions` with
 `linked: true`, `include_archived: true` lists the sessions this one started, and the record of
 each that landed is `grep -l "^branch: <its branch>$" <ledger>/*.md` (on the base now). Every open
 item in that record's `## Next` (apart from `mark done:` and `for the parent:` items, which are
@@ -68,7 +68,7 @@ Main-session steps below) is a row of the triage table, with its `<id8> <n>` as 
 dropped unnamed: the app's note quotes only the start of a child's report, so the record, not the
 note, is the source. A child that shared this session's worktree has no record until this session
 writes it from the child's `for the parent:` item (Main-session steps, item 4); read that item in
-the child's full last report (`mcp__ccd_session_mgmt__list_events` when the note was cut).
+the child's full last report (`list_events` when the note was cut).
 
 **Charter.** A session that starts sub-sessions works from a charter: the numbered list of items
 it set out to do, in the user's own ids (T1, W2 …), written in its first reply and in its record's
@@ -146,12 +146,12 @@ flagged by `worktree-flow conflicts` too.
 3. Push by Push, only when the user's answer said push; this session's branch, when it was pushed
    earlier, is deleted on origin by § 4. A top-level session then closes the close list (Close
    list) and waits for the CI run (CI wait); a child session (Child or top-level) skips both.
-4. Archive this session (`mcp__ccd_session_mgmt__archive_session`, `session_id: "self"`) only when
+4. Archive this session (`archive_session`, `session_id: "self"`) only when
    the user's answer said archive, and only once `worktree-flow status` shows this worktree clean
    and merged — the app takes the worktree back (detached into its reuse pool, which it reuses or
    reaps), and nothing is lost because the base holds every commit. After a push from a top-level
    session, the archive also waits for the CI run to finish green. **Children hold it too**:
-   `mcp__ccd_session_mgmt__list_sessions` with `linked: true` lists the sessions this one started,
+   `list_sessions` with `linked: true` lists the sessions this one started,
    and a child the user started that has not landed, working or waiting on the user, or one that
    landed on the base after this session's push (`git log origin/<base>..<base>` lists commits),
    is owed this session's push and CI wait.
@@ -187,7 +187,7 @@ it goes with the worktree.
 
 From `status`, list the worktrees marked `✓` (merged, clean). Offer to clear them in one line:
 a session still in the app is archived through `archive_session` (find it with
-`mcp__ccd_session_mgmt__list_sessions` by branch), only after the user agreed — a pinned one is
+`list_sessions` by branch), only after the user agreed — a pinned one is
 refused until unpinned, and the app then keeps the worktree detached in its reuse pool rather than
 deleting it; a worktree no session owns any more goes with `worktree-flow remove <path>`, which
 refuses anything unmerged or dirty. Never remove one marked `·`.
@@ -202,7 +202,7 @@ push deletes nothing here; a branch the listing kept stays, its reason in the re
 
 ## 5. Ask once
 
-End with `mcp__ccd_turn__wrap_up` (in the desktop app; elsewhere, one closing question): the
+End with `wrap_up` (in the desktop app; elsewhere, one closing question): the
 recap is the three bucket counts and the land state; the ask is the one decision left. With Not
 done empty the first button is "Land, push, archive" (message: land on `<base>`, push `<base>`,
 wait for its CI run, then archive this session) and the second "Land only". In a child session
@@ -278,6 +278,6 @@ product or the way of working, not of git.
 
 ## Shared procedures
 
-The procedures cited above by name, shared with `/close-siblings`:
+The procedures and the desktop-app tools cited above by name, shared with `/close-siblings`:
 
-!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs child landing push ci close-list triage sessions together`
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs child landing push ci close-list triage sessions together tools`

@@ -22,11 +22,11 @@ below exist in the desktop app; elsewhere, ask the user which branches are the s
 
 ## 1. Review the sub-sessions
 
-1. `mcp__ccd_session_mgmt__list_sessions` with `linked: true`, `include_archived: true`. The
+1. `list_sessions` with `linked: true`, `include_archived: true`. The
    sub-sessions are the ones this session started and their descendants (follow `startedBy`);
    leave the sessions of this session's parent and siblings alone.
 2. Per sub-session: `isRunning`, its branch, `git -C <cwd> status --porcelain`, and its last report
-   (`mcp__ccd_session_mgmt__list_events` when the note was cut). **Finished** means idle, nothing
+   (`list_events` when the note was cut). **Finished** means idle, nothing
    uncommitted, and a last report that names no running or pending work. Whether its branch
    already landed is read from git, never from its note or an archive notice (a session archived
    while it asked about landing may have landed seconds before): `git log <base>`,
@@ -120,7 +120,7 @@ stops § 4: report it with its output.
 
 ## 5. Archive
 
-`mcp__ccd_session_mgmt__archive_session` for each finished sub-session whose branch is now in the
+`archive_session` for each finished sub-session whose branch is now in the
 base, the last-started first, with the reason `merged into <base> (<hash>)`. Never archive this
 session, an unfinished sub-session, or a session outside this session's family. Then
 `worktree-flow status`: a merged worktree no session owns goes with `worktree-flow remove <path>`,
@@ -151,7 +151,7 @@ Then the same branches on `origin`, which nothing else deletes:
 
 ## 6. Ask once, then report
 
-Before § 4, end the turn with `mcp__ccd_turn__wrap_up` (or one closing question outside the app):
+Before § 4, end the turn with `wrap_up` (or one closing question outside the app):
 the recap is the review table's counts and the check result; the ask is the one decision left,
 with the buttons "Land, push, archive" (push, then wait for the CI run, § 4 step 2) and "Land and
 archive" (no push); a child session offers only the second. When § 5's listing names stale
@@ -180,6 +180,6 @@ reason). Working together is not repeated here (Working together, item 5).
 
 ## Shared procedures
 
-The procedures cited above by name, shared with `/close-out`:
+The procedures and the desktop-app tools cited above by name, shared with `/close-out`:
 
-!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs child landing push ci close-list triage sessions together`
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs child landing push ci close-list triage sessions together tools`

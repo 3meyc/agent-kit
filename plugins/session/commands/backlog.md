@@ -64,4 +64,4 @@ nobody picking it in 14 days says nothing about whether it is needed.
 
 The procedures cited above by name, shared with `/close-out` and `/close-siblings`:
 
-!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs backlog-file triage sessions`
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs backlog-file triage sessions tools`

@@ -32,6 +32,11 @@ What the closing commands share is written once, in [references/closing.md](refe
 who counts as a child session, landing, the push, the CI wait, the issue close list, the triage,
 the backlog file's format, starting follow-up sessions and Working together. Each command prints
 the sections it follows when it loads (`scripts/session-ref.mjs <names>`) and cites them by name.
+The desktop-app tools the commands call are listed once, in
+[references/host-tools.md](references/host-tools.md), with their full names and the date each was
+last confirmed; the commands use only the short names (`list_sessions`, `start_session`, `wrap_up`
+…), so a renamed tool is fixed on that page. `sync_with_base_branch` is marked unverified there:
+it could not be found, so landing falls back to `git merge --no-edit <base>`.
 
 ## Sub-sessions and the main session
 

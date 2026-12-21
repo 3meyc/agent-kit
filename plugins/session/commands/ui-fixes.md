@@ -38,7 +38,7 @@ record "add the scope map at `paths.uiScopes`" in the ledger record's `## Next`.
 3. **Branch.** `git branch --show-current` is the base. Uncommitted work stays here, so if the
    area's files hold uncommitted edits, say so and ask whether to commit first. Then run
    `worktree-flow process-gate` (Follow-up sessions, item 1, below).
-4. **Start.** Load `mcp__ccd_session__start_session` if it is deferred, then call it with
+4. **Start.** Load `start_session` (Host tools, below) if it is deferred, then call it with
    `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, `source_branch: <base>`,
    `model` and `effort` of a build session (Follow-up sessions, item 3),
    `title: "<id>: <Scope> UI fixes and enhancements"`, `name` `<id>-<scope>-ui` in lower case,
@@ -96,6 +96,7 @@ Area
 
 ## Shared procedures
 
-The procedure cited above by name, shared with `/close-out`, `/close-siblings` and `/backlog`:
+The procedure and the desktop-app tools cited above by name, shared with `/close-out`,
+`/close-siblings` and `/backlog`:
 
-!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs sessions`
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs sessions tools`

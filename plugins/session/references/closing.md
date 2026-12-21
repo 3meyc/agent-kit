@@ -2,7 +2,7 @@
 
 The procedures the closing commands share, each written once. A command prints the sections it
 follows when it loads (`session-ref <names>`, see `scripts/session-ref.mjs`) and cites them by
-name: Child or top-level, Landing, Push, CI wait, Close list, Triage, Backlog file, Follow-up
+name; desktop-app tools go by their short names from `host-tools.md` (Host tools): Child or top-level, Landing, Push, CI wait, Close list, Triage, Backlog file, Follow-up
 sessions, Working together. `<base>` is the branch the work lands on, `<sdlc>` and `<ledger>` the
 `kit.json` `paths.sdlc` and `paths.ledger`; "the report" is the command's resume or closing report,
 and "the question" its one closing question.
@@ -10,7 +10,7 @@ and "the question" its one closing question.
 ## Child or top-level
 
 A **child session** (a "sub-session" anywhere in the kit) is one whose parent merges and lands its
-branch: `mcp__ccd_session_mgmt__get_session` with `"self"` shows a `parentSessionId` and `detached`
+branch: `get_session` (Host tools) with `"self"` shows a `parentSessionId` and `detached`
 not `true` (a proposal card, `start_session`, a side session), or its base (`worktree-flow base`)
 is another session's `claude/*` branch, which it lands into and never pushes. Its parent pushes and
 waits for the CI run (`/close-out`, or `/close-siblings`); a push the user asked for in the child
@@ -41,7 +41,7 @@ session).
 1. **Bring the base in.** When `worktree-flow land --dry-run` says the base has commits this
    branch lacks, merge them here, so any conflict is resolved by this session, in this worktree:
    the app's `sync_with_base_branch` with `base: <base>`, or `git merge --no-edit <base>` when the
-   app refuses that base. Right after a merge (the base's, or a sub-session's in
+   app refuses that base or the session has no such tool (Host tools: unverified). Right after a merge (the base's, or a sub-session's in
    `/close-siblings`), `worktree-flow deps` reinstalls dependencies when it changed a lockfile or
    manifest (`kit.json` `commands.install`), so the checks and the lint hook run against the merged
    tools. Resolve, run the checks (step 4), conclude the merge with `/git commit` (a conflicted
@@ -218,7 +218,7 @@ archive drops it. The user settles the lanes and verdicts before anything is car
       an earlier record is retried the same way and marked done once opened.
 4. **Ask.** Show the table (its columns are the structure; the words in them and around it follow
    the user's output style, core chat rule 13), with the drafted issues of the Log rows under it
-   (title and a two-line body each), then end the turn with `mcp__ccd_turn__wrap_up` (elsewhere,
+   (title and a two-line body each), then end the turn with `wrap_up` (elsewhere,
    one closing question); inside `/close-out` or `/close-siblings` it rides on their one question
    instead. The first button accepts the proposed lanes and verdicts; that answer is the user's
    word for each Do now row to join the charter, for each sub-session to start and for each issue
@@ -334,7 +334,7 @@ starts none (Triage, item 8).
    files it names and that the change must land there first (the landing on the branch that
    checkout has out does it), or that the sessions can start outside the checkout, and wait for
    their word. Never start them anyway and mention it afterwards.
-2. **The call.** One `mcp__ccd_session__start_session` per triage row (or per group of rows, item
+2. **The call.** One `start_session` per triage row (or per group of rows, item
    6), `initiation: "user_asked"`, `use_worktree: true`, after the landing when there is one, so
    the base already holds this work:
    1. **Do now, `fork`**: `context: "fork"`. It inherits this conversation, so the evidence that

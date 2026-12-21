@@ -10,15 +10,45 @@ import { REF_LINE } from "./session/loaded-command.mjs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const commands = readdirSync(new URL("../plugins/session/commands/", import.meta.url)).filter((f) => f.endsWith(".md"));
 
-test("every name resolves to a heading and every heading of the reference has a name", () => {
-  const reference = read("plugins/session/references/closing.md");
+test("every name resolves to a heading and every heading of a reference has a name", () => {
   for (const [name, [file, heading]] of Object.entries(SECTIONS)) {
-    assert.equal(file, "references/closing.md", name);
-    assert.ok(section(reference, heading), `${name}: no "## ${heading}"`);
+    assert.ok(section(read(`plugins/session/${file}`), heading), `${name}: no "## ${heading}" in ${file}`);
   }
-  const headings = [...reference.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-  const named = new Set(Object.values(SECTIONS).map(([, heading]) => heading));
-  assert.deepEqual(headings.filter((h) => !named.has(h)), []);
+  const named = new Set(Object.values(SECTIONS).map(([file, heading]) => `${file}#${heading}`));
+  for (const file of new Set(Object.values(SECTIONS).map(([f]) => f))) {
+    const headings = [...read(`plugins/session/${file}`).matchAll(/^## (.+)$/gm)].map((m) => `${file}#${m[1]}`);
+    assert.deepEqual(headings.filter((h) => !named.has(h)), []);
+  }
+});
+
+/** Every text file of the session plugin but its vendored lib/. */
+function pluginFiles(dir = "plugins/session") {
+  const out = [];
+  for (const entry of readdirSync(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true })) {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name !== "lib") out.push(...pluginFiles(path));
+    } else if (/\.(md|mjs|json)$/.test(entry.name)) out.push(path);
+  }
+  return out;
+}
+
+test("a desktop-app tool is named in full only on the host tools page", () => {
+  const page = read("plugins/session/references/host-tools.md");
+  const listed = new Set([...page.matchAll(/`(mcp__[A-Za-z_]+)`/g)].map((m) => m[1]));
+  for (const path of pluginFiles()) {
+    for (const [name] of read(path).matchAll(/mcp__[A-Za-z_]+/g)) assert.ok(listed.has(name), `${path}: ${name} is not on the host tools page`);
+  }
+  // The commands and the closing procedures use short names only, so a rename is fixed on the page.
+  for (const file of commands) assert.doesNotMatch(read(`plugins/session/commands/${file}`), /mcp__/, file);
+  assert.doesNotMatch(read("plugins/session/references/closing.md"), /mcp__/);
+  // A command that calls a host tool loads the page.
+  const shortNames = [...page.matchAll(/^\| \d+ \| `([a-z_]+)` \|/gm)].map((m) => m[1]);
+  assert.ok(shortNames.includes("sync_with_base_branch") && shortNames.length >= 9);
+  for (const name of ["close-out", "close-siblings", "backlog", "ui-fixes"]) {
+    assert.match(read(`plugins/session/commands/${name}.md`), /session-ref\.mjs [^`]*\btools\b/, name);
+  }
+  assert.match(page, /\| `sync_with_base_branch` \| unverified \|/);
 });
 
 test("a section ends at the next heading and keeps the asked order", () => {
