@@ -90,26 +90,26 @@ session).
 
 After a push from a **top-level session** (Child or top-level), wait for the CI run on the pushed
 commit, when the repository has CI. A child session skips it: its parent's run is the CI proof for
-its work too. `forge-ci` does the forge's side, GitHub runs through `gh` and GitLab pipelines
-through `glab` alike.
+its work too. No push, no CI, or a child session: skip it.
 
-1. Find the run with `forge-ci runs <base>` (it looks once more when none shows yet), then one
-   `forge-ci wait <id>` with `run_in_background`, so its exit wakes this session: no polling loop
-   here.
-2. Its exit tells the result: 0 green, 1 red, 2 cancelled, 3 the CLI is missing or cannot read the
-   repository (say so with the reason it printed, which names what the token lacks), 4 still
-   running at its timeout, 5 skipped or waiting on a manual job.
-3. Green: one line in the report. Red: `forge-ci failed <id>` names every job that did not
-   succeed (failed, cancelled, never picked up by a runner), where it stopped, the forge's reason
-   and the end of its log; that run is a Not done item, and the archive waits for the user's word.
-   When its last line says no runner took the jobs, report a runner outage, not a failed check.
-4. **Cancelled is not red** when the forge cancels a run in progress for a newer push to the same
-   branch: `forge-ci newest <base> --contains <pushed commit>` names the newest run on the base and
-   whether it holds the pushed commit; when it does, wait for that one the same way. Follow at most
-   two such hand-overs; after that, name the jobs that passed before each cancel and the newest
-   run's link as not waited for, and let the user decide the archive.
-5. `runs` finding no run means no CI for this push (on GitLab, a pipeline may run for merge
-   requests only): say that, never green. No push, no CI, or a child session: skip the wait.
+1. **One call.** `forge-ci proof <base>` with `run_in_background`, so its exit wakes this session:
+   no polling loop here. It finds the pushed commit's runs (GitHub through `gh`, GitLab through
+   `glab`), waits for each, and when the forge cancels one for a newer push to the base it waits
+   for the newest run there that holds the commit (at most two such hand-overs). It then prints
+   one line per job and, for every job that did not succeed (failed, cancelled, never picked up by
+   a runner), where it stopped, the forge's reason and the end of its log; its last line is the
+   verdict.
+2. **Its exit tells the result**: 0 green, 1 red, 2 cancelled with no newer run holding the commit,
+   3 the CLI is missing or cannot read the repository (say so with the reason it printed, which
+   names what the token lacks), 4 still running at its timeout, 5 skipped or waiting on a manual
+   job, 6 no run for the commit: no CI for this push (on GitLab a pipeline may run for merge
+   requests only), say that, never green.
+3. **Report.** Green: the verdict line; when it names jobs allowed to fail that failed (a GitLab
+   gate that leaves the pipeline green), quote them, since green then proves nothing about that
+   gate. Red: the jobs it named are a Not done item, and the archive waits for the user's word;
+   when a run's summary says no runner took its jobs, report a runner outage, not a failed check.
+   Cancelled or timed out: the runs it named as not waited for, with their links, and the user
+   decides the archive.
 
 ## Close list
 

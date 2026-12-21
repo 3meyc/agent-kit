@@ -224,6 +224,39 @@ describe("on a self-hosted GitLab (kit.json forge)", () => {
     assert.doesNotMatch(glab.calls(), /^ci trace 73/m, "no log for a job that never started");
   });
 
+  // #92: a gate allowed to fail leaves the pipeline green; the proof still names it.
+  test("proof marks a job allowed to fail that failed, in a green pipeline", async () => {
+    const started = "2026-12-16T10:00:00Z";
+    const glab = standIn("glab-proof-gate", {
+      "ci list --sha": [[{ id: 7, status: "success", sha: at.head, web_url: "u" }]],
+      "ci get --pipeline-id 7 --output": [{ id: 7, status: "success", web_url: "u" }],
+      "ci get --pipeline-id 7 --with-job-details": [
+        {
+          id: 7,
+          jobs: [
+            { id: 70, name: "build&test", stage: "test", status: "success", started_at: started },
+            { id: 71, name: "quality_gate", stage: "test", status: "failed", started_at: started, allow_failure: true },
+          ],
+        },
+      ],
+      "ci trace 71": ["Quality gate failed (3 issues)\n"],
+    });
+    const { code, out } = await forgeCi(at.dir, { glab: glab.file }, "proof", "HEAD", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.success);
+    assert.equal(
+      out,
+      [
+        "7 success pipeline 7 — u",
+        "  ✓ build&test",
+        "  ⚠︎ quality_gate — failed (allowed to fail), stage test",
+        "✗ quality_gate — failed (allowed to fail), stage test",
+        "  Quality gate failed (3 issues)",
+        "run 7: 1 job(s) did not succeed: 1 failed but allowed to fail",
+        `proof for ${at.head.slice(0, 7)}: ✓ green (1 run(s)); allowed to fail and failed: quality_gate`,
+      ].join("\n"),
+    );
+  });
+
   test("newest takes the newest pipeline on the base and checks it holds the pushed commit", async () => {
     const holds = standIn("glab-newest", { "ci list --ref dev": [[{ id: 9, status: "running", sha: at.head }]] });
     const yes = await forgeCi(at.dir, { glab: holds.file }, "newest", "origin/dev", "--contains", "HEAD~1");
@@ -311,6 +344,58 @@ describe("on GitHub", () => {
       ].join("\n"),
     );
     assert.doesNotMatch(gh.calls(), /--log-failed/, "no failed-step log to read when nothing ran");
+  });
+
+  const run5 = (status, conclusion) => ({ databaseId: 5, workflowName: "Checks", status, conclusion, url: "u5", headSha: at.head });
+  const okJobs = { jobs: [{ databaseId: 51, name: "lint", status: "completed", conclusion: "success", steps: [{ name: "Run", conclusion: "success" }] }] };
+
+  // #92: one call gives the whole CI proof of a pushed commit.
+  test("proof waits for the commit's run and prints one line per job", async () => {
+    const gh = standIn("gh-proof", {
+      "run list --commit": [[run5("in_progress", null)]],
+      "run view 5 --json databaseId": [run5("in_progress", null), run5("completed", "success")],
+      "run view 5 --json jobs": [okJobs],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.success);
+    assert.equal(out, `5 success Checks — u5\n  ✓ lint\nproof for ${at.head.slice(0, 7)}: ✓ green (1 run(s))`);
+  });
+
+  test("proof follows a run cancelled for a newer push to the newest run that holds the commit", async () => {
+    const gh = standIn("gh-proof-handover", {
+      "run list --commit": [[run5("in_progress", null)]],
+      "run view 5 --json databaseId": [run5("completed", "cancelled")],
+      "run list --branch dev": [[{ databaseId: 8, workflowName: "Checks", status: "in_progress", url: "u8", headSha: at.head }]],
+      "run view 8 --json databaseId": [{ databaseId: 8, workflowName: "Checks", status: "completed", conclusion: "failure", url: "u8" }],
+      "run view 8 --json jobs": [
+        { jobs: [{ databaseId: 81, name: "lint", status: "completed", conclusion: "failure", steps: [{ name: "Run lint", conclusion: "failure" }] }] },
+      ],
+      "run view 8 --log-failed": ["lint\tRun lint\terror: no-unused-vars\n"],
+      "api repos/my-org/my-app/check-runs/81/annotations": [[]],
+    });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
+    assert.equal(code, EXIT.failed);
+    const short = at.head.slice(0, 7);
+    assert.equal(
+      out,
+      [
+        `5 cancelled Checks — u5: cancelled for a newer push; run 8 on dev holds ${short}, waiting for it`,
+        "8 failed Checks — u8",
+        "  ✗ lint — failed, step Run lint",
+        "✗ lint — failed, step Run lint",
+        "  error: no-unused-vars",
+        "run 8: 1 job(s) did not succeed: 1 failed",
+        `proof for ${short}: ✗ red (1 run(s))`,
+      ].join("\n"),
+    );
+  });
+
+  test("proof with no run for the commit says there is no CI proof, never green", async () => {
+    const gh = standIn("gh-proof-none", { "run list --commit": [[]], "run list --branch dev": [[]] });
+    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--retry", "0");
+    assert.equal(code, EXIT.none);
+    assert.match(out, /^no CI run for \w{7} on github: no CI proof for this push/);
+    assert.equal(gh.calls().split("\n").filter((line) => line.startsWith("run list --commit")).length, 4, "looks three more times");
   });
 
   test("a usage error exits 64 and names the help", async () => {

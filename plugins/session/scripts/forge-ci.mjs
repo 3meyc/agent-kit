@@ -1,18 +1,19 @@
 /**
  * `forge-ci` (on the Bash PATH, from the plugin's `bin/`): the CI runs of a pushed commit on the
  * checkout's forge, GitHub Actions through `gh` or GitLab pipelines through `glab`, in one form.
- * `/close-out` and `/close-siblings` call it after a push (CI wait in `references/closing.md`): `runs` finds the run,
- * `wait` (in the background, so its exit wakes the session) waits for it, `failed` names what
- * broke, `newest --contains` takes over from a run a newer push cancelled. Read-only on the forge.
+ * `/close-out` and `/close-siblings` call `proof` after a push (CI wait in `references/closing.md`),
+ * in the background so its exit wakes the session: it finds the runs, waits, takes over from a run
+ * a newer push cancelled and names what did not succeed. `runs`, `wait`, `failed` and
+ * `newest --contains` are its steps, one at a time. Read-only on the forge.
  */
 import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { failedJobs, forgeOf, jobState, jobSummary, listRuns, orGitHub, runState } from "../lib/forge.mjs";
+import { failedJobs, forgeOf, jobDetails, jobState, jobSummary, listRuns, notSucceeded, orGitHub, runJobs, runState } from "../lib/forge.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { readKit, rootFor } from "../lib/kit-config.mjs";
 
 /** Exit codes, so a background `wait` tells its result by its exit alone. */
-export const EXIT = { success: 0, failed: 1, cancelled: 2, unseen: 3, timeout: 4, other: 5, usage: 64 };
+export const EXIT = { success: 0, failed: 1, cancelled: 2, unseen: 3, timeout: 4, other: 5, none: 6, usage: 64 };
 /** A finished run's exit code: skipped and manual (a GitLab pipeline blocked on a manual job) are neither. */
 export const END_CODE = { success: EXIT.success, failed: EXIT.failed, cancelled: EXIT.cancelled, skipped: EXIT.other, manual: EXIT.other };
 /** Failed reads in a row `wait` takes before it gives up: one blip must not end a long wait. */
@@ -21,6 +22,17 @@ const MAX_READ_FAILURES = 3;
 const HELP = `forge-ci — CI runs of a pushed commit on GitHub (gh) or GitLab (glab)
 
 Usage:
+  forge-ci proof <ref> [--base <branch>] [--retry <s>] [--interval <s>] [--timeout <min>] [--lines <n>]
+                                               the CI proof of <ref>'s commit in one call: its runs
+                                               (looking up to three more times, --retry seconds
+                                               apart, default 10), or the newest run on <branch>
+                                               that holds it; waits for each; when one is cancelled
+                                               for a newer push, waits for the newest run on
+                                               <branch> that holds the commit (at most 2 such
+                                               hand-overs); then one line per job and the detail of
+                                               every job that did not succeed, as failed prints it.
+                                               <branch> defaults to <ref> when it names one. Exits
+                                               with the worst result; run it in the background
   forge-ci runs <ref> [--retry <s>] [--json]   the runs of <ref>'s commit; looks once more after
                                                --retry seconds (default 5) when none shows yet
   forge-ci wait <id> [--interval <s>] [--timeout <min>]
@@ -50,6 +62,7 @@ Exit codes:
   3  the CLI is missing or cannot read the repository (the reason is printed)
   4  wait timed out with the run still going
   5  the run ended skipped, or waits on a manual job
+  6  proof: the commit has no CI run (no CI proof, never green)
   64 usage error
 `;
 
@@ -68,7 +81,7 @@ export function parseArgs(argv) {
   const positional = [];
   const values = {};
   const flags = new Set();
-  const takesValue = new Set(["--retry", "--interval", "--timeout", "--lines", "--contains"]);
+  const takesValue = new Set(["--retry", "--interval", "--timeout", "--lines", "--contains", "--base"]);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (takesValue.has(arg)) values[arg] = argv[++i];
@@ -116,29 +129,40 @@ async function cmdRuns({ positional, values, flags }, at, out) {
   return 0;
 }
 
-async function cmdWait({ positional, values }, at, out) {
-  const id = positional[0];
-  if (!id) return usage("wait needs a run id (from forge-ci runs)", out);
+/**
+ * Wait for run `id` to end: its last state, the exit code for it, and the line that says so.
+ * @returns {Promise<{ run: import("../lib/forge.mjs").Run | null, code: number, line: string }>}
+ */
+async function waitRun(at, id, values) {
   const interval = num(values["--interval"], 15) * 1000;
-  const deadline = Date.now() + num(values["--timeout"], 60) * 60_000;
+  const minutes = num(values["--timeout"], 60);
+  const deadline = Date.now() + minutes * 60_000;
   let failures = 0;
   let last = null;
   for (;;) {
     const { run, error } = runState(at.forge, id, at.options);
     if (error) {
       failures += 1;
-      if (failures >= MAX_READ_FAILURES) return (out(`cannot read run ${id}: ${error}`), EXIT.unseen);
+      if (failures >= MAX_READ_FAILURES) return { run: last, code: EXIT.unseen, line: `cannot read run ${id}: ${error}` };
     } else if (run) {
       failures = 0;
       last = run;
-      if (run.state !== "running") return (out(runLine(run)), END_CODE[run.state]);
+      if (run.state !== "running") return { run, code: END_CODE[run.state], line: runLine(run) };
     }
     if (Date.now() >= deadline) {
-      const minutes = num(values["--timeout"], 60);
-      return (out(`run ${id} still ${last?.state ?? "unread"} after ${minutes} min${last?.url ? ` — ${last.url}` : ""}`), EXIT.timeout);
+      const line = `run ${id} still ${last?.state ?? "unread"} after ${minutes} min${last?.url ? ` — ${last.url}` : ""}`;
+      return { run: last, code: EXIT.timeout, line };
     }
     await sleep(interval);
   }
+}
+
+async function cmdWait({ positional, values }, at, out) {
+  const id = positional[0];
+  if (!id) return usage("wait needs a run id (from forge-ci runs)", out);
+  const { code, line } = await waitRun(at, id, values);
+  out(line);
+  return code;
 }
 
 /**
@@ -164,25 +188,136 @@ function cmdFailed({ positional, values }, at, out) {
   return 0;
 }
 
-function cmdNewest({ positional, values, flags }, at, out) {
-  const base = positional[0];
-  const ref = values["--contains"];
-  if (!base || !ref) return usage("newest needs <base> --contains <ref>", out);
+/**
+ * The newest run on `branch` and whether it holds commit `sha` (local git, after fetching the branch).
+ * @returns {{ run: import("../lib/forge.mjs").Run | null, contains: boolean, why: string, error: string | null }}
+ */
+function newestHolding(at, branch, sha) {
   const cwd = at.options.cwd;
-  const sha = gitOut(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd);
-  if (!sha) return usage(`no commit ${ref}`, out);
-  const branch = base.replace(/^origin\//, "");
   const { runs, error } = listRuns(at.forge, { ref: branch, limit: 1 }, at.options);
-  if (error) return (out(`cannot list the runs of ${branch}: ${error}`), EXIT.unseen);
-  const run = runs[0];
-  if (!run) return (out(`no CI run on ${branch}`), 1);
+  if (error) return { run: null, contains: false, why: "", error };
+  const run = runs[0] ?? null;
+  if (!run) return { run: null, contains: false, why: "", error: null };
   gitOut(["fetch", "--quiet", "origin", branch], cwd);
   const known = run.sha && gitOut(["cat-file", "-e", `${run.sha}^{commit}`], cwd) !== null;
   const contains = Boolean(known && spawnSync("git", ["merge-base", "--is-ancestor", sha, run.sha], { cwd }).status === 0);
   const why = known ? (contains ? "yes" : "no") : `unknown (${run.sha ? `${run.sha.slice(0, 7)} not fetched` : "the run names no commit"})`;
+  return { run, contains, why, error: null };
+}
+
+function cmdNewest({ positional, values, flags }, at, out) {
+  const base = positional[0];
+  const ref = values["--contains"];
+  if (!base || !ref) return usage("newest needs <base> --contains <ref>", out);
+  const sha = gitOut(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], at.options.cwd);
+  if (!sha) return usage(`no commit ${ref}`, out);
+  const branch = base.replace(/^origin\//, "");
+  const { run, contains, why, error } = newestHolding(at, branch, sha);
+  if (error) return (out(`cannot list the runs of ${branch}: ${error}`), EXIT.unseen);
+  if (!run) return (out(`no CI run on ${branch}`), 1);
   if (flags.has("--json")) out(JSON.stringify({ base: branch, sha, run, contains }, null, 2));
   else out(`newest run on ${branch}: ${runLine(run)} — holds ${sha.slice(0, 7)}: ${why}`);
   return contains ? 0 : 1;
+}
+
+/** Hand-overs `proof` follows from a run a newer push cancelled, as the CI wait always did. */
+export const MAX_HANDOVERS = 2;
+/** Worst first: the code `proof` exits with when its runs ended differently. */
+const SEVERITY = [EXIT.unseen, EXIT.failed, EXIT.timeout, EXIT.cancelled, EXIT.other, EXIT.success];
+
+/** The worst of several exit codes (SEVERITY). Pure. @param {number[]} codes */
+export function worstCode(codes) {
+  return codes.reduce((worst, code) => (SEVERITY.indexOf(code) < SEVERITY.indexOf(worst) ? code : worst), EXIT.success);
+}
+
+/** One job line in a proof: `✓ unit`, `✗ lint — failed, step Run lint`, `- deploy — skipped`. Pure. @param {import("../lib/forge.mjs").Job} job */
+export function proofJobLine(job) {
+  if (job.state === "success") return `  ✓ ${job.name}`;
+  if (!notSucceeded(job)) return `  - ${job.name} — ${job.state}`;
+  return `  ${job.allowFailure ? "⚠︎" : "✗"} ${job.name} — ${jobState(job)}`;
+}
+
+/** The branch `ref` names, local or `origin/…`, for the hand-over; null for a bare commit. */
+function branchOf(ref, cwd) {
+  if (gitOut(["rev-parse", "--verify", "--quiet", `refs/heads/${ref}`], cwd)) return ref;
+  if (ref.startsWith("origin/") && gitOut(["rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`], cwd)) return ref.slice(7);
+  return null;
+}
+
+/** The runs of commit `sha`, looking up to three more times, `retry` seconds apart, while none shows. */
+async function runsOf(at, sha, retry) {
+  let found = listRuns(at.forge, { sha }, at.options);
+  for (let tries = 0; tries < 3 && !found.error && found.runs.length === 0; tries += 1) {
+    await sleep(retry * 1000);
+    found = listRuns(at.forge, { sha }, at.options);
+  }
+  return found;
+}
+
+/**
+ * The CI proof of a pushed commit in one call: find its runs (or the newest run on its branch that
+ * holds it), wait for each, follow a cancel for a newer push to the run that took over, then print
+ * one line per job and the detail of every job that did not succeed. Exits with the worst result.
+ */
+async function cmdProof({ positional, values }, at, out) {
+  const ref = positional[0];
+  if (!ref) return usage("proof needs a ref (the pushed branch or commit)", out);
+  const cwd = at.options.cwd;
+  const sha = gitOut(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd);
+  if (!sha) return usage(`no commit ${ref}`, out);
+  const short = sha.slice(0, 7);
+  const base = values["--base"]?.replace(/^origin\//, "") ?? branchOf(ref, cwd);
+  let { runs, error } = await runsOf(at, sha, num(values["--retry"], 10));
+  if (error) return (out(`cannot list the runs of ${short}: ${error}`), EXIT.unseen);
+  if (runs.length === 0 && base) {
+    const held = newestHolding(at, base, sha);
+    if (held.run && held.contains) {
+      out(`${short} has no run of its own; the newest run on ${base} holds it: ${runLine(held.run)}`);
+      runs = [held.run];
+    }
+  }
+  if (runs.length === 0) {
+    out(`no CI run for ${short} on ${at.forge.kind}: no CI proof for this push (on GitLab a pipeline may run for merge requests only)`);
+    return EXIT.none;
+  }
+  const ended = new Map();
+  for (const first of runs) {
+    let run = first;
+    for (let handovers = 0; ; handovers += 1) {
+      if (ended.has(run.id)) break;
+      const result = await waitRun(at, run.id, values);
+      const newer = result.code === EXIT.cancelled && base && handovers < MAX_HANDOVERS ? newestHolding(at, base, sha) : null;
+      if (newer?.run && newer.contains && newer.run.id !== run.id) {
+        out(`${result.line}: cancelled for a newer push; run ${newer.run.id} on ${base} holds ${short}, waiting for it`);
+        run = newer.run;
+        continue;
+      }
+      ended.set(run.id, { ...result, run: result.run ?? run });
+      break;
+    }
+  }
+  const lines = num(values["--lines"], 40);
+  const allowed = [];
+  for (const { run, code, line } of ended.values()) {
+    out(line);
+    if (code === EXIT.unseen || code === EXIT.timeout) continue;
+    const { jobs, error: jobError } = runJobs(at.forge, run.id, at.options);
+    if (jobError) {
+      out(`  (jobs not read: ${jobError})`);
+      continue;
+    }
+    for (const job of jobs) out(proofJobLine(job));
+    const failing = jobDetails(at.forge, run.id, jobs, { ...at.options, lines });
+    allowed.push(...failing.filter((job) => job.allowFailure).map((job) => job.name));
+    if (failing.length === 0) continue;
+    printFailed(failing, out);
+    out(`run ${run.id}: ${jobSummary(failing)}`);
+  }
+  const code = worstCode([...ended.values()].map((result) => result.code));
+  const verdict = { [EXIT.success]: "✓ green", [EXIT.failed]: "✗ red", [EXIT.cancelled]: "cancelled", [EXIT.unseen]: "not read", [EXIT.timeout]: "still running", [EXIT.other]: "skipped or waiting on a manual job" }[code];
+  const gate = allowed.length ? `; allowed to fail and failed: ${allowed.join(", ")}` : "";
+  out(`proof for ${short}: ${verdict} (${ended.size} run(s))${gate}`);
+  return code;
 }
 
 function usage(message, out) {
@@ -190,7 +325,7 @@ function usage(message, out) {
   return EXIT.usage;
 }
 
-const COMMANDS = { runs: cmdRuns, wait: cmdWait, failed: cmdFailed, newest: cmdNewest };
+const COMMANDS = { proof: cmdProof, runs: cmdRuns, wait: cmdWait, failed: cmdFailed, newest: cmdNewest };
 
 /** @param {string[]} argv @param {{ cwd?: string, out?: (line: string) => void }} [opts] */
 export async function main(argv, { cwd = process.cwd(), out = console.log } = {}) {
