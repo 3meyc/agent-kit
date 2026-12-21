@@ -717,7 +717,8 @@ export function comparableIndex(text) {
     .replace(/\r\n/g, "\n")
     .split("\n")
     .map((line) => {
-      if (!/^\|.*\|$/.test(line)) return line;
+      // Data rows only, which open with a date: the header and the separator stay as written (R3).
+      if (!/^\| \d{4}-\d{2}-\d{2} \|.*\|$/.test(line)) return line;
       const cells = line.split(" | ");
       const last = cells.length - 1;
       cells[last] = cells[last].replace(/\|$/, "").split(" ").filter((word) => word && word !== "uncommitted").join(" ");

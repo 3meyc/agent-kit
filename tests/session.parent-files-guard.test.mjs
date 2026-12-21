@@ -165,6 +165,16 @@ describe("parent-files-guard", () => {
     }
   });
 
+  // R3: a .git file counts only as a worktree's pointer, whose first line opens with `gitdir:`.
+  test("walks past a .git file that is no gitdir pointer, and still refuses", () => {
+    writeFileSync(join(child, "src", "components", ".git"), "not a pointer\n");
+    try {
+      assert.equal(decision(hook(child, join(child, "src", "components", "Button.tsx"))).permissionDecision, "deny");
+    } finally {
+      rmSync(join(child, "src", "components", ".git"), { force: true });
+    }
+  });
+
   test("stays out when hooks.off lists it, outside git, or when the payload names no file", () => {
     const off = { project: "t", parentFiles: ["CHANGELOG.md"], hooks: { off: ["parent-files-guard"] } };
     writeFileSync(join(child, "kit.json"), JSON.stringify(off));

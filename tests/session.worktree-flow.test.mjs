@@ -1234,7 +1234,10 @@ describe("worktree-flow role and regenerate", () => {
     commit("docs/sdlc/backlog.md", text("Ours."));
     expect(git(dir, "merge", "--no-edit", "retitles").status).not.toBe(0);
     // The dry run tells the same (review 6), and no kit.json rule takes a refused backlog (review 3).
-    expect(flow(dir, "regenerate", "--dry-run").stdout).toMatch(/would leave docs\/sdlc\/backlog\.md conflicted: both sides changed the text/);
+    const dry = flow(dir, "regenerate", "--dry-run");
+    expect(dry.stdout).toMatch(/would leave docs\/sdlc\/backlog\.md conflicted: both sides changed the text/);
+    // R3: the dry run's exit says it would leave a conflict, as the real run's does.
+    expect(dry.status).toBe(1);
     writeFileSync(join(dir, "kit.json"), JSON.stringify({ project: "t", regenerate: [{ match: ["docs/**"], command: "node gen.mjs" }] }));
     const run = flow(dir, "regenerate");
     expect(run.status).toBe(1);
@@ -1362,7 +1365,8 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
     writeFileSync(join(wt, ".codegraph", "i.db"), "index\n");
     writeFileSync(join(wt, ".codegraph", "notes.md"), "my notes\n");
     expect(row("claude/k21").dirty).toBe(1);
-    expect(flow(main, "remove", wt).stderr).toContain("refusing to remove");
+    // R3: the refusal names the file that blocks it.
+    expect(flow(main, "remove", wt).stderr).toMatch(/refusing to remove .*; uncommitted: \.codegraph\/notes\.md/);
     expect(existsSync(join(wt, ".codegraph", "notes.md"))).toBe(true);
     expect(existsSync(join(wt, ".codegraph", ".gitignore"))).toBe(true);
     // Without the notes, the ignored i.db is still not CodeGraph's: refused before .gitignore goes.

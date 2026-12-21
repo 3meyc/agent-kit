@@ -370,9 +370,11 @@ function dirtyCounts(path) {
   // (a hand edit, a staged one) is dirty work, outside the ledger records' accounting (K2).
   const index = `${kit.paths.ledger}/INDEX.md`;
   const isKit = (entry) => kitWritten(entry.path, kit, entry.code === "??") && (entry.path !== index || indexIsHookOutput(path, entry));
-  const entries = all.filter((entry) => !isKit(entry));
+  // Once per entry: the index check starts a process (R3).
+  const kitSet = new Set(all.filter(isKit));
+  const entries = all.filter((entry) => !kitSet.has(entry));
   const ledgerEntries = entries.filter((entry) => entry.path !== index && inLedger(entry.path.replace(/\/$/, ""), kit));
-  const kitEntries = all.filter(isKit);
+  const kitEntries = [...kitSet];
   const dirtyPaths = entries.filter((entry) => !ledgerEntries.includes(entry)).map((entry) => entry.path);
   return { dirty: dirtyPaths.length, dirtyPaths, dirtyLedger: ledgerEntries.length, ledgerEntries, dirtyKit: kitEntries.length, kitEntries, index };
 }
@@ -960,7 +962,9 @@ function cmdRemove({ args, flags, cwd }) {
   const wanted = pathKey(resolve(cwd, args[0]));
   const target = collect(cwd).find((tree) => tree.branch === args[0] || pathKey(tree.path) === wanted);
   if (!target) fail(`no worktree at or on "${args[0]}"`);
-  if (!target.removable) fail(`refusing to remove ${target.path}: ${target.verdict}`);
+  // Named, with the way out, as land names them (R3).
+  const blocking = target.dirty > 0 ? `; uncommitted: ${uncommittedNote({ ...target, ledgerEntries: [] })}` : "";
+  if (!target.removable) fail(`refusing to remove ${target.path}: ${target.verdict}${blocking}`);
   const dropLedger = target.dirtyLedger > 0;
   // The branch the work landed in, as the verdict names it: its copy of a record decides whether dropping it loses anything.
   const holder = target.landedIn && (!target.base || target.ahead !== 0) ? target.landedIn : target.base;
@@ -1687,7 +1691,8 @@ const USAGE = `The branch-and-worktree side of a session, from start to close-ou
                                           each conflicted file a kit.json regenerate rule matches
                                           (this branch's side, then the rule's command), and a
                                           conflicted ledger INDEX.md from the merged records;
-                                          stage each; other conflicts stay
+                                          stage each; other conflicts stay, and exit 1 says so
+                                          (under --dry-run too, when it would leave one)
   worktree-flow integrate [<branch>...] [--onto <ref>]
                                           mid-flight, before any sub-session lands: merge the named
                                           branches (default: every worktree branch whose base is
