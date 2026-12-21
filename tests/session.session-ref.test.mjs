@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { main, preamble, render, section, SECTIONS } from "../plugins/session/scripts/session-ref.mjs";
-import { REF_LINE } from "./session/loaded-command.mjs";
+import { loadedCommand, REF_LINE } from "./session/loaded-command.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const commands = readdirSync(new URL("../plugins/session/commands/", import.meta.url)).filter((f) => f.endsWith(".md"));
@@ -90,6 +90,22 @@ test("each command's load line names known sections and is pre-approved", () => 
     }
   }
   assert.ok(lines >= 4, "close-out, close-siblings, backlog and ui-fixes load the reference");
+});
+
+test("every shared section a command cites is one it prints", () => {
+  // Cited the way the commands and sections cite each other: "(Name", "by Name", "as Name says".
+  const defs = preamble(read("plugins/session/references/closing.md")).replace(/\s+/g, " ");
+  for (const file of commands) {
+    const name = file.replace(/\.md$/, "");
+    const raw = read(`plugins/session/commands/${file}`);
+    const printed = new Set([...raw.matchAll(REF_LINE)].flatMap((m) => m[1].trim().split(/\s+/)));
+    const text = loadedCommand(name).replace(/\s+/g, " ").replace(defs, "");
+    for (const [key, [, heading]] of Object.entries(SECTIONS)) {
+      if (printed.has(key)) continue;
+      const cite = new RegExp(`\\((${heading})[,)]|\\bby ${heading}\\b|\\bas ${heading} says|\\b${heading} \\(below\\)|\\(${heading}, (item|step)`);
+      assert.doesNotMatch(text, cite, `${file} cites ${heading} without printing ${key}`);
+    }
+  }
 });
 
 test("no command or reference cites another command by section number", () => {

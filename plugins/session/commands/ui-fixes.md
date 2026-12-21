@@ -99,4 +99,4 @@ Area
 The procedure and the desktop-app tools cited above by name, shared with `/close-out`,
 `/close-siblings` and `/backlog`:
 
-!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs sessions tools`
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs child sessions tools`

@@ -325,7 +325,7 @@ The sessions a triage answer starts (a `do now: fork` or `do now: fresh` row, a 
 ones `/backlog pick` and `/ui-fixes` start. The user's answer or command is the word for them, so
 they are started, not proposed: a proposal card expires unseen after a week, and the item it
 carried would be gone from both the inbox and the backlog. A child session with an open parent
-starts none (Triage, item 8).
+(Child or top-level) starts none: its parent starts them.
 
 1. **Process gate first.** Before the first start, run `worktree-flow process-gate`. A sub-session
    in a worktree reads the `.claude/` of the checkout its worktree sits in, not its branch's, so a
