@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "./session/vitest-compat.mjs";
 import {
   adoptInstallPlan,
+  landInstallHint,
   adoptPlan,
   adoptVerdict,
   closeCommand,
@@ -1807,6 +1808,43 @@ describe("a kit.json that does not parse (#119)", () => {
         expect(result.status).toBe(1);
         expect(result.stderr).toMatch(/kit\.json does not parse \(.+\): fix it first, this command does not run on defaults/);
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("land and the base checkout's dependencies (#126)", () => {
+  it("names the checkout and its install command when a lockfile or manifest landed, else says nothing", () => {
+    const facts = { base: "dev", holderPath: "/work/my-app" };
+    expect(landInstallHint({ ...facts, changed: ["src/a.ts"], install: "pnpm install" })).toBe("");
+    const hint = landInstallHint({ ...facts, changed: ["src/a.ts", "pnpm-lock.yaml", "packages/x/package.json"], install: "pnpm install --frozen-lockfile" });
+    expect(hint).toMatch(/^worktree-flow: pnpm-lock\.yaml, packages\/x\/package\.json changed in what landed, so \/work\/my-app \(on dev\) still has the dependencies of the old dev/);
+    expect(hint).toContain("run `pnpm install --frozen-lockfile` there");
+    expect(landInstallHint({ ...facts, changed: ["uv.lock"], install: undefined })).toContain("kit.json sets no commands.install");
+  });
+
+  it("prints the hint after a real landing that changed the lockfile, and installs nothing", () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-land-deps-")));
+    const git = (cwd, ...args) => spawnSync("git", ["-c", "commit.gpgsign=false", "-c", "user.email=t@example.com", "-c", "user.name=t", ...args], { cwd, encoding: "utf8" });
+    try {
+      const main = join(dir, "main");
+      spawnSync("git", ["init", "-q", "-b", "dev", main]);
+      writeFileSync(join(main, "kit.json"), JSON.stringify({ project: "t", commands: { install: "npm ci" } }));
+      writeFileSync(join(main, "package-lock.json"), "{}\n");
+      git(main, "add", "-A");
+      git(main, "commit", "-q", "-m", "init");
+      const wt = join(dir, "wt");
+      git(main, "worktree", "add", "-q", "-b", "claude/x", wt, "dev");
+      git(wt, "config", "branch.claude/x.kitBase", "dev");
+      writeFileSync(join(wt, "package-lock.json"), '{ "lockfileVersion": 3 }\n');
+      git(wt, "commit", "-qam", "bump lock");
+      const landed = spawnSync(process.execPath, [SCRIPT, "land"], { cwd: wt, encoding: "utf8" });
+      expect(landed.status).toBe(0);
+      expect(landed.stdout).toContain("landed 1 commit(s) on dev");
+      expect(landed.stdout).toContain(`package-lock.json changed in what landed, so ${main} (on dev) still has the dependencies of the old dev`);
+      expect(landed.stdout).toContain("run `npm ci` there");
+      expect(existsSync(join(main, "node_modules"))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

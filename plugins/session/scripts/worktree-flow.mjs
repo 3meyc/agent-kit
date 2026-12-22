@@ -787,11 +787,33 @@ function cmdLand({ flags, cwd }) {
       : `git update-ref refs/heads/${me.base} ${me.branch}`;
     return console.log(`would fast-forward ${me.base} by ${ahead} commit(s): ${plan}`);
   }
+  const before = gitOut(["rev-parse", me.base], cwd);
   const result = fastForward(me, holder, cwd);
   if (!result.ok) fail(`fast-forward of ${me.base} refused: ${result.err.split("\n")[0]}`);
   const unpushed = upstreamAhead(me.base, cwd);
   const push = unpushed ? `; ${me.base} is ${unpushed} ahead of its upstream — push it when ready` : "";
-  return console.log(`landed ${ahead} commit(s) on ${me.base}${push}`);
+  console.log(`landed ${ahead} commit(s) on ${me.base}${push}`);
+  // The checkout holding the base keeps the node_modules of its old commit (#126): say so, never install there.
+  if (holder) {
+    const changed = (gitOut(["diff", "--name-only", before, "HEAD"], cwd) ?? "").split("\n").filter(Boolean);
+    const hint = landInstallHint({ changed, base: me.base, holderPath: holder.path, install: readKit(holder.path).commands.install });
+    if (hint) console.log(hint);
+  }
+  return undefined;
+}
+
+/**
+ * The line `land` prints when what it landed changed a lockfile or manifest, so the checkout that
+ * holds the base still has the dependencies of the old commit (#126); "" otherwise. A hint, never an
+ * install: that checkout is shared, and installing there is the user's call. Pure.
+ * @param {{ changed: string[], base: string, holderPath: string, install: string | undefined }} f
+ */
+export function landInstallHint({ changed, base, holderPath, install }) {
+  const files = changed.filter((path) => DEPENDENCY_FILE.test(path));
+  if (files.length === 0) return "";
+  const shown = files.slice(0, 3).join(", ") + (files.length > 3 ? ` and ${files.length - 3} more` : "");
+  const how = install ? `run \`${install}\` there` : "run the project's install there (kit.json sets no commands.install)";
+  return `worktree-flow: ${shown} changed in what landed, so ${holderPath} (on ${base}) still has the dependencies of the old ${base}; scripts run from there are older than the lockfile pins until you ${how}. Not run here: that checkout is shared.`;
 }
 
 /**
