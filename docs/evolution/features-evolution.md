@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.11.0
-last_verified: 2026-12-21
+version: 1.12.0
+last_verified: 2026-12-22
 ---
 
 # How the features grew
@@ -160,9 +160,16 @@ flowchart TD
     guardedGit["[session] /git pushes and makes branches through guarded commands<br/>git-push-session and git-branch-session never force or delete"]
     checkRunnerF --> claimsFollow --> guardedGit
   end
+  subgraph r34["34th stable, 12-22"]
+    familyBriefs["[session] Sub-sessions know their owner and report back<br/>the brief names the landing, the model and who hears the result"]
+    ciProofF["[session] forge-ci proof gives a commit's CI proof in one call<br/>every job that did not succeed with its reason; ciProof checks the gate's passing line"]
+    kitWritten["[session] Files the kit writes are no session's work<br/>they no longer hold a landing, and an index conflict is rebuilt"]
+    siblingsSafe["[session] Siblings are tried together and kept off shared files<br/>close-siblings integrate, and a guard on the parent's files"]
+    familyBriefs --> ciProofF --> kitWritten --> siblingsSafe
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -173,7 +180,7 @@ flowchart TD
   classDef planned stroke-dasharray:5 5
   class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe session
   class shortNames,webExt frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
@@ -228,7 +235,7 @@ flowchart TD
 | Ledger records hold up | 12-01 → 12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | Discussion output style | 2026-12-01 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | Leaner chat | 12-01 → 12-08 | CHANGELOG 2026-12-07, twenty-third `stable`; `fix(core): codegraph-prompt cuts host-injected blocks before CodeGraph sees the prompt` |
-| Working together closes the session | 12-01 → 12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
+| Working together closes the session | 12-01 → 12-05 | CHANGELOG 2026-12-07, twenty-third `stable`; CHANGELOG 2026-12-22, thirty-fourth `stable`: `fix(session): Working together holds any reasonable number of items, or none` (#95) |
 | The verifier stops only its own process | 2026-12-05 | CHANGELOG 2026-12-07, twenty-third `stable` |
 | kit tools adds ripgrep, kit dotfiles your own paths | 12-05 → 12-08 | CHANGELOG 2026-12-07, twenty-third `stable`; CHANGELOG 2026-12-08, twenty-fourth `stable` (Homebrew copies); `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; CHANGELOG 2026-12-21, thirty-third `stable`: `fix(core): kit tools retries a release download once and names the cause` |
 | kit release names ride-alongs | 2026-12-07 | CHANGELOG 2026-12-07, twenty-third `stable` |
@@ -258,3 +265,7 @@ flowchart TD
 | Checks run in the check runner by default | 12-18 → 12-19 | CHANGELOG 2026-12-21, thirty-third `stable`; `feat(core): run checks in the check-runner agent by default`; `feat(sdlc): run stage checks through core's check runner`; `fix(core): check-runner runs in the folder its caller names`; `fix(core): check-runner waits for each step, and the hook tests ignore the developer's settings`; `fix(session): close-out and close-siblings run merged-tree checks through core's check runner` |
 | Claims and records follow the conversation | 12-19 → 12-21 | CHANGELOG 2026-12-21, thirty-third `stable`; `fix(session): forked conversations keep their own claims, and merged branches release theirs`; `fix(session): the record exists before the first commit, and an answered question is no open item`; `fix(session): a branch kept after a squash merge releases its claims` |
 | /git pushes and makes branches through guarded commands | 12-19 → 12-21 | CHANGELOG 2026-12-21, thirty-third `stable`; `fix(session): /git pre-approves only exact git push and git pull --ff-only`; `feat(session): git-push-session, a push /git can pre-approve by name`; `feat(core): kit adopt allows git-push-session by its exact name`; `feat(session, core): git-branch-session, branch create and rename /git can pre-approve`; `refactor(core, session): one git-branch-context command with one JSON shape` |
+| Sub-sessions know their owner and report back | 2026-12-21 | CHANGELOG 2026-12-22, thirty-fourth `stable`; `feat(session): follow-up sessions start on their own model and effort` (#96); `feat(session): a sub-session's brief names its landing, its owner and what comes back` (#115); `feat(session): sessions message their parent and sub-sessions without asking the user first` |
+| forge-ci proof gives a commit's CI proof in one call | 2026-12-21 | CHANGELOG 2026-12-22, thirty-fourth `stable`; `fix(session): forge-ci failed names every job that did not succeed, with the forge's reason` (#113); `feat(session): forge-ci proof gives a pushed commit's CI proof in one call` (#92); `feat(session): forge-ci proof checks the line each kit.json ciProof job prints when its gate passed` |
+| Files the kit writes are no session's work | 2026-12-21 | CHANGELOG 2026-12-22, thirty-fourth `stable`; `fix(session): files the kit's hooks write are no session's work, decided in one helper` (#105); `fix(session): regenerate exits 1 when it leaves the index conflicted, and integrate runs no git hook` (#93) |
+| Siblings are tried together and kept off shared files | 2026-12-21 | CHANGELOG 2026-12-22, thirty-fourth `stable`; `feat(session): close-siblings integrate runs the checks on sibling branches before any lands` (#91); `feat(session): sub-sessions may not edit or commit the files their siblings build on` (#90) |
