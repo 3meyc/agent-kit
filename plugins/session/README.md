@@ -17,7 +17,7 @@ claude plugin install session@agent-kit
 | 1 | Session ledger | At every Stop, writes one Markdown record per session (intent, decisions, next, files touched) into the ledger folder and rebuilds its `INDEX.md`. At session start, puts a short brief of recent records and owed work into context, leaving out owed items that an auto-close rule settled ([using § 6](../../docs/using.md#6-keep-the-ledgers-next-list-short)) |
 | 2 | Commit script | `git-commit-session` commits only this session's paths with `git commit --only`, stops when another session claims a path (not a side session sharing this session's worktree, nor the session whose worktree this one shares, nor this conversation's own record from before a fork or continuation on the same branch; a claim lapses once the claiming session's work or branch is merged), adds a `Session-Id` trailer, runs the project's commit audit on the committed paths, and counts the project's skipped optional steps (`preflight`) |
 | 3 | Worktree flow | `worktree-flow` shows every worktree's base and verdict, predicts conflicts, lands a branch on its base by fast-forward only, merges into a branch no worktree has checked out (`merge <from> into <branch>`, refused on any predicted conflict), removes merged worktrees, and lists the branches on origin that the base already holds (`stale-remote`, read-only). `process-gate` says whether this branch's process files are on the checkout new worktree sessions read, before any is started. A SessionStart hook prepares each new linked worktree |
-| 4 | Commands | `/handoff` writes the record mid-task; `/close-out` sorts the work, lands it and writes the session resume; `/close-siblings` lands the side sessions' work and deletes their merged branches, locally and on origin, on the user's word, and `/close-siblings integrate`, while they still work, merges their current tips in a throwaway tree, runs the checks there and tells each sub-session what broke; `/backlog` triages follow-ups in three lanes (do now, log, decide: Keep, Open, Defer, Drop, each with its What and Why), picks rows of `<sdlc>/backlog.md` into a new session's charter and reviews rows that came due; `/git` runs git chores in the `git-ops` agent, `/git commit --review` reviews the diff before committing, and `/git merge <from> into <branch>` merges into a branch checked out nowhere; `/ui-fixes <scope>` starts a child session for UI fixes and enhancements of one area from one brief, filled from the project's scope map (`paths.uiScopes`); `/session:cleanup [<repo> …]` (typed by the user only) removes the worktrees no live session needs and deletes the local branches already in the integration branch, keeping anything uncommitted, unmerged or in use, and never pushes |
+| 4 | Commands | `/handoff` writes the record mid-task; `/close-out` sorts the work, lands it and writes the session resume; `/close-siblings` lands the side sessions' work and deletes their merged branches, locally and on origin, on the user's word, and `/close-siblings integrate`, while they still work, merges their current tips in a throwaway tree, runs the checks there and tells each sub-session what broke; `/backlog` triages follow-ups into one Next column (☑︎ Right now, ↓ To issue or To backlog, □ Decision?, ☒︎ Drop, each row with its What and Why), picks rows of `<sdlc>/backlog.md` into a new session's charter and reviews rows that came due; `/git` runs git chores in the `git-ops` agent, `/git commit --review` reviews the diff before committing, and `/git merge <from> into <branch>` merges into a branch checked out nowhere; `/ui-fixes <scope>` starts a child session for UI fixes and enhancements of one area from one brief, filled from the project's scope map (`paths.uiScopes`); `/session:cleanup [<repo> …]` (typed by the user only) removes the worktrees no live session needs and deletes the local branches already in the integration branch, keeping anything uncommitted, unmerged or in use, and never pushes |
 | 5 | Evolution pages | `process-evolution.md` and `features-evolution.md` in `paths.evolution`: one Mermaid flowchart each of how the way of working and the features grew, with a Sources table. `evolution` starts, lists what is missing, bumps and checks them. They are brought up to date once per release, from the changelog's `## Unreleased` lines and the process commits since the last release tag, through the `evolution` skill; core's `kit release` dry run names a page the release has not updated |
 
 Commands are namespaced by Claude Code as `/session:handoff`, `/session:close-out`,
@@ -53,7 +53,7 @@ sub-session, where they repeat on overlapping diffs and conflict at the merge.
 | 5 | `kit.json` `parentFiles` and top-level `<paths.sdlc>/*.md` (changelog lines, roadmap and backlog ticks, release notes) | Its record's `## Next` says `for the parent: <file>: <edit>`; the `parent-files-guard` hook refuses the edit, and a commit of one is refused (exit 10). The user's word lets a path through: `worktree-flow allow <glob>` for this branch, or `--allow-parent-file <path>` for one commit, which then prints `parent-files:` | `/close-siblings` writes them after its merges |
 | 6 | A conflict in a generated file, in `<paths.sdlc>/backlog.md` or in the ledger's `INDEX.md` | `worktree-flow regenerate` merges the backlog by its rows, rebuilds the files a `kit.json` `regenerate` rule names, and rebuilds the index from the merged records | The same, when merging the sub-sessions |
 | 6a | Files the kit's own hooks write: the ledger's `INDEX.md` when it is what the generator writes now (ignoring only the `uncommitted` flag git computes) or, stale since, the very text it last wrote, untouched (a hash in the worktree's git folder; `session-ledger --index --check` says which), and CodeGraph's own untracked files in `.codegraph/` (named one by one; anything else there, and an edited or staged index, is work, which `land` names) | Never the session's work: `worktree-flow` does not count them as uncommitted, so they block no landing, and the commit's `--refresh` rewrites an untouched index after a record changes. `INDEX.md` is generated: the Stop hook rewrites it at every Stop, an edit included; between Stops, `remove`, `land` and the refresh never write over an edit made since the last Stop, they name it; and `remove` first checks what git would refuse (a locked worktree, a checked-out submodule or nested repository, a file in `.codegraph/` CodeGraph does not write) and clears nothing then; otherwise it clears them, prints `cleared: …`, and runs `git worktree remove` without `--force`; `git-commit-session --worktree` or a folder leaves them out unless named exactly, and prints `left out (kit-written): …`; the ledger never claims them; `conflicts` does not predict a conflict on the index, which `regenerate` rebuilds | The same |
-| 7 | A follow-up found along the way | No session card mid-task; at its close-out it does the Do now rows that fit and opens the Log rows' issues, and only the Decide rows go to its record's `## Next` with their What and `— why:` | `/close-siblings` decides them in its review, against the main session's charter (Triage): Keep, Open, Defer to `<paths.sdlc>/backlog.md`, or Drop |
+| 7 | A follow-up found along the way | No session card mid-task; at its close-out it does the Right now rows that fit and opens the To issue rows' issues, and only the Decision rows go to its record's `## Next` with their What and `— why:` | `/close-siblings` decides them in its review, against the main session's charter (Triage): Right now, To issue, To backlog (`<paths.sdlc>/backlog.md`), or Drop |
 | 8 | Landing its branch | Its brief says who lands it (the sub-session at its `/close-out`, the default for a build session, which then runs CI on its branch first, pushes and closes its issues itself; or the parent when notified, when it integrates several siblings) with a line `Lands on <branch>, owned by <session>`, and which decisions go back to that session. Its brief also asks it to keep its task list current and to prove its result on real inputs before it reports. It reports to that session with a message when done or blocked, without asking the user first, and the parent messages its sub-sessions the same way; every other action still needs the user's word. Scope the user adds to it directly after the brief is named in its report as `added after the brief` and is not landed by it: the owning session checks it first | Whether a branch landed is read from git (`git log <base>`, `git reflog <base>`, the branch's existence, `git merge-base --is-ancestor`), never from a session's note or an archive notice |
 | 9 | Starting a sub-session into a worktree | Starts none while its parent is open | `worktree-flow process-gate` first. A worktree session reads the `.claude/` of the checkout its worktree sits in, not its branch's, so a process change (settings, skills, agents, commands, rules, MCP config, `CLAUDE.md`, `kit.json`) not yet in that checkout's working tree reaches no sub-session. Exit 1 names the files; none starts until the change lands there or the user says otherwise |
 
@@ -67,18 +67,19 @@ neither, a script treats the session as the main one and behaves as before.
 
 A session that starts sub-sessions works from a fixed **charter**, the items it set out to do.
 Follow-ups found along the way never start sessions mid-task: they wait in the ledger's
-`## Next`, each with its What and Why, until the close-out's triage sorts them into three lanes.
+`## Next`, each with its What and Why, until the close-out's triage gives each its Next.
 The triage spends the context the session still has, and leaves nothing behind in `## Next`.
 
 ```mermaid
 flowchart TD
   R["Root session<br/>charter: T1, T2, T3"] --> C1["Child T1"] & C2["Child T2"] & C3["Child T3"]
-  C1 & C2 & C3 -- "Decide rows in ## Next,<br/>each with — why:" --> CS["/close-siblings<br/>merge, triage, land"]
-  CS --> T["Triage table<br/>What · Why · Source · Lane · Verdict"]
+  C1 & C2 & C3 -- "Decision rows in ## Next,<br/>each with — why:" --> CS["/close-siblings<br/>merge, triage, land"]
+  CS --> T["Triage table<br/>What · Why · Source · Next"]
   I["/close-out or /backlog triage<br/>open ## Next items"] --> T
-  T -- "Do now" --> H(["Done here, or a started<br/>fork or fresh sub-session"])
-  T -- "Log" --> L(["Issue opened, or a<br/>logged backlog row"])
-  T -- "Decide" --> V(["Keep: session started<br/>Defer, Open: backlog row<br/>Drop: marked done"])
+  T -- "Right now" --> H(["Done here, or a started<br/>fork or fresh sub-session"])
+  T -- "To issue, To backlog" --> L(["Issue opened, or a<br/>backlog row"])
+  T -- "Decision?" --> V(["Carried out as the pick;<br/>left open: backlog row"])
+  T -- "Drop" --> D(["Marked done"])
   L --> B["backlog.md"]
   V --> B
   B --> P["/backlog pick B3 B7<br/>rows become a charter"]
@@ -89,39 +90,41 @@ flowchart TD
   classDef record fill:#adb5bd26,stroke:#adb5bd,stroke-width:2px
   class R,C1,C2,C3,R2 session
   class CS,I,P,E command
-  class T,H,L,V,B record
+  class T,H,L,V,D,B record
 ```
 
 - <small>navy — sessions</small>
 - <small>teal — commands</small>
 - <small>gray — the triage table, its outcomes and the backlog</small>
 
-1. **Do now** when it is clear, needs no choice from the user and the context is in this
-   session: small ones are done before the landing; bigger ones start as sub-sessions after it,
-   forked when the evidence lives in the conversation, fresh with a brief when it lives in files.
-   Accepting the row adds it to the charter.
-2. **Log** when it is real and clear but not for now: an issue in the kit's repo (a kit gap) or
-   in the project's own tracker (a GitHub or GitLab remote with a signed-in CLI, unless
-   `kit.json` `closeOut.tracker` is `"backlog"`), else a `logged` backlog row that never comes
-   due.
-3. **Decide** when it needs the user. **Keep** only when leaving the item undone hurts: a defect a
-   user sees, a release blocker, a failing or missing check, an unfinished charter item; it
-   starts a session at once, never a proposal card that expires unseen. **Open** when Claude has
-   no verdict and the choice is the user's; its Why says what it hangs on, and one left open
-   becomes a backlog row. **Defer** polish, wording, refactors and process tweaks. **Drop** an
-   item whose Why does not hold up. Each verdict is marked `☑︎`, `□`, `↓` or `☒︎`.
-4. A check only the user can make (a live system behind their sign-in, a fetch only their VPN
+Each row gets one **Next**, its marker in that cell only:
+
+1. **☑︎ Right now** when it is clear and needs no choice from the user, and the context is in
+   this session or leaving it hurts (a defect a user sees, a release blocker, an unfinished
+   charter item): small ones are done before the landing; bigger ones start as sub-sessions after
+   it, forked when the evidence lives in the conversation, fresh with a brief when it lives in
+   files, never as a proposal card that expires unseen. Accepting the row adds it to the charter.
+2. **↓ To issue** or **To backlog** when it is real and clear but not for now: an issue in the
+   kit's repo (a kit gap) or in the project's own tracker (a GitHub or GitLab remote with a
+   signed-in CLI, unless `kit.json` `closeOut.tracker` is `"backlog"`), else a backlog row. With
+   `not before <date>: <reason>` a backlog row is asked about again on that date (an issue
+   carries the date in its body); without, it is a `logged` row that never comes due.
+3. **□ Decision?** when it needs the user: a choice of approach, a priority, a cost only they
+   can weigh. The proposed pick stands beside it and the Why says what it hangs on; one the user
+   leaves open becomes a backlog row.
+4. **☒︎ Drop** an item whose Why does not hold up, with the reason.
+5. A check only the user can make (a live system behind their sign-in, a fetch only their VPN
    reaches, hand testing in a built app) is never a `## Next` item, a `/handoff` item or a triage
    row: the recap or report says it once as not run, and it is theirs from there. One already open
    in an older record is proposed Drop, so it leaves the inbox.
-5. The user answers the table by ids, moving a row between lanes or giving a verdict
-   (`F1 log, F3 fork, F4 keep, F5–F7 drop`); unnamed rows keep the proposal.
-6. A sub-session runs the Do now and Log lanes at its own close-out, while it has the context,
-   and leaves only its Decide rows to its parent.
-7. A `deferred` or `open` backlog row is due 14 days after it was added. `/backlog review` asks
-   about due rows again (pick, log, defer again or drop); nothing leaves the backlog on a date
-   alone.
-8. `<paths.sdlc>/backlog.md` is written by main sessions only; one session at a time picks and
+6. The user answers the table by ids, giving a row another Next or leaving a Decision open
+   (`F1 issue, F3 fork, F4 backlog, F5 drop, F6 open`); unnamed rows keep the proposal.
+7. A sub-session runs its Right now and To issue rows at its own close-out, while it has the
+   context, and leaves only its Decision rows to its parent.
+8. A `deferred` backlog row is due on its `not before` date (14 days after it was added unless
+   the triage named one), an `open` row 14 days after it was added. `/backlog review` asks about
+   due rows again; nothing leaves the backlog on a date alone.
+9. `<paths.sdlc>/backlog.md` is written by main sessions only; one session at a time picks and
    reviews rows, normally a daily one. It merges as text: two sessions that change it at once
    conflict, and `worktree-flow regenerate` settles the conflict by the rows' Source, so a row
    either side removed stays removed and a row either side added lands once. Rows compare
@@ -206,7 +209,7 @@ quiet unless `kit.json` sets `"ledger": true`.
 | 20 | `regenerate` | none | `[{ "match": [globs], "command": "…" }]`: generated files `worktree-flow regenerate` rebuilds after a merge conflict |
 | 20a | `ciProof` | none | `{ "<job>": "<regex>" }`: the line each CI job prints when its gate PASSED (a matrix key names every leg). `forge-ci proof` reads each named green job's log and prints the matched line. Every job a key names must show its line: a green job without one, or a named job skipped or allowed to fail in a green run (its gate did not run), is exit 7; a broken `kit.json`, an entry that is not a pattern, an invalid pattern, a log it cannot read or that is empty, or a name no job has is exit 8, never a pass. Write the whole passing line, anchored: `^Quality gate passed$`; never `Quality gate (passed\|failed)`, which a failed gate matches too, and never an unanchored fragment, since a tool such as npm echoes the command that prints it (`> ./gate.sh && echo "Quality gate passed"`); a pattern that matches an empty line is refused. On GitHub the runner's echo of the step (`##[group]Run …` to `##[endgroup]`, as gh 2.105 printed it) and other `##[…]` lines never count; a gate that reports only through a workflow command (`::notice::`) or inside a group its script names `Run …` cannot be proven. On GitLab, whose trace echoes script lines as `$ <command>`, anchor the same way; the GitLab log read is unverified against a live instance. A `kit.json` that does not parse stops `proof` with "could not read kit.json" (exit 8), with or without a `ciProof` |
 | 21 | `closeOut.feedback` | `true` | `/close-out` and `/close-siblings` show Working together before the landing question (Claude's `W1` … `Wn`, as many as the session really has or none, first-person points on where the work is heading, what was missed and how the conversation went, and a line inviting yours, answered with the landing choice); every point goes into the record's `## Working together`, the brief shows the newest, and a repeat gets a proposed line for its one home file; `false` leaves it out |
-| 23 | `closeOut.sessionModel` | `"opus"` | The model a follow-up session that builds from an agreed spec or plan starts on (a triage's `do now: fresh` row, `/backlog pick`, `/ui-fixes`): a model id, or a family word that becomes that family's newest id. A session that designs or decides (it opens with `/sdlc:intent`) and a forked one keep the parent's model; the new session's first reply names the model it got |
+| 23 | `closeOut.sessionModel` | `"opus"` | The model a follow-up session that builds from an agreed spec or plan starts on (a triage's `Right now: fresh` row, `/backlog pick`, `/ui-fixes`): a model id, or a family word that becomes that family's newest id. A session that designs or decides (it opens with `/sdlc:intent`) and a forked one keep the parent's model; the new session's first reply names the model it got |
 | 24 | `closeOut.sessionEffort` | `"high"` | The reasoning effort such a build session starts at: `low`, `medium`, `high`, `xhigh` or `max` |
 | 22 | `cleanup.keep`, `cleanup.repos` | `[]`, `[]` | `/session:cleanup`: local branch names or globs it never deletes (besides `main`, `master`, `dev` and `baseBranch`), and other repositories it checks with this one when run without arguments, relative to the repo root |
 

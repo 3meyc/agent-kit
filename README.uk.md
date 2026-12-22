@@ -62,7 +62,7 @@ flowchart TB
 | 3 | `session` | Журнал сесій, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git`, `/ui-fixes`, процес worktree, скрипт коміту | `core` |
 | 4 | `svelte` | Домовленості для Svelte 5 (руни), Vitest і доступності | `core` |
 | 5 | `python` | Домовленості для Python | `core` |
-| 6 | `styles` | Стилі виводу, які вмикають свідомо: `styles:discussion`, партнер для обговорення, що займає позицію й закінчує рішенням keep, defer або drop | — |
+| 6 | `styles` | Стилі виводу, які вмикають свідомо: `styles:discussion`, партнер для обговорення, що займає позицію й закінчує рішенням keep, defer або drop, і `styles:partner`, той самий з характером | — |
 | 7 | `web-ext` | Браузерні розширення на Manifest V3: правила платформи, налагодження під час роботи й інтерфейс розширення | `core` |
 
 ## Швидкий старт

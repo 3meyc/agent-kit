@@ -1,5 +1,5 @@
 ---
-description: Close out a worktree session — resume of done / follow-up / not-done work, triage of the follow-ups in three lanes (do now, log, decide), then land on the base branch, start the sessions the triage kept, push on the user's word, and end with a where-what-why session resume before the archive. Runs after /sdlc:finish
+description: Close out a worktree session — resume of done / follow-up / not-done work, triage of the follow-ups (right now, to issue or backlog, decision, drop), then land on the base branch, start the sessions the triage asked for, push on the user's word, and end with a where-what-why session resume before the archive. Runs after /sdlc:finish
 argument-hint: [slug] [land | land and push | land, push and archive] [with diagram]
 allowed-tools: Bash(worktree-flow:*), Bash(session-ledger:*), Bash(preflight:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git rev-parse:*), Bash(forge-ci:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/forge-ci.mjs:*), Bash(kit-repo:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/kit-repo.mjs:*), Bash(gh repo view:*), Bash(glab repo view:*), Bash(git remote get-url:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs:*)
 ---
@@ -48,10 +48,13 @@ exactly one bucket and show the three as numbered lists, empty ones as "None":
 1. **Done** — asked for, built, verified. One line each, with the check that proved it.
 2. **Follow-ups** — every open `## Next` item of this session and its children, and the real,
    self-contained work found along the way (deferred review findings, enhancements, inherited
-   defects, kit gaps), summarized as the rows F1…Fn of one triage table (below), each sorted into
-   a lane: do it now, log it, or decide it.
+   defects, kit gaps), summarized as the rows F1…Fn of one triage table (below), each with its
+   Next: right now, to an issue or the backlog, a decision for the user, or drop.
 3. **Not done** — asked for but missed, failed, or with a gate still open, each with why and its
    entry point (`/sdlc:build <slug>` …). Anything here blocks landing unless the user overrides.
+   For an item whose plan's Review records a slice finished here (`/sdlc:finish <slug> slice
+   …`), the later slices' open steps are the next slice, not Not done: the resume names it
+   under Done with its entry point.
 
 **Checks only the user can make** (a live system behind their sign-in, a fetch only their VPN
 reaches, hand testing in a built app) are in no bucket and no triage row: one line after the
@@ -74,15 +77,15 @@ the child's full last report (`list_events` when the note was cut).
 it set out to do, in the user's own ids (T1, W2 …), written in its first reply and in its record's
 `## Intent` as `Charter: T1 …, T2 …`. The charter is fixed. An item joins it only on the user's
 word, marked `(added <date>)`; a follow-up never joins it by being found. The § 5 answer that
-accepts a Do now row (Triage, below) is that word for the row. A session with no charter
+accepts a Right now row (Triage, below) is that word for the row. A session with no charter
 in its record treats what the user asked for in this conversation as one. A session started by
 `/backlog pick` has its charter in its first prompt. Before it starts a sub-session into a
 worktree, for a charter item mid-task as at § 3, it runs `worktree-flow process-gate` and starts
 none while that exits 1 (Follow-up sessions, Process gate first).
 
 **Triage.** The Follow-ups, this session's own and its children's, are one triage table, built,
-asked and carried out by Triage (below), in three lanes: do now (a `here` row done before the
-landing then counts as Done), log, decide. Afterwards no triaged item is left in `## Next` of this
+asked and carried out by Triage (below), one Next per row: ☑︎ Right now (a `here` row done before
+the landing then counts as Done), ↓ To issue or To backlog, □ Decision?, ☒︎ Drop. Afterwards no triaged item is left in `## Next` of this
 session or its children's records, except a kit gap that could not be opened.
 
 **Working together** (below) closes the resume, unless `kit.json` `closeOut.feedback` is `false`.
@@ -133,7 +136,7 @@ in every sub-session (the sdlc workflow's Project bindings, Sub-session):
 The session-start brief also reads every other worktree's unmerged records, so a file a neighbour
 touched there is flagged too, besides the committed conflicts `worktree-flow conflicts` predicts.
 
-1. The triage's `do now: here` rows are done first, right after the § 5 answer (Triage, Order).
+1. The triage's `Right now: here` rows are done first, right after the § 5 answer (Triage, Order).
    Then the uncommitted session files: commit them through `/git commit`, with the ledger record
    written (format: `/handoff`) — an uncommitted record is lost when the worktree goes. A child
    sharing its parent's worktree has no record to write: its record's text is the `for the
@@ -171,11 +174,11 @@ what is left for the user to do (push, remove the worktree).
 ## 3. Follow-up sessions
 
 The § 5 answer is the user's word for these sessions, so they are started, not proposed: one per
-triage row whose lane the answer left as `do now: fork` or `do now: fresh`, or whose verdict it
-left as Keep, after the landing when there is one, by Follow-up sessions (process gate first).
+triage row the answer left as `Right now: fork` or `Right now: fresh`, after the landing when
+there is one, by Follow-up sessions (process gate first).
 
-A **child with an open parent** (Child or top-level) starts no sessions: it runs the lanes on its
-own follow-ups and leaves only its Decide rows, and its Working together items, to the parent
+A **child with an open parent** (Child or top-level) starts no sessions: it runs the triage on its
+own follow-ups and leaves only its Decision rows, and its Working together items, to the parent
 (Triage, item 8). A child whose parent is archived triages and starts them here, as a top-level
 session does.
 
@@ -222,8 +225,8 @@ the second continues the work. Its worktree stays unmerged, so § 2 step 4 does 
 owning session merges it once the user takes the scope into its charter, and archives it then
 (`/close-siblings`, Archive). The recap says the landing waits for that session, by name. The
 triage table (§ 1) is shown before the
-question and rides on every landing button: its message says "with the proposed lanes and
-verdicts", which covers doing the `here` rows, opening the drafted issues of the Log rows (kit
+question and rides on every landing button: its message says "with the proposed Next of each
+row", which covers doing the `here` rows, opening the drafted issues of the To issue rows (kit
 gaps and the project's own), writing the backlog rows and starting the § 3 sessions; the user may
 answer by F-ids instead (Triage, Ask).
 Uncommitted session files (§ 2 step 1) ride on every landing button the same way: its message

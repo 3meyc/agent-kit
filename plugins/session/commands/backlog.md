@@ -1,5 +1,5 @@
 ---
-description: The project's backlog of follow-ups nobody is doing yet — show it, triage open ledger items in three lanes (do now, log, decide: Keep, Open, Defer, Drop), pick rows into a new session's charter, review rows past their date. One file, <sdlc>/backlog.md, written by main sessions only
+description: The project's backlog of follow-ups nobody is doing yet — show it, triage open ledger items into one Next column (Right now, To issue or To backlog, Decision?, Drop), pick rows into a new session's charter, review rows past their date. One file, <sdlc>/backlog.md, written by main sessions only
 argument-hint: [triage [<word>] | pick B3 B7 … | review]
 allowed-tools: Bash(session-ledger:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ledger.mjs:*), Bash(git status:*), Bash(git log:*), Bash(git remote get-url:*), Bash(kit-repo:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/kit-repo.mjs:*), Bash(gh repo view:*), Bash(glab repo view:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/session-ref.mjs:*)
 ---
@@ -51,16 +51,16 @@ Moves rows out of the backlog into one new session, whose charter they become.
 nobody picking it in 14 days says nothing about whether it is needed.
 
 1. Every due row (`deferred` and `open`) is a row of one table, the same columns as Triage, its
-   B-number as the id and its Source kept. Propose its lane again with what is known now: Do now
-   (`pick` it into a session), Log (an issue in the project's tracker, when it has one), or
-   Decide: Keep (`pick`), Defer again, Open again, or Drop when the Why no longer holds (done
-   elsewhere since, superseded). A `logged` row is never due; it is listed only when the user
-   names it.
+   B-number as the id and its Source kept. Propose its Next again with what is known now: Right
+   now (`pick` it into a session), To issue (the project's tracker, when it has one), To backlog
+   with a new `not before <date>: <reason>`, Decision? with a pick, or Drop when the Why no longer
+   holds (done elsewhere since, superseded). A `logged` row is never due; it is listed only when
+   the user names it.
 2. Ask as Triage's Ask does. On the answer: picked rows go as `pick` says, in one session;
-   opened issues are named by `owner/repo#n` and their rows removed; Defer and Open get Added
-   today and a new Until; Drop removes the row. Nothing is removed without the user's answer
-   naming it, or accepting the proposal that named it.
-3. Write `reviewed B2 (<Source>): <verdict>` per row in this session's `## Decisions`, delete an
+   opened issues are named by `owner/repo#n` and their rows removed; a row kept in the backlog
+   gets Added today and a new Until; Drop removes the row. Nothing is removed without the user's
+   answer naming it, or accepting the proposal that named it.
+3. Write `reviewed B2 (<Source>): <next>` per row in this session's `## Decisions`, delete an
    old union line (Backlog file, item 5), and commit through `/git commit`.
 
 ## Shared procedures

@@ -62,7 +62,7 @@ Three layers, each with one owner:
 | 3 | `session` | Session ledger, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git`, `/ui-fixes`, worktree flow, commit script | `core` |
 | 4 | `svelte` | Svelte 5 runes, Vitest and accessibility conventions | `core` |
 | 5 | `python` | Python conventions | `core` |
-| 6 | `styles` | Opt-in output styles: `styles:discussion`, a thinking partner that takes a side and ends in keep, defer or drop | — |
+| 6 | `styles` | Opt-in output styles: `styles:discussion`, a thinking partner that takes a side and ends in keep, defer or drop, and `styles:partner`, the same with a personality | — |
 | 7 | `web-ext` | Browser extensions on Manifest V3: platform rules, runtime debugging and extension UI | `core` |
 
 ## Quick start

@@ -8,6 +8,15 @@ Receive the repository, comparison base, revision, item path, review result and 
 results. Read the intent, a spec if present, the plan, and any referenced use-case or contract
 documents.
 
+**Slice scope.** When the caller names a slice (a plan section or step range one session built,
+finish's Slice scope), the comparison base is the slice's base, and every check reads only the
+slice: its steps are complete (later slices' steps are open by design), its diff
+(`<slice base>..<revision>`), the outcomes and cases its steps and Proof rows name, and its
+Proof rows. Later slices' Proof rows are listed as `later slice`, which neither passes nor
+holds the verdict. The plain finish after the last slice is a later pass (Checks 2) that still
+maps every outcome and case in full and runs the whole Proof: each slice pass mapped only its
+own.
+
 ## Checks
 
 1. Record revision and complete working-tree status before checks. Require the
@@ -49,7 +58,9 @@ documents.
    suite, `build` and the extensions recorded as `deferred to the parent` are listed as deferred,
    which neither passes nor holds the verdict: the parent runs them on the merged tree.
 7. For each bug fix, confirm recorded red-phase evidence for its reproducing test
-   in linked evidence or existing commit bodies. Passing tests alone do not prove it.
+   in linked evidence or existing commit bodies. Passing tests alone do not prove it. The
+   verifier confirms the recorded red run and never takes one itself in the checkout under
+   review; build takes it (build, Implement each step 1).
    When a build step committed a test before the code that makes it pass (red first), read the
    test file's history with plain git (`git log -p <red commit>..<revision> -- <test file>`).
    A later commit of the same step (up to the commit that ticks its checkbox) that changes that
