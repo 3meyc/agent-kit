@@ -36,14 +36,14 @@ plus an optional fourth at close-out:
   so the next session skips its own triage. An item with no natural entry point starts with the
   file to open. After the entry point comes the **What** (the change), then `— why:` and the
   **Why** (who or what is hurt if it is left undone). The triage (the session plugin's Triage) reads the
-  What and Why to sort the item into a lane (do it now, log it, or decide it: keep, defer or
+  What and Why to give the item its Next (right now, to an issue or the backlog, a decision, or
   drop); an item without a Why is proposed for Drop. `## Next` is an inbox: the close-out's
-  triage empties it of everything but a kit gap it could not open and, in a sub-session, the Decide
-  rows its parent's triage decides.
+  triage empties it of everything but a kit gap it could not open and, in a sub-session, the
+  Decision rows its parent's triage decides.
   Two things are never Next items. A **check only the user can make** (a live system behind
   their sign-in, a fetch only their VPN reaches, hand testing in a built app) is said once, in the
   recap or report, as not run; from there it is theirs, not owed work. A **kit gap** is an issue
-  in the kit's repo (step 5 below, a Log row of the triage); Next holds one only as
+  in the kit's repo (step 5 below, a To issue row of the triage); Next holds one only as
   ``kit gap, not opened (<reason>): <title>`` when it could not be opened.
 - In a session that starts sub-sessions, `## Intent` opens with its **charter**:
   `Charter: T1 …, T2 …`, the items it set out to do, in the user's ids (`/close-out`, Charter).

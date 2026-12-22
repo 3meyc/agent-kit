@@ -10,13 +10,10 @@ allowed-tools: Bash(sdlc-kit:*)
 
 # Finish
 
-**Start only on the user's go-ahead in this conversation.** Run this stage only when the user's
-latest message asks for it: a typed `/sdlc:finish` (any form), a plain request to start the
-finish, or a click on a button that offered the finish for this item (`Start finish`), which the
-app delivers as the user's next message. A brief another agent wrote (this session's first
-message when another session started it, a session card, a sub-agent prompt, a hand-over note),
-a relayed or quoted message, an earlier message, or your own plan never counts. Without it,
-stop here and say what to click or type: `/sdlc:finish <slug>` (workflow section 2).
+**Start only on the user's go-ahead in this conversation.** Their latest message asks for this
+stage (`/sdlc:finish`, a plain request or its button (`Start finish`)); a brief, a relayed message or
+your own plan never counts (workflow section 2, Stages start on the user's word). Without it,
+stop here and say what to click or type: `/sdlc:finish <slug>`.
 
 Run `sdlc-kit show workflow` first and follow that shared workflow (item
 resolution, ownership, authorization, recipes and glossary, project bindings, existing-format
@@ -28,6 +25,30 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 Read the committed item and comparison base. Require an approved plan, completed
 committed steps, no unresolved blockers, and a clean working tree. Identify drafts or
 unfinished work precisely; preserve unrelated edits and report any gate still pending.
+
+## Slice scope
+
+An item whose plan is built in slices, one session per slice, finishes each slice with
+`/sdlc:finish <slug> slice <slice>`: `<slice>` names the plan section or step range that session
+built (`slice 2`, `slice S5-S9`). Every section below then reads only the slice:
+
+1. **Ready** requires the slice's steps complete and committed; later slices' steps are open by
+   design.
+2. **Base.** The slice's comparison base is the revision the previous slice finished at, from
+   the plan's Review, else the item's base.
+3. **Preflight, review and verification** read `<slice base>..<revision>` and the slice's
+   Proof rows; the verifier is told the slice (contract, Slice scope).
+4. **No archive.** After `PASS` the item stays active: record in the plan's Review
+   `Slice <slice> finished at <revision>: PASS`, with the review's dispositions, commit it by
+   the commit flow, and skip Archive and report step 1 and 2. The close-out lands the slice's
+   work; its resume counts the later slices' open steps as the next slice, not as Not done.
+5. **Recovery keeps the slice.** On `FAIL` or `PENDING` the path back is `/sdlc:build <slug>`,
+   then `/sdlc:finish <slug> slice <slice>`, given as text to type: a `Start finish` button
+   cannot carry the slice.
+6. **The last slice** runs a plain `/sdlc:finish <slug>`: a later pass over the diff since the
+   last slice's verdict that maps every intent outcome and case in full (a slice pass mapped
+   only its own), runs the whole Proof, then archives. The verifier is told so (contract,
+   Slice scope).
 
 ## Finish preflight
 
@@ -77,8 +98,9 @@ unfinished work precisely; preserve unrelated edits and report any gate still pe
    and build's adversarial review is in evidence; a missing one is a finding.
 3. Address substantiated findings within authorized scope. Record a material deviation as
    one Deviation line (workflow section 4), update affected documents, run appropriate checks,
-   and commit owned fixes by the commit flow. Explain disputed findings and seek decisions only
-   when necessary.
+   and commit owned fixes by the commit flow. A test added for a bug fix found here gets its red
+   run and its record when it is written (build, Implement each step 1). Explain disputed
+   findings and seek decisions only when necessary.
 4. Preserve the review result and finding dispositions for the verifier. Record reusable
    project lessons (a decision record, a recipe, a glossary term, a project rule) only when
    warranted and authorized, before the verification gate.

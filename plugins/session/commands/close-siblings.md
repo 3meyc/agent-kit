@@ -49,16 +49,16 @@ Nothing is merged into this branch, landed, pushed or archived.
    finished.
 5. Per finished sub-session, its record's open `## Next` (found by its branch, when the project
    keeps a ledger): each item is a row of one triage table against this session's charter
-   (What, Why, Source, proposed Lane and, for a Decide row, Verdict: Keep, Open, Defer or Drop),
-   exactly as Triage says. A sub-session already ran its own Do now and Log rows at its close-out,
-   so most of what reaches this step is Decide rows; an older record's items may be in any lane.
-   After the user's § 6 answer: a `do now: here` row is done here, after the merges and before
-   § 3's checks; a `fork` or `fresh` row and a Keep are started as sessions of their own after
-   § 4's landing, by Follow-up sessions (process gate first: a process change the merged branches
-   carry reaches a new worktree session only from the checkout it reads); Log rows are opened as
-   issues, or written as `logged` backlog rows; a Defer or an Open left open becomes a backlog row,
-   written in § 2 step 4. A sub-session with an open parent starts no sessions of its own, so its
-   Decide rows reach the user only through this step. Its `mark done: <id8> <n>` and
+   (What, Why, Source and the proposed Next: ☑︎ Right now, ↓ To issue or To backlog, □ Decision?
+   with its pick, or ☒︎ Drop), exactly as Triage says. A sub-session already ran its own Right now
+   and To issue rows at its close-out, so most of what reaches this step is Decision rows; an
+   older record's items may take any Next. After the user's § 6 answer: a `Right now: here` row
+   is done here, after the merges and before § 3's checks; a `fork` or `fresh` row is started as
+   a session of its own after § 4's landing, by Follow-up sessions (process gate first: a process
+   change the merged branches carry reaches a new worktree session only from the checkout it
+   reads); To issue rows are opened as issues; To backlog rows and a Decision left open become
+   backlog rows, written in § 2 step 4. A sub-session with an open parent starts no sessions of
+   its own, so its Decision rows reach the user only through this step. Its `mark done: <id8> <n>` and
    `for the parent: <file>: <edit>` items are the main-session edits it left to this session
    (`/close-out`'s Main-session steps); § 2 step 4 carries them out.
    A sub-session that shared this session's worktree has no record (#47): its last report (read
@@ -169,7 +169,7 @@ each landing button's message opens with "push this branch (with a draft pull re
 `<base>` when its push alone starts no run), wait for its CI run, land only on green". When § 5's listing names stale
 remote branches, the recap names them and each button's message ends with "delete the stale
 remote branches <b1> <b2> …", so the same click covers them. The triage table (§ 1 step 5) rides
-on the buttons the same way: each message says "with the proposed lanes and verdicts", and the
+on the buttons the same way: each message says "with the proposed Next of each row", and the
 user may answer by F-ids instead (Triage, Ask). The close list (§ 2 step 5) rides on the pushing
 button (Close list, item 3). The user's click authorizes exactly what its message says; the
 `git push --delete` and `gh issue close` (`glab issue close`) still go through the normal

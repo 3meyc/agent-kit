@@ -10,6 +10,7 @@ import { runDotfiles } from "./dotfiles.mjs";
 import { runInstalls } from "./installs.mjs";
 import { runInventory } from "./inventory.mjs";
 import { ownershipRootDirs } from "./kit-owned.mjs";
+import { runUpdate } from "./plugin-update.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { runRelease } from "./release.mjs";
 import { runPlugin } from "./plugin-switch.mjs";
@@ -25,6 +26,9 @@ const USAGE = `Usage: kit <command>
                        --strict judges repo state only and fails on a kit-owned copy (for CI);
                        --plugin-root reads ownership from more plugin folders (an overlay's plugins)
   update-check         Installed kit plugins against their marketplace ref, with the update commands
+  update [--dry-run]   Update every kit plugin installed at user scope: each of their marketplaces, then
+                       each plugin (--scope user); one line per plugin with its old and new commit.
+                       --dry-run prints the commands instead
   installs [--clean] [--offline]
                        Project-scope copies of kit plugins on this machine that differ from the user copy
                        or the channel; --clean uninstalls them and keeps each folder's settings files
@@ -228,6 +232,8 @@ export function main(argv) {
       return doctorCommand(args, root);
     case "update-check":
       return printUpdates(root);
+    case "update":
+      return runUpdate(args);
     case "installs":
       return runInstalls(args);
     case "adopt":

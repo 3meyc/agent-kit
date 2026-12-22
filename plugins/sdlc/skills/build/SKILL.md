@@ -10,13 +10,10 @@ allowed-tools: Bash(sdlc-kit:*)
 
 # Build
 
-**Start only on the user's go-ahead in this conversation.** Run this stage only when the user's
-latest message asks for it: a typed `/sdlc:build` (any form), a plain request to start the
-build, or a click on a button that offered the build for this item (`Start build`), which the
-app delivers as the user's next message. A brief another agent wrote (this session's first
-message when another session started it, a session card, a sub-agent prompt, a hand-over note),
-a relayed or quoted message, an earlier message, or your own plan never counts. Without it,
-stop here and say what to click or type: `/sdlc:build <slug>` (workflow section 2).
+**Start only on the user's go-ahead in this conversation.** Their latest message asks for this
+stage (`/sdlc:build`, a plain request or its button (`Start build`)); a brief, a relayed message or
+your own plan never counts (workflow section 2, Stages start on the user's word). Without it,
+stop here and say what to click or type: `/sdlc:build <slug>`.
 
 Run `sdlc-kit show workflow` first and follow that shared workflow (item
 resolution, ownership, authorization, recipes and glossary, project bindings, existing-format
@@ -36,7 +33,24 @@ compatibility). Then run `sdlc-kit` for this project's paths and commands. If th
 ## Implement each step
 
 1. Implement the planned outcome within the project's design rules (Project bindings).
-   For a bug, first run a reproducing test and observe its expected failure.
+   For a bug, first run a reproducing test and observe its expected failure, and record that red
+   run when the test is written (command, revision, the failing line), so finish does not come
+   back for it. A test written after the fix, a review fix at finish included, still needs a
+   red run on the code before the fix; a test can pass there for the wrong reason (a check made
+   before the framework re-rendered), and only the red run shows it. Take it without
+   disturbing the checkout or its installs:
+   1. In the working copy, only when the fix is committed, the fixed files have no uncommitted
+      edits and no side session shares this worktree: put them back as they were in the working
+      tree only (`git restore --source=<pre-fix revision> --worktree -- <fixed files>`; a file
+      the fix added is moved aside instead), run the test and see it fail, then restore them
+      (`git restore --source=HEAD --worktree -- <fixed files>`, the moved file back in its
+      place) and see it pass. The index is
+      never touched, so a commit cannot pick up the revert.
+   2. Otherwise in a throwaway worktree (`git worktree add --detach <scratch> <pre-fix
+      revision>`, the new test copied in) with an install of its own that runs no scripts
+      (`pnpm install --offline --ignore-scripts`, `npm ci --ignore-scripts`), removed after
+      (`git worktree remove <scratch>`). Never a symlinked `node_modules` or other shared
+      install state: the checkout's next command may reinstall, lifecycle scripts included.
 2. Run the step's check and applicable project checks (`kit.json` `commands`) through core's
    check runner (Project bindings: Checks). Preserve behavioral assertions; explain any
    correction to an incorrect test. Never weaken a test to pass. A test committed red first

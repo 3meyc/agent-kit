@@ -33,7 +33,7 @@
     {
       "name": "styles",
       "source": "./plugins/styles",
-      "description": "Opt-in output styles: discussion, a thinking partner that takes a side and ends in keep, defer or drop"
+      "description": "Opt-in output styles: discussion, a thinking partner that takes a side and ends in keep, defer or drop, and partner, the same with a personality"
     },
     {
       "name": "web-ext",

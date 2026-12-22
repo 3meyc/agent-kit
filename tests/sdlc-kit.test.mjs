@@ -375,6 +375,47 @@ test("mock gate: a UI-heavy intent is accepted after the user clicks through a m
   has(workflow, /One mock per item: only the first such skill in name order runs/);
 });
 
+test("finish takes a slice scope that reviews only the slice and leaves the item active (#100)", () => {
+  const finish = skill("finish");
+  has(finish, /`\/sdlc:finish <slug> slice <slice>`/);
+  has(finish, /\*\*Ready\*\* requires the slice's steps complete and committed; later slices' steps are open by design/);
+  has(finish, /the revision the previous slice finished at, from the plan's Review, else the item's base/);
+  has(finish, /read `<slice base>\.\.<revision>` and the slice's Proof rows/);
+  has(finish, /\*\*No archive\.\*\* After `PASS` the item stays active/);
+  has(finish, /maps every intent outcome and case in full/);
+  has(finish, /\*\*Recovery keeps the slice\.\*\*/);
+  has(finish, /counts the later slices' open steps as the next slice, not as Not done/);
+  has(flat(readFileSync(new URL("../plugins/session/commands/close-out.md", import.meta.url), "utf8")), /later slices' open steps are the next slice, not Not done/);
+  const contract = flat(show("verification"));
+  has(contract, /still maps every outcome and case in full and runs the whole Proof/);
+  has(contract, /\*\*Slice scope\.\*\* When the caller names a slice/);
+  has(contract, /listed as `later slice`, which neither passes nor holds the verdict/);
+});
+
+test("a red run on an earlier revision has one safe way, recorded when the test is written (#106)", () => {
+  const build = skill("build");
+  has(build, /record that red run when the test is written/);
+  has(build, /the fixed files have no uncommitted edits and no side session shares this worktree/);
+  has(build, /`git restore --source=<pre-fix revision> --worktree -- <fixed files>`/);
+  has(build, /`git restore --source=HEAD --worktree -- <fixed files>`/);
+  has(build, /The index is never touched/);
+  has(build, /`pnpm install --offline --ignore-scripts`/);
+  has(build, /`git worktree remove <scratch>`/);
+  has(build, /Never a symlinked `node_modules`/);
+  assert.doesNotMatch(build, /git checkout <pre-fix/);
+  has(skill("finish"), /gets its red run and its record when it is written \(build, Implement each step 1\)/);
+  has(flat(show("verification")), /never takes one itself in the checkout under review; build takes it/);
+});
+
+test("the go-ahead rule has one home, the workflow, and each stage points there", () => {
+  for (const name of ["intent", "plan", "build", "finish"]) {
+    const text = skill(name);
+    has(text, /\(workflow section 2, Stages start on the user's word\)/);
+    assert.doesNotMatch(text, /a session card, a sub-agent prompt, a hand-over note/, name);
+  }
+  has(flat(show("workflow")), /a session card, a sub-agent prompt, a hand-over note/);
+});
+
 test("the gates keep their wording", () => {
   const finish = skill("finish");
   has(finish, /Give a fresh read-only sub-agent/);

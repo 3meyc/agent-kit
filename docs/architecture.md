@@ -59,7 +59,7 @@ flowchart BT
 | 3 | `session` | Ledger hooks and scripts, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git` with the `git-ops` agent, `/ui-fixes`, worktree set-up and landing, the `evolution` pages |
 | 4 | `svelte` | Svelte 5 conventions |
 | 5 | `python` | Python conventions |
-| 6 | `styles` | The `styles:discussion` output style |
+| 6 | `styles` | The `styles:discussion` output style and `styles:partner`, its source with a personality |
 | 7 | `web-ext` | Manifest V3 browser-extension conventions |
 
 ## What a project keeps

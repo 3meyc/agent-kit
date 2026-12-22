@@ -3,11 +3,13 @@
 // cannot read files outside its own folder):
 //   - each file in shared/ into plugins/<name>/lib/, with a header naming the source, for the
 //     plugins `SHARED_TARGETS` lists (a file not listed goes to every plugin);
-//   - schema/kit.schema.json into plugins/core/schema/, byte for byte, for `kit doctor`.
+//   - schema/kit.schema.json into plugins/core/schema/, byte for byte, for `kit doctor`;
+//   - the derived output styles (scripts/derive-style.mjs): `discussion` from `partner`.
 // `--check` writes nothing and exits 1 when a copy is missing or stale; `npm run check` and CI run it.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { derivedStyleCopies } from "./derive-style.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const check = process.argv.includes("--check");
@@ -45,6 +47,7 @@ for (const name of sources) {
   }
 }
 copies.push(["schema/kit.schema.json", "plugins/core/schema/kit.schema.json", readFileSync(join(root, "schema", "kit.schema.json"), "utf8")]);
+copies.push(...derivedStyleCopies());
 
 const stale = [];
 for (const [, rel, wanted] of copies) {

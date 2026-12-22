@@ -59,7 +59,7 @@ flowchart BT
 | 3 | `session` | Хуки й скрипти журналу сесій, `/handoff`, `/close-out`, `/close-siblings`, `/backlog`, `/git` з агентом `git-ops`, `/ui-fixes`, підготовка й злиття worktree, сторінки `evolution` |
 | 4 | `svelte` | Домовленості для Svelte 5 |
 | 5 | `python` | Домовленості для Python |
-| 6 | `styles` | Стиль виводу `styles:discussion` |
+| 6 | `styles` | Стиль виводу `styles:discussion` і `styles:partner`, його джерело з характером |
 | 7 | `web-ext` | Домовленості для браузерних розширень на Manifest V3 |
 
 ## Що лишається в проєкті

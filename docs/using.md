@@ -99,8 +99,9 @@ claude plugin marketplace add 3meyc/agent-kit#stable; claude plugin install core
 
 Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `python`, `web-ext`,
 `styles`).
-`styles` only makes the `styles:discussion` output style available; a project picks it with
-`outputStyle` in its `.claude/settings.json` ([styles](../plugins/styles/README.md)).
+`styles` only makes the `styles:discussion` and `styles:partner` output styles available; a
+project or a user picks one with `outputStyle` in `.claude/settings.json`
+([styles](../plugins/styles/README.md), which also says how to switch from a private copy).
 
 Then the machine tools the kit's hooks use, each optional: rtk (compressed shell output), CodeGraph
 (a code graph), Fallow (dead-code and duplication audits), ripgrep (`rg`, the search rtk and
@@ -256,7 +257,11 @@ claude plugin marketplace update agent-kit; claude plugin update core@agent-kit 
 1. Run the second command for each kit plugin you installed (`sdlc`, `session`, …). The first one
    only moves the catalog; the installed plugin stays where it was until the second
    ([spikes](spikes.md) S8). Always pass `--scope user`: without it the command picks a
-   project-scope copy (§ 1).
+   project-scope copy (§ 1). Or let `kit update` run them all: it reads which kit plugins are
+   installed at user scope, from any marketplace (an overlay's too), refreshes each of their
+   marketplaces, updates each plugin, and prints one line per plugin with its old and new
+   commit; `kit update --dry-run` only prints the commands. From your own terminal it runs
+   through the kit launcher (item 5).
 2. The `core` plugin checks for you: at session start it says when the copy the session loads, or
    the user copy, lags its channel, and prints these commands for it. `/core:kit-doctor` reports
    the same, plus every project-scope copy of this repository that differs.
@@ -366,27 +371,29 @@ item on its own when one of these rules says it is settled:
    the records that owe nothing.
 4. Give an item that matters only for a while an end date: `watch the error rate (until 2026-12-01)`.
 5. Auto-close settles items; triage sorts the rest. `/backlog triage` shows the open items as
-   one table (What, Why, Source, a proposed lane and, for a Decide row, a verdict) and carries
-   out your answer (`F1 log, F3 fork, F4 keep, F5–F7 drop`). Three lanes:
-   1. **Do now**: clear, needs no choice from you, and the context is in this session. A small
-      one is done before the landing; a bigger one starts as a sub-session, forked when its
-      evidence is in the conversation, fresh with a brief when it is in files.
-   2. **Log**: real and clear but not for now. It becomes an issue in the kit's repo (a kit gap)
-      or the project's own tracker, when it has a GitHub or GitLab remote and a signed-in CLI
-      (`kit.json` `closeOut.tracker: "backlog"` turns that off); else a `logged` row of
-      `<paths.sdlc>/backlog.md` that never comes due.
-   3. **Decide**: needs you. A Keep starts a session whose charter is that item, a Defer becomes
-      a `deferred` backlog row due 14 days out, an Open you leave open an `open` row, a Drop is
-      only marked done.
+   one table (What, Why, Source and a proposed Next) and carries out your answer
+   (`F1 issue, F3 fork, F4 backlog, F5–F7 drop`). Four values of Next, each with its marker:
+   1. **☑︎ Right now**: clear, needs no choice from you, and the context is in this session or
+      leaving it hurts. A small one is done before the landing; a bigger one starts as a
+      sub-session, forked when its evidence is in the conversation, fresh with a brief when it is
+      in files.
+   2. **↓ To issue** or **To backlog**: real and clear but not for now. It becomes an issue in the
+      kit's repo (a kit gap) or the project's own tracker, when it has a GitHub or GitLab remote
+      and a signed-in CLI (`kit.json` `closeOut.tracker: "backlog"` turns that off); else a row
+      of `<paths.sdlc>/backlog.md`. With `not before <date>: <reason>` a backlog row is asked
+      about again on that date (an issue carries the date in its body); without, it never comes
+      due.
+   3. **□ Decision?**: needs you, with the pick Claude proposes beside it. One you leave open
+      becomes an `open` backlog row.
+   4. **☒︎ Drop**: only marked done, with the reason.
 
    Each of these leaves the list: after the triage, `## Next` holds nothing it sorted but a kit
    gap it could not open. A check only you can make (a live system behind your sign-in, a fetch
    only your VPN reaches, hand testing in a built app) is never an item: the recap says it once
-   as not run, and an old one still in `## Next` is proposed Drop. The rows come in lane order,
-   each keeping its id, and each verdict carries a text marker: `☑︎ Keep`, `□ Open`, `↓ Defer`,
-   `☒︎ Drop`. `/close-out` and `/close-siblings` run the same triage on the follow-ups of the
-   work they land, and a sub-session runs Do now and Log itself, leaving only Decide rows to its
-   parent. `/backlog` shows the backlog, `/backlog pick B3 B7` starts a session with those rows
+   as not run, and an old one still in `## Next` is proposed Drop. The rows come in that order,
+   each keeping its id, the marker in the Next cell only. `/close-out` and `/close-siblings` run
+   the same triage on the follow-ups of the work they land, and a sub-session runs its Right now
+   and To issue rows itself, leaving only Decision rows to its parent. `/backlog` shows the backlog, `/backlog pick B3 B7` starts a session with those rows
    as its charter, and `/backlog review` asks about due rows again; nothing leaves the backlog on
    a date alone. Each `## Next` item ends with `— why: <who is hurt if it is left undone>`; the
    triage reads it. The flow is drawn in the
@@ -579,9 +586,11 @@ same brief, filled from the project's scope map.
    labels, and a numbered legend right after it. The desktop app's Code tab draws it; a terminal
    shows its source, which is kept small enough to read as text. A project's docs rules may set
    their own palette for diagrams in files.
-2. **Markers.** Status and verdict markers are text symbols, not emoji, each followed by U+FE0E
+2. **Markers.** Status and triage markers are text symbols, not emoji, each followed by U+FE0E
    where a system would draw it as emoji. Each has one meaning and appears only where it lives:
-   check results ✓ passed, ✗ failed, ● running; triage verdicts ☑︎ Keep, □ Open, ↓ Defer, ☒︎ Drop, in the Verdict cell of the triage table (§ 6) only; ⚠︎ for a warning that matters.
+   check results ✓ passed, ✗ failed, ● running; a triage row's next step ☑︎ Right now, ↓ To issue
+   or To backlog, □ Decision?, ☒︎ Drop, in the Next cell of the triage table (§ 6) only; ⚠︎ for a
+   warning that matters.
    None of them is a list bullet or decoration.
 3. **Report voice.** A skill's report template (the close-out buckets and resume, the triage
    table, the finish report) sets the structure; tone, wording and formatting follow your output

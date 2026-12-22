@@ -170,65 +170,70 @@ base stays open unless this step closes it. None is left out:
 
 `/close-out` and `/close-siblings` run this one triage on their follow-ups, and `/backlog triage`
 on the inbox. A sub-session with an open parent runs it too, on its own follow-ups, and leaves only
-its Decide rows to the parent (item 8). The follow-ups are one triage table, never a card each.
+its Decision rows to the parent (item 8). The follow-ups are one triage table, never a card each.
 
 The triage has one aim: **after it, no triaged item waits in `## Next`.** Each one is done,
 started, filed in a tracker, written to the backlog, or dropped on the user's word. A follow-up
 left in a record is a follow-up asked about again by every later triage, and lost once nobody
 reads that record. Inside a close-out it spends the context the session still has before the
-archive drops it. The user settles the lanes and verdicts before anything is carried out.
+archive drops it. The user settles the Next cells before anything is carried out.
 
 1. **Rows.** Every follow-up becomes a row; leave out a `Resume:` item of a session still running
-   and `mark done:` and `for the parent:` items (main-session steps, not work). A kit gap is a row
-   in the Log lane (item 2.2). A check only the user can make (a live system behind
+   and `mark done:` and `for the parent:` items (main-session steps, not work). A kit gap is a
+   To issue row (item 2.2). A check only the user can make (a live system behind
    their sign-in, a fetch only their VPN reaches, hand testing in a built app) is never a new row:
    the recap says it once as not run (`/handoff`, `## Next`). One already open in the inbox from
    an earlier record is a row proposed Drop, Why `a check only the user can make; the recap said
    it`, so it leaves the inbox. Columns: **#** (F1, F2 …, stable across replies),
    **What** (the change, one line), **Why** (who or what is hurt if it is left undone, one line;
    from the item's `— why:`, else written here, else `(no reason given)`), **Source**
-   (`<id8> <n>`, or `this session`), **Lane** (proposed, item 2: `do now: here`,
-   `do now: fork`, `do now: fresh`, `log: <owner/repo>`, `log: backlog` or `decide`), **Verdict**
-   (Decide rows only, `—` in the others; proposed, its marker before the word, a text symbol, not
-   an emoji: `☑︎ Keep`, `□ Open`, `↓ Defer`, `☒︎ Drop`; the first and the last carry U+FE0E so
-   they draw as text). The markers live in the Verdict cell only, never as bullets in the text
-   around the table. Rows go in lane order, Do now, then Log, then Decide (Keep and Open, then
-   Defer, then Drop); each keeps the id it was given, so the ids may run out of order.
-2. **Proposed lane.** Ask of each row, in this order:
-   1. **Do now** when it is clear what to do, it needs no choice from the user, and the context
-      to do it is in this session: a fix for what was found here, a missing test, a doc line, a
-      check that failed. Doing it now costs less than writing it down for a session that has to
-      find it all again. Where:
+   (`<id8> <n>`, or `this session`), **Next** (proposed, item 2, its marker first: a text symbol,
+   not an emoji; the first and the last carry U+FE0E so they draw as text):
+   1. `☑︎ Right now: here`, `☑︎ Right now: fork` or `☑︎ Right now: fresh`;
+   2. `↓ To issue: <owner/repo>`, `↓ To backlog`, or either with
+      `, not before <date>: <reason>` when it waits;
+   3. `□ Decision? <proposed pick>`, the pick one of the other values (`□ Decision? To backlog`);
+   4. `☒︎ Drop: <reason>`.
+
+   The markers live in the Next cell only, never as bullets in the text around the table. Rows go
+   in that order; each keeps the id it was given, so the ids may run out of order.
+2. **Proposed Next.** Ask of each row, in this order:
+   1. **Right now** when it is clear what to do, it needs no choice from the user, and either the
+      context to do it is in this session (a fix for what was found here, a missing test, a doc
+      line, a check that failed) or leaving it hurts concretely (a defect a user sees, a release
+      blocker, an unfinished item of the current charter). Doing it now costs less than writing it
+      down for a session that has to find it all again. Where:
       1. `here` when it is small (a few edits, files this session knows), done before the landing.
       2. `fork` when it is bigger and its evidence lives in this conversation (what was tried,
          read or ruled out): a sub-session started with `context: "fork"`, which inherits it.
       3. `fresh` when it is bigger and its evidence lives in files: a sub-session started with
          `context: "fresh"` and a brief this session writes (the files, what done looks like).
-   2. **Log** when it is real and clear but not for now, and writing it down needs no decision:
-      a defect seen in passing in code this work did not touch, an enhancement with an obvious
-      shape. The home is the first that exists:
+   2. **To issue** or **To backlog** when it is real and clear but not for now, and writing it
+      down needs no decision: a defect seen in passing in code this work did not touch, an
+      enhancement with an obvious shape, polish, wording, a refactor, a process tweak. The home is
+      the first that exists:
       1. a kit gap (a skill, hook, rule, recipe or script an installed plugin supplies, not a file
-         of this repo): the kit's issues, `log: <kit owner/repo>`, drafted and opened as item 3
-         says;
+         of this repo): the kit's issues, `To issue: <kit owner/repo>`, drafted and opened as
+         item 3 says;
       2. a project item, when the project has a tracker: an issue in its own repo,
-         `log: <owner/repo>`. It has one when `git remote get-url origin` is a GitHub or GitLab
-         remote, `gh repo view` (or `glab repo view`) answers for it, and `kit.json`
+         `To issue: <owner/repo>`. It has one when `git remote get-url origin` is a GitHub or
+         GitLab remote, `gh repo view` (or `glab repo view`) answers for it, and `kit.json`
          `closeOut.tracker` is not `"backlog"`;
-      3. otherwise the backlog, `log: backlog`, a `logged` row. A project without git, a forge or
-         a signed-in CLI keeps its follow-ups there.
-   3. **Decide** when it needs the user: a choice of approach, a priority, a cost only they can
-      weigh, or work too big to start without an agreed outcome. Its proposed verdict:
-      1. **Keep** only when leaving it hurts concretely: a defect a user sees, a release blocker, a
-         failing or missing check, or an unfinished item of the current charter.
-      2. **Open** when Claude has no verdict: the evidence points both ways, or the choice is the
-         user's (taste, priority, a cost only they can weigh). Its Why says what the choice hangs on;
-         the user decides.
-      3. **Defer** for the rest: polish, wording, refactors, process tweaks.
-      4. **Drop** when the Why does not hold up: already done elsewhere, superseded, no reason
-         given, or a check only the user can make.
+      3. otherwise the backlog, `To backlog`. A project without git, a forge or a signed-in CLI
+         keeps its follow-ups there.
+
+      Add `not before <date>: <reason>` when it should be asked about again rather than wait
+      for someone to pick it: the right idea at the wrong time (it waits on other work, a
+      release, a decision elsewhere). The date defaults to 14 days from today.
+   3. **Decision?** when it needs the user: a choice of approach, a priority, a cost only they
+      can weigh, or work too big to start without an agreed outcome. Beside it goes the pick
+      Claude proposes, one of the other three; its Why says what the choice hangs on.
+   4. **Drop** when the Why does not hold up: already done elsewhere, superseded, no reason
+      given, or a check only the user can make.
 3. **Kit gaps.** A follow-up whose fix belongs to a kit (a skill, hook, rule, recipe or script an
-   installed plugin supplies from the plugin cache, not a file of this repo) is a Log row, never a
-   session: it is an issue in that kit's repo, the one list of every project's gaps. For each:
+   installed plugin supplies from the plugin cache, not a file of this repo) is a To issue row,
+   never a session: it is an issue in that kit's repo, the one list of every project's gaps.
+   For each:
    1. `kit-repo <plugin, plugin@marketplace or the kit file's path>` names the repo from the
       plugin's marketplace source.
    2. Draft it by the kit's `kit-gap` template: title `<plugin>: <the gap>`; body sections Plugin,
@@ -243,62 +248,62 @@ archive drops it. The user settles the lanes and verdicts before anything is car
       ``kit gap, not opened (<reason>): <title>``, so a later session opens it. Such an item from
       an earlier record is retried the same way and marked done once opened.
 4. **Ask.** Show the table (its columns are the structure; the words in them and around it follow
-   the user's output style, core chat rule 13), with the drafted issues of the Log rows under it
-   (title and a two-line body each), then end the turn with `wrap_up` (elsewhere,
+   the user's output style, core chat rule 13), with the drafted issues of the To issue rows under
+   it (title and a two-line body each), then end the turn with `wrap_up` (elsewhere,
    one closing question); inside `/close-out` or `/close-siblings` it rides on their one question
-   instead. The first button accepts the proposed lanes and verdicts; that answer is the user's
-   word for each Do now row to join the charter, for each sub-session to start and for each issue
-   to be opened. The user may answer by ids instead, lists and ranges alike, moving a row to another
-   lane or giving a verdict (`F1 log, F3 fork, F4 keep, F5–F7 drop`); a row the answer does not
-   name keeps its proposal. A kit gap the answer drops or leaves unopened stays in `## Next` as not
-   opened.
+   instead. The first button accepts the proposed Next cells, each Decision with its proposed
+   pick; that answer is the user's word for each Right now row to join the charter, for each
+   sub-session to start and for each issue to be opened. The user may answer by ids instead,
+   lists and ranges alike, giving a row another Next (`F1 issue, F3 fork, F4 backlog, F5–F7
+   drop`) or leaving a Decision open (`F6 open`); a row the answer does not name keeps its
+   proposal. A kit gap the answer drops or leaves unopened stays in `## Next` as not opened.
 5. **Carry out**, after the answer:
-   1. **Do now** rows join the charter, `(added <date>)` (`/close-out`, Charter). `here`: done
+   1. **Right now** rows join the charter, `(added <date>)` (`/close-out`, Charter). `here`: done
       in this session before the landing (inside `/close-siblings`, after the merges and before its
       checks), committed with the rest. `fork` and `fresh`: started after the landing, when
-      there is one, as Follow-up sessions says; each lands itself through its own `/close-out`.
-   2. **Log** rows: each issue opened (`gh issue create --repo <owner/repo> --title "<title>"
-      --body-file <draft in the scratch folder>`, a kit gap with `--label kit-gap`; `glab issue
-      create` on GitLab), and its `owner/repo#n` reported. One that cannot be opened (the CLI is
-      missing or signed out, the repo refused) falls back: a project item becomes a `logged`
-      backlog row; a kit gap stays in `## Next` as ``kit gap, not opened (<reason>): <title>``,
-      the one item this triage leaves there, and the next close-out retries it.
-      `log: backlog` rows: a `logged` row in `<sdlc>/backlog.md` (Added today, Until `—`).
-   3. **Keep**: a session of its own, its charter that one row, started after the landing as
-      Follow-up sessions says, never left as a proposal card that can expire unseen. It lands
-      itself through `/close-out`; nothing waits for it.
-   4. **Open** the user turned into another lane or verdict: carried out as that. One the answer
-      leaves Open: an `open` row in `<sdlc>/backlog.md` (Added today, Until in 14 days), its Why
-      saying what the choice hangs on; `/backlog review` asks again.
-   5. **Defer**: a `deferred` row in `<sdlc>/backlog.md` (Added today, Until in 14 days).
-   6. **Drop**: nothing more.
-   7. Every row with a Source, except a kit gap that could not be opened:
+      there is one, as Follow-up sessions says, never left as a proposal card that can expire
+      unseen; each lands itself through its own `/close-out`, and nothing waits for it.
+   2. **To issue** rows: each issue opened (`gh issue create --repo <owner/repo> --title
+      "<title>" --body-file <draft in the scratch folder>`, a kit gap with `--label kit-gap`;
+      `glab issue create` on GitLab), and its `owner/repo#n` reported; `not before <date>` goes
+      into the issue's body. One that cannot be opened (the CLI is missing or signed out, the repo
+      refused) falls back: a project item becomes a To backlog row; a kit gap stays in `## Next`
+      as ``kit gap, not opened (<reason>): <title>``, the one item this triage leaves there, and
+      the next close-out retries it.
+   3. **To backlog** rows: a row in `<sdlc>/backlog.md`, Added today: `logged` with Until `—`,
+      or, with `not before <date>: <reason>`, `deferred` with that date as Until and the reason
+      added to its Why.
+   4. **Decision?** rows: carried out as the answer's pick. One the answer leaves open: an `open`
+      row in `<sdlc>/backlog.md` (Added today, Until in 14 days), its Why saying what the choice
+      hangs on; `/backlog review` asks again.
+   5. **Drop**: nothing more.
+   6. Every row with a Source, except a kit gap that could not be opened:
       `session-ledger --done <id8> <n>`, so it leaves the inbox.
-   8. Every row: one line in this session's record's `## Decisions`:
-      `F1 a1b2c3d4 1: do now here`, `F2 a1b2c3d4 2: do now fork — <session title>`,
-      `F3 a1b2c3d4 3: log — my-org/my-app#41`, `F4 a1b2c3d4 4: log — backlog`,
-      `F5 a1b2c3d4 5: keep — <session title>`, `F6 a1b2c3d4 6: defer`,
-      `F7 a1b2c3d4 7: open — <what the choice hangs on>`, `F8 a1b2c3d4 8: drop — <why>`.
+   7. Every row: one line in this session's record's `## Decisions`:
+      `F1 a1b2c3d4 1: right now here`, `F2 a1b2c3d4 2: right now fork — <session title>`,
+      `F3 a1b2c3d4 3: to issue — my-org/my-app#41`, `F4 a1b2c3d4 4: to backlog`,
+      `F5 a1b2c3d4 5: to backlog, not before 2027-01-15`,
+      `F6 a1b2c3d4 6: open — <what the choice hangs on>`, `F7 a1b2c3d4 7: drop — <why>`.
    A backlog row is one row of the table in `<sdlc>/backlog.md`, columns
    `| Source | What | Why | Kind | Added | Until |`; a missing file starts as `# Backlog`, a line
    saying the rows enter through a triage and leave by `/backlog pick` or a Drop, and that table
    (`/backlog` shows the whole format). Only a main session writes it.
-6. **Order.** The `do now: here` rows are done first, right after the answer, so the landing's
-   checks cover them and they land with the rest; the Log rows' issues are opened and the backlog
-   rows written in the same pass.
+6. **Order.** The `Right now: here` rows are done first, right after the answer, so the landing's
+   checks cover them and they land with the rest; the issues are opened and the backlog rows
+   written in the same pass.
 7. **Commit** the backlog and the records through `/git commit`. A `<sdlc>/backlog.md merge=union`
    line in `.gitattributes` is deleted in that commit (and `.gitattributes` itself when the line
    was all it held): a union merge brings removed rows back.
-8. **In a child session with an open parent** (Child or top-level) the lanes run in its own
-   `/close-out`, while it still has the context, with three limits. Do now is `here` only: a row
-   too big for that is a Decide row. A `log: backlog` row is not written (the backlog is the
+8. **In a child session with an open parent** (Child or top-level) the triage runs in its own
+   `/close-out`, while it still has the context, with three limits. Right now is `here` only: a
+   row too big for that is a Decision row. A To backlog row is not written (the backlog is the
    parent's file): it goes to the record's `## Next` as
-   `for the parent: <sdlc>/backlog.md: logged row — <What> — why: <Why>`. And the Decide rows
-   are not decided here: each stays in the record's `## Next` with its What and `— why:`, and
-   the parent's triage decides it. The rest (`here` rows done, issues opened) is carried out
-   as above. It starts no sessions; its recap names the Decide rows in a few words each, so the
-   parent's note shows them. A child whose parent is archived triages and starts them as a
-   top-level session does.
+   `for the parent: <sdlc>/backlog.md: <kind> row — <What> — why: <Why>`. And the Decision rows
+   are not decided here: each stays in the record's `## Next` with its What, `— why:` and the
+   proposed pick, and the parent's triage decides it. The rest (`here` rows done, issues opened)
+   is carried out as above. It starts no sessions; its recap names the Decision rows in a few
+   words each, so the parent's note shows them. A child whose parent is archived triages and
+   starts them as a top-level session does.
 
 ## Backlog file
 
@@ -323,11 +328,12 @@ Follow-ups nobody is doing yet. Rows enter through `/backlog triage` (or the tri
 1. **Source** is the row's key: the ledger item it came from, `<id8> <n>`, unique and permanent.
    The B-numbers (B1, B2 …) are the rows' order in the file, shown by `/backlog` and used by `pick`
    and `review` in the same conversation; they are never written into the file.
-2. **Kind** says how the row got here: `logged` (the Log lane, in a project with no tracker: the
-   backlog is the tracker), `deferred` (a Defer: not now, ask again) or `open` (an Open the user
-   left undecided). An older table without the column reads as all `deferred`; the next change to
+2. **Kind** says how the row got here: `logged` (To backlog: the backlog is the tracker),
+   `deferred` (To backlog with `not before <date>`: not now, ask again) or `open` (a Decision the
+   user left open). An older table without the column reads as all `deferred`; the next change to
    the file adds the column.
-3. **Until** is **Added** plus 14 days for `deferred` and `open` rows, and `—` for `logged` ones.
+3. **Until** is the `not before` date for `deferred` rows (by default **Added** plus 14 days),
+   **Added** plus 14 days for `open` rows, and `—` for `logged` ones.
    A row past it is **due**: `review` asks about it again. It is never removed for being due: an
    item nobody picked may still be needed, and a date cannot tell.
 4. Two main sessions may change the file at once (two roots closing out). It merges as text, so
@@ -346,7 +352,7 @@ Follow-ups nobody is doing yet. Rows enter through `/backlog triage` (or the tri
 
 ## Follow-up sessions
 
-The sessions a triage answer starts (a `do now: fork` or `do now: fresh` row, a Keep), and the
+The sessions a triage answer starts (a `Right now: fork` or `Right now: fresh` row), and the
 ones `/backlog pick` and `/ui-fixes` start. The user's answer or command is the word for them, so
 they are started, not proposed: a proposal card expires unseen after a week, and the item it
 carried would be gone from both the inbox and the backlog. A child session with an open parent
@@ -363,24 +369,24 @@ carried would be gone from both the inbox and the backlog. A child session with 
 2. **The call.** One `start_session` per triage row (or per group of rows, item
    6), `initiation: "user_asked"`, `use_worktree: true`, after the landing when there is one, so
    the base already holds this work:
-   1. **Do now, `fork`**: `context: "fork"`. It inherits this conversation, so the evidence that
+   1. **Right now, `fork`**: `context: "fork"`. It inherits this conversation, so the evidence that
       made the row clear (what was tried, read or ruled out) comes along. Its `prompt` is short:
       which row (`F3: <What>`), what done looks like, and the opening and closing lines below.
-   2. **Do now, `fresh`**, and **Keep**: `context: "fresh"`. Its `prompt` names the files, what
-      done looks like, and the entry point (`/sdlc:intent <new-slug>` for anything that needs an
-      agreed outcome first, which a Keep usually does), with the row's What, Why and Source as its
-      charter.
+   2. **Right now, `fresh`**: `context: "fresh"`. Its `prompt` names the files, what done looks
+      like, and the entry point (`/sdlc:intent <new-slug>` for anything that needs an agreed
+      outcome first, as a Decision picked Right now usually does), with the row's What, Why and
+      Source as its charter.
 3. **Model and effort.** A session started to **build** from something already agreed (a
-   `do now: fresh` row, a `/backlog pick` charter of clear rows, a `/ui-fixes` brief, a Keep whose
-   outcome is agreed) gets `model` from `kit.json` `closeOut.sessionModel` (default `opus`: a family
+   `Right now: fresh` row whose outcome is agreed, a `/backlog pick` charter of clear rows, a
+   `/ui-fixes` brief) gets `model` from `kit.json` `closeOut.sessionModel` (default `opus`: a family
    word becomes that family's newest model id this session knows) and `effort` from
    `closeOut.sessionEffort` (default `high`). A session that **designs or decides** (its entry
    point is `/sdlc:intent`, or it writes a contract, an ADR or an architecture choice) gets
    neither, so it keeps this session's model. The app takes `model` and `effort` only with
    `context: "fresh"`, never above this session's own: a **fork** always runs on this session's
-   model. So a `do now` row that wants the cheaper model is proposed `fresh` with a full brief,
-   and a row the triage proposes as `fork` says in its Lane cell that it runs on this session's
-   model (`do now: fork (this model)`). The prompt's first line names what it got:
+   model. So a Right now row that wants the cheaper model is proposed `fresh` with a full brief,
+   and a row the triage proposes as `fork` says in its Next cell that it runs on this session's
+   model (`☑︎ Right now: fork (this model)`). The prompt's first line names what it got:
    `This session runs on <model> at <effort> effort; say so in your first reply.`, or, when it
    keeps the parent's, `This session runs on its parent's model; say so in your first reply.`
 4. **Opening and closing lines.** Every `prompt` a close-out writes opens with

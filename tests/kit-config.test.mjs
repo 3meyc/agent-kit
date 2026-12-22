@@ -251,7 +251,7 @@ describe("lintOnEdit, kitCommand and raw", () => {
     expect(normalizeKit({ closeOut: { sessionModel: 5 } }).closeOut.sessionModel).toBe("opus");
   });
 
-  it("sends the triage's Log lane to the backlog only when closeOut.tracker is backlog", () => {
+  it("sends the triage's To issue rows to the backlog only when closeOut.tracker is backlog", () => {
     expect(normalizeKit({ closeOut: { tracker: "backlog" } }).closeOut.tracker).toBe("backlog");
     expect(normalizeKit({ closeOut: { tracker: "jira" } }).closeOut.tracker).toBe("auto");
   });
