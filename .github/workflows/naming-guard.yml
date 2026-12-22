@@ -10,6 +10,11 @@ on:
   push:
     branches: [dev, main, "claude/**"]
 
+# As in ci.yml: a newer push to a session branch cancels the older run; dev and main runs finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 

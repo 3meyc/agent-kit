@@ -21,6 +21,11 @@ on:
       - package.json
       - .github/workflows/tools.yml
 
+# As in ci.yml: a newer push to a session branch cancels the older run; dev and main runs finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
@@ -31,7 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS on dev, main and a run started by hand, as in ci.yml.
+        os: ${{ fromJSON((github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     defaults:
       run:
         shell: bash
