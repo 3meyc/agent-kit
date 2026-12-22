@@ -20,16 +20,21 @@ into the session as context (no copy in the project). It holds:
    place, asking a fact the user knows at once instead of guessing it, a skill's report template
    setting the structure while the user's output style sets the voice, and work told as what
    changed and why rather than as the git log.
-2. **Shell per OS**: detect the shell first, PowerShell pitfalls, the kit's portable `count-lines`
-   and `git-branch-context`, stopping only a process you started, by its PID, never by pattern.
-3. **Tooling limits**: what to do when a tool refuses, plus the generic limits (desktop-app base
-   sync, interactive commands, auto-mode classifier, kit hooks, machine tools, CI). A project keeps its own limits in a
-   rule of its own.
+2. **Shell per OS**: detect the shell first, the kit's portable `count-lines` and
+   `git-branch-context`, stopping only a process you started, by its PID (the `shell-guard` hook
+   asks before a kill by pattern or a force push).
+3. **Tooling limits**: what to do when a tool refuses. The generic limits (desktop-app base sync,
+   interactive commands, auto-mode classifier, kit hooks, machine tools, CI), the per-shell
+   pitfalls and how to hand commands to the user are in the `kit-limits` skill, loaded when needed.
+   A project keeps its own limits in a rule of its own.
 4. **Checks**: the main agent runs the project's checks through `/core:check` or the
    `check-runner` agent, so only a pass/fail line per step and each failure's `path:line` enter
    a long session's context, not the log it would re-read on every turn. On a failure it reads
    the named lines; one narrowed command may run inline, a whole suite only when the agent
    cannot start or the user asks for the log.
+
+Each rule is one line; the detail sits in a skill the rule names (`diagrams`, `kit-limits`), so the
+rules cost about 4,100 characters of every session's context.
 
 ## Hooks
 
@@ -107,11 +112,13 @@ them (#58).
 | 10 | `/core:kit-tools` | Installs rtk, CodeGraph, Fallow, ripgrep, gitleaks and mergiraf at the kit's pins after one multi-select question (all selected by default): rtk, ripgrep and gitleaks from their GitHub releases, sha256-checked, CodeGraph and Fallow with `npm install -g`, mergiraf with `cargo install`; keeps a ripgrep or mergiraf at or above its minimum; clears old copies and stale plugin copies, checks the shell runs each pinned copy, offers `codegraph init --local-only` for the repo and, asking first since it writes the global git config, mergiraf as git's merge driver, with lockfiles left on the text merge |
 | 11 | `/core:kit-dotfiles` | Keeps your user-global layer (`~/.claude/settings.json`, `CLAUDE.md`, your skills, agents, commands, output styles, and any path you list in the folder's `dotfiles.json`) in a private folder you push as your own repo, and links it onto each machine: checks first, then seeds, applies or collects a change made on the machine, on your word ([using](../../docs/using.md) § 8) |
 | 12 | `diagrams` skill | How to draw a Mermaid diagram in a chat answer (always-on rule 10): when one helps, one `classDef` colour group per kind of node with dark fills that read in both themes, short quoted labels, a numbered legend after it. A project's docs rules may set their own palette for files |
+| 13 | `kit-limits` skill | The detail behind the always-on rules Chat output 7, Shell and Tooling limits: what to do when a tool refuses, the known limits with what to do instead, per-shell pitfalls, and how to hand the user commands and text to paste |
 
 The docs say the bare names (`/check`, `/dev`, …) work too while no other command has them
 _(unverified here)_. Agents:
-`check-runner` (runs check commands, reports failures only) and `repo-sweep` (multi-file
-read-only sweeps that return a verdict).
+`check-runner` (runs check commands, reports failures only), `repo-sweep` (multi-file
+read-only sweeps that return a verdict) and `repo-auditor` (the read-only agent `/core:repo-audit`
+forks into, with no edit or write tools).
 
 `/core:change-review` and `/core:repo-audit` complement the host `code-review` skill that
 `/sdlc:finish` uses: they judge behavior at the repo's expected load and say which load they
@@ -124,8 +131,8 @@ the brief; it tells a `general-purpose` sub-agent to read the installed `SKILL.m
 for the given scope. A finding names its **Owner** when the project names parts another owner
 holds, so a gap on their side becomes a written request, not a fix here. The review runs in the session, so a follow-up
 such as "fix 2 and 5" has the code at hand; the audit reads far more files, so it runs in a
-forked `general-purpose` sub-agent (the session's model, not Haiku) and only its report comes
-back. Their names avoid `review` and `audit`, which `kit doctor` would otherwise claim in every
+forked read-only sub-agent, `core:repo-auditor` (the session's model, not Haiku, with no edit or
+write tools), and only its report comes back. Their names avoid `review` and `audit`, which `kit doctor` would otherwise claim in every
 project that keeps its own `.claude/skills/review/` or `.claude/commands/audit.md`. What both
 look for, and the checks a finding passes, live once in
 [skills/change-review/checks.md](skills/change-review/checks.md), which each skill reads. Both are

@@ -204,7 +204,7 @@ once landed and pushed, or why it is kept (unmerged commits, checked out in anot
 protected name). When it will be stale, or Landing step 5 will push it for its CI run, § 5's push
 button also deletes it. After § 2 step 3's push,
 run the listing again without `--landing`; only when it still says stale,
-`git push origin --delete <this branch>`, one visible command, never forced. A button without a
+`git push origin --delete <this branch>`, one visible command. A button without a
 push deletes nothing here; a branch the listing kept stays, its reason in the resume.
 
 ## 5. Ask once

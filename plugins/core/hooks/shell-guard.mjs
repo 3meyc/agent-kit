@@ -5,7 +5,7 @@
  * 1. **Ask** (permission decision `ask`, never `deny`) before a kill by pattern — `pkill`,
  *    `killall`, `taskkill /IM`, PowerShell `Stop-Process -Name`, a `kill` fed by `pgrep`/`pidof`,
  *    `Get-Process <name> | Stop-Process`, also inside `bash -c "…"` — since a pattern also hits other
- *    worktrees' and sessions' processes (core rule Shell 6), and before a force push (`git push
+ *    worktrees' and sessions' processes (core rule Shell 4), and before a force push (`git push
  *    --force`, `-f`, `--force-with-lease`, `--force-if-includes`, a `+refspec`), which rewrites a
  *    remote branch. The user answers in Claude Code's own permission prompt.
  * 2. **Note** (`additionalContext`, the call runs) when a one-liner writes a file git does not ignore inside the

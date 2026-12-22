@@ -2,11 +2,23 @@
 name: ui
 description: "Manifest V3 extensions only: load before editing the UI an extension shows (popup, options page, side panel, UI injected into a page). Instant popup, Shadow DOM for injected UI, icon-only buttons with a translated label and tooltip."
 paths:
-  - "**/src/**/*.svelte"
-  - "**/src/**/*.tsx"
-  - "**/src/**/*.jsx"
-  - "**/src/**/*.vue"
-  - "**/src/**/*.html"
+  - "**/popup/**"
+  - "**/popup.*"
+  - "**/options/**"
+  - "**/options.*"
+  - "**/sidepanel/**"
+  - "**/side-panel/**"
+  - "**/sidepanel.*"
+  - "**/content/**/*.svelte"
+  - "**/content/**/*.tsx"
+  - "**/content/**/*.jsx"
+  - "**/content/**/*.vue"
+  - "**/contents/**/*.svelte"
+  - "**/contents/**/*.tsx"
+  - "**/entrypoints/**/*.html"
+  - "**/entrypoints/**/*.svelte"
+  - "**/entrypoints/**/*.tsx"
+  - "**/entrypoints/**/*.vue"
 ---
 
 # Extension UI

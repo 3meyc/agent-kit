@@ -14,7 +14,7 @@ Predicted conflicts with the base and with the other active worktrees (committed
 
 !`node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree-flow.mjs conflicts`
 
-Change no code except to resolve a merge. Never force, reset, rebase or stash. Push only when the
+Change no code except to resolve a merge. Never reset, rebase or stash. Push only when the
 user's answer says push. The base is the argument, else the SDLC item's `base:`, else what
 `worktree-flow base` recorded or guessed (`kit.json` `baseBranch` first among the branches
 holding the most of this one; never a `backup/` branch). The session tools
@@ -155,7 +155,7 @@ Then the same branches on `origin`, which nothing else deletes:
    the remote branches.
 3. **Delete.** After § 4, run the listing again without `--landing`. Delete only branches the click
    covered and the second run still marks stale, in one visible command:
-   `git push origin --delete <b1> <b2> …`. Never force, never a branch the listing kept. Without a
+   `git push origin --delete <b1> <b2> …`, never a branch the listing kept. Without a
    push, only the ones already stale before the landing go.
 4. **Report** each deleted branch, and each one kept with the listing's reason.
 

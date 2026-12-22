@@ -15,6 +15,5 @@ Never run a command that rewrites files: a lint with `--fix`, a formatter with `
 a `lint:check` script) when one exists; otherwise report that check as pending. Follow the host
 shell rules in force.
 
-Stop only a process you started, by the PID captured when you started it; never `pkill`,
-`killall` or `taskkill /IM` by name or pattern, which also stops another worktree's server. With
-no PID captured, leave the process running and report it.
+Stop only a process you started, by the PID captured when you started it. With no PID captured,
+leave the process running and report it.

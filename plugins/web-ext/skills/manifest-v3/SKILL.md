@@ -1,15 +1,24 @@
 ---
 name: manifest-v3
-description: "Manifest V3 extensions only (manifest.json with manifest_version 3): load before editing the manifest or extension code. Service worker, no remote code, permissions, chrome.storage, messaging, content scripts, bundle weight."
+description: "Manifest V3 extensions only (manifest.json with manifest_version 3): load before editing the manifest, the service worker, content scripts or messaging. No remote code, permissions, chrome.storage, bundle weight."
 paths:
   - "**/manifest.json"
   - "**/manifest.config.ts"
   - "**/manifest.config.js"
-  - "**/src/**/*.ts"
-  - "**/src/**/*.js"
-  - "**/src/**/*.tsx"
-  - "**/src/**/*.jsx"
-  - "**/src/**/*.svelte"
+  - "**/background/**"
+  - "**/background.ts"
+  - "**/background.js"
+  - "**/service-worker.ts"
+  - "**/service-worker.js"
+  - "**/content/**"
+  - "**/content-scripts/**"
+  - "**/contents/**"
+  - "**/content.ts"
+  - "**/content.tsx"
+  - "**/content.js"
+  - "**/contentScript.ts"
+  - "**/messaging/**"
+  - "**/entrypoints/**"
   - "**/public/**/*.js"
 ---
 

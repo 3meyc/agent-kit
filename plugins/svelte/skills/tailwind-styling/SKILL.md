@@ -1,9 +1,14 @@
 ---
 name: tailwind-styling
-description: "Load before styling a .svelte file or editing CSS or the Tailwind config in a project that uses Tailwind. Utility first, theme tokens, no inline styles, class-based dark mode."
+description: "Load before styling a .svelte file or editing the app's global stylesheet or Tailwind config in a project that uses Tailwind. Utility first, theme tokens, no inline styles, class-based dark mode."
 paths:
   - "**/*.svelte"
-  - "**/*.css"
+  - "**/app.css"
+  - "**/index.css"
+  - "**/global.css"
+  - "**/styles.css"
+  - "**/tailwind.css"
+  - "**/styles/**/*.css"
   - "**/tailwind.config.*"
 ---
 

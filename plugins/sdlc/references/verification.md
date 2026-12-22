@@ -49,9 +49,8 @@ own.
    `--write`); use a read-only form when the project has one, otherwise report them as pending.
    Ignored test output and caches are allowed. Retain commands and useful output. A check that
    needs a process running (a dev server for an e2e suite) starts it in the background and
-   captures its PID at start; afterwards stop only that PID. Never stop a process by name or
-   pattern (`pkill -f`, `killall`, `taskkill /IM`): other worktrees' sessions run the same
-   server on the same machine. When no PID could be captured, or the process was already running
+   captures its PID at start; afterwards stop only that PID (other worktrees' sessions run the
+   same server on the same machine). When no PID could be captured, or the process was already running
    before the pass, leave it running and name it in the report. A manual
    observation the user has not reported is pending, not passed. When the caller says this is a
    sub-session, run `check`, `lint` and the tests that cover the changed files; the whole `test`
