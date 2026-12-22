@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-22 — thirty-fourth `stable`
+
+`stable` points at the commit that adds this entry. Sub-sessions know their owner, report back and are refused on the files their siblings build on, forge-ci proof gives a pushed commit's CI proof in one call, and the closing commands share one reference
+
 What a project that updates should know first (each is told in full below):
 
 1. **Sub-sessions are refused where they were warned.** In a project that lists `kit.json` `parentFiles`, a sub-session's edit or commit of such a file now stops; the user's word lets a path through with `worktree-flow allow <glob>`, or one commit with `--allow-parent-file` (#90).
