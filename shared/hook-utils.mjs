@@ -2,7 +2,7 @@
 // `scripts/vendor-shared.mjs` copies it into every plugin's `lib/`, so each plugin stays
 // self-contained once installed. Node built-ins only; no imports from other kit files.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +38,83 @@ export function projectRoot() {
   const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" });
   cachedRoot = top.status === 0 && top.stdout.trim() ? resolve(top.stdout.trim()) : process.cwd();
   return cachedRoot;
+}
+
+/** The real path (symlinks resolved, Windows short names expanded, as git prints it), else `path`. @param {string} path */
+function realOrSame(path) {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * Whether git's own environment points it somewhere a folder walk cannot see (`GIT_DIR`,
+ * `GIT_WORK_TREE`); then only git itself can answer.
+ */
+const gitEnvSet = () => Boolean(process.env.GIT_DIR || process.env.GIT_WORK_TREE);
+
+/**
+ * The checkout top holding `dir`, read from the file system as `git rev-parse --show-toplevel`
+ * answers it: the nearest folder at or above `dir`'s real path with a `.git` entry (a folder in a
+ * main checkout, a file in a linked worktree or a submodule). Null when there is none or git's
+ * environment overrides the layout; the caller then asks git. Saves the `git` spawn (about 10 ms)
+ * every hook paid for this on every tool call.
+ * @param {string} dir
+ * @returns {string | null}
+ */
+export function gitTopByWalk(dir) {
+  if (gitEnvSet() || typeof dir !== "string" || dir === "") return null;
+  let current = realOrSame(resolve(dir));
+  for (;;) {
+    if (existsSync(join(current, ".git"))) return current;
+    const parent = dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+}
+
+/**
+ * The git folder and the common git folder of the checkout whose top is `top`, read from its
+ * `.git` entry (and a linked worktree's `commondir` file), as `git rev-parse --path-format=absolute
+ * --git-dir --git-common-dir` answers; real paths. Null when the entry is missing or unreadable.
+ * @param {string} top
+ * @returns {{ gitDir: string, commonDir: string } | null}
+ */
+export function gitDirsByRead(top) {
+  if (gitEnvSet()) return null;
+  const entry = join(top, ".git");
+  try {
+    if (statSync(entry).isDirectory()) {
+      const dir = realOrSame(entry);
+      return { gitDir: dir, commonDir: dir };
+    }
+    const pointer = readFileSync(entry, "utf8").match(/^gitdir:\s*(.+?)\s*$/m)?.[1];
+    if (!pointer) return null;
+    const gitDir = realOrSame(resolve(top, pointer));
+    const commondir = join(gitDir, "commondir");
+    const common = existsSync(commondir) ? resolve(gitDir, readFileSync(commondir, "utf8").trim()) : gitDir;
+    return { gitDir, commonDir: realOrSame(common) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The git folder and common git folder of the checkout holding `dir`: from the file system, else
+ * from git (`--path-format=absolute --git-dir --git-common-dir`). Null outside git.
+ * @param {string} dir
+ * @returns {{ gitDir: string, commonDir: string } | null}
+ */
+export function gitDirs(dir) {
+  const top = gitTopByWalk(dir);
+  const read = top ? gitDirsByRead(top) : null;
+  if (read) return read;
+  const out = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], { cwd: dir, encoding: "utf8" });
+  if (out.status !== 0) return null;
+  const [gitDir, commonDir] = out.stdout.trim().split(/\r?\n/);
+  return gitDir && commonDir ? { gitDir: resolve(gitDir), commonDir: resolve(commonDir) } : null;
 }
 
 /** Repo-relative POSIX path for an absolute or cwd-relative file path, or null when outside the repo. */
@@ -221,9 +298,9 @@ export function runWorktreeCopy(target, payload, label, timeoutMs) {
  */
 export function appendHookLog(name, line, root = projectRoot()) {
   try {
-    const common = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" });
-    if (common.status !== 0) return false;
-    appendFileSync(join(resolve(root, common.stdout.trim()), name), `${line}\n`);
+    const dir = gitDirs(root)?.commonDir;
+    if (!dir) return false;
+    appendFileSync(join(dir, name), `${line}\n`);
     return true;
   } catch (error) {
     console.error(`hook: could not write ${name}: ${error instanceof Error ? error.message : error}`);

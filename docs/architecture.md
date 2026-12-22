@@ -147,7 +147,8 @@ the desktop app's Browser pane is not available. `paths.uiScopes` is the scope m
 reads: the app's areas with their harness routes and folders ([using](using.md) § 9). `lintOnEdit`
 lints each edited file: one rule or a
 list of rules, each a command where `{file}` is the quoted repo-relative path, and `match` globs
-that pick the files it takes; every matching rule runs. `checks` names suites of commands for
+that pick the files it takes; every matching rule runs (a rule's `generated` and `lintOnEditStop`
+are in the [core README](../plugins/core/README.md), kit.json fields read). `checks` names suites of commands for
 `/core:check <suite>`, and `preflight` names optional steps whose skipped commits `session` counts;
 a step with `"scope": "main"` runs once in the main session, on the merged tree. `parentFiles`
 names shared files only the main session edits, and `regenerate` the generated files a merge

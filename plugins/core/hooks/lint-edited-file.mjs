@@ -20,7 +20,15 @@
  * session, and an edit after which that rule passes clears the note. When the agent ends its turn
  * (`lint-edited-file.mjs stop`, the Stop hook) every noted rule runs again on the final state; one
  * that still fails exits 2, so the agent goes on and fixes it. A second stop with no edit between
- * ends the turn: the failure was shown, and blocking again would loop.
+ * ends the turn: the failure was shown, and blocking again would loop. With `kit.json`
+ * `lintOnEditStop: "all"` every rule of every file edited this turn runs again at the end, not only
+ * the failed ones, since a later edit elsewhere can break a file whose lint passed (type-aware lint).
+ *
+ * A rule may name declarations a build generates for what the edited file imports (`generated`:
+ * `{ "import": "*.module.css", "declaration": "{file}.d.ts" }`). When the file imports a matching
+ * path whose declaration does not exist yet, that rule's failure is a note and does not stop the
+ * turn while the declaration is missing; the end of the turn runs it again, so a build in between
+ * lets a real error through (#97).
  *
  * Each command runs from the root of the checkout that holds the edited file, through the shell,
  * with the hook's own timeout as the only limit. That checkout, not the session's project, gives the
@@ -35,7 +43,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { EDIT_TOOLS, isDirectRun, readHookInput, repoRelativePath } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff, lintOnEdit, readKit, rootFor } from "../lib/kit-config.mjs";
-import { matchesAny, withFile } from "../src/lint-match.mjs";
+import { matchesAny, missingDeclarations, withFile } from "../src/lint-match.mjs";
 
 export const HOOK_ID = "lint-edited-file";
 const MAX_OUTPUT = 4000;
@@ -80,7 +88,18 @@ export function lintCommandsFor(input, config, root) {
   // git prints the resolved top level (/private/var on macOS) while the payload may hold a symlinked path.
   const file = repoRelativePath(realOrSame(edited), root, realOrSame(root));
   if (file === null || !existsSync(resolve(root, file))) return [];
-  return rules.filter((rule) => matchesAny(file, rule.match)).map((rule) => ({ file, command: withFile(rule.command, file) }));
+  return rules
+    .filter((rule) => matchesAny(file, rule.match))
+    .map((rule) => ({ file, command: withFile(rule.command, file), generated: rule.generated ?? [] }));
+}
+
+/**
+ * The failure text again, as a note that a declaration the build writes is still missing, so the
+ * failure may be only that (#97). Pure. @param {string} failure @param {string[]} missing
+ */
+export function awaitingBuildText(failure, missing) {
+  const named = missing.slice(0, 3).map((path) => `\`${path}\``).join(", ");
+  return `${failure}\n\n${HOOK_ID}: ${named}${missing.length > 3 ? ` and ${missing.length - 3} more` : ""} not generated yet (a build writes it), so this failure may be only that. It does not stop the turn while that file is missing; once a build writes it, the rule runs again when the turn ends.`;
 }
 
 /** Run one lint command; the failure text, or null when it passed. @param {{ file: string, command: string }} target @param {string} root */
@@ -120,17 +139,25 @@ export function betweenEditsText(failures) {
 /** PostToolUse: lint the edited file, note what fails and clear what passes. @param {Record<string, any>} input */
 export async function main(input, { dir = notesDir(input) } = {}) {
   let failures;
+  let notes;
   try {
     const root = lintRootFor(input);
-    const targets = lintCommandsFor(input, readKit(root), root);
+    const config = readKit(root);
+    const targets = lintCommandsFor(input, config, root);
     if (EDIT_TOOLS.has(input?.tool_name ?? "")) rmSync(join(dir, BLOCKED), { force: true });
     failures = [];
+    notes = [];
     for (const target of targets) {
       const failure = runLint(target, root);
       const note = join(dir, noteName(root, target.command));
-      if (failure === null) rmSync(note, { force: true });
+      const missing = failure === null ? [] : missingDeclarations(root, target.file, target.generated);
+      if (failure === null && config.lintOnEditStop !== "all") rmSync(note, { force: true });
       else {
-        failures.push(failure);
+        // `lintOnEditStop: "all"` keeps a passing rule too, so the end of the turn runs it again.
+        // A failure awaiting a build is noted as well: the stop runs it again and drops it only if
+        // the declaration is still missing, so a build in between lets a real error stop the turn.
+        if (missing.length > 0) notes.push(awaitingBuildText(failure, missing));
+        else if (failure !== null) failures.push(failure);
         mkdirSync(dir, { recursive: true });
         writeFileSync(note, JSON.stringify({ root, ...target }));
       }
@@ -140,8 +167,9 @@ export async function main(input, { dir = notesDir(input) } = {}) {
     console.error(`${HOOK_ID}: ${error instanceof Error ? error.message : error}`);
     return;
   }
-  if (failures.length === 0) return;
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: betweenEditsText(failures) } }));
+  if (failures.length === 0 && notes.length === 0) return;
+  const context = [failures.length > 0 ? betweenEditsText(failures) : "", ...notes].filter(Boolean).join("\n\n");
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }));
 }
 
 /**
@@ -156,8 +184,10 @@ export async function stop(input, { dir = notesDir(input) } = {}) {
     failures = [];
     for (const name of readdirSync(dir).filter((entry) => entry.endsWith(".json"))) {
       const note = join(dir, name);
-      const { root, file, command } = JSON.parse(readFileSync(note, "utf8"));
-      const failure = existsSync(resolve(root, file)) && !hookOff(HOOK_ID, readKit(root)) ? runLint({ file, command }, root) : null;
+      const { root, file, command, generated = [] } = JSON.parse(readFileSync(note, "utf8"));
+      let failure = existsSync(resolve(root, file)) && !hookOff(HOOK_ID, readKit(root)) ? runLint({ file, command }, root) : null;
+      // A later edit may have imported a module whose declaration the build has not written yet.
+      if (failure !== null && missingDeclarations(root, file, generated).length > 0) failure = null;
       if (failure === null) rmSync(note, { force: true });
       else failures.push(failure);
     }

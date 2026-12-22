@@ -100,6 +100,12 @@
         { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/lintRule" } }
       ]
     },
+    "lintOnEditStop": {
+      "type": "string",
+      "enum": ["failed", "all"],
+      "default": "failed",
+      "description": "What lint-edited-file runs again when the agent ends its turn: `failed`, the rules that failed after an edit; `all`, every rule of every file edited this turn, so a file a later edit elsewhere broke (type-aware lint) is caught. `all` makes the end of a turn slower."
+    },
     "checks": {
       "type": "object",
       "description": "Named check suites for /core:check <name>: each a list of commands run in order from the repo root. A name may not repeat a commands key or `all`.",
@@ -322,7 +328,22 @@
       "additionalProperties": false,
       "properties": {
         "command": { "$ref": "#/$defs/command", "description": "Run from the repo root. {file} is replaced by the quoted repo-relative path; without it the path is appended." },
-        "match": { "$ref": "#/$defs/globs", "description": "Files this rule lints. Left out: every edited file." }
+        "match": { "$ref": "#/$defs/globs", "description": "Files this rule lints. Left out: every edited file." },
+        "generated": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Declarations a build generates for what the edited file imports (CSS-module typings, say). When the edited file imports a matching path whose declaration does not exist yet, a failure of this rule is a note, not run again when the turn ends: the build that writes the declaration has not run.",
+          "items": {
+            "type": "object",
+            "required": ["import", "declaration"],
+            "additionalProperties": false,
+            "properties": {
+              "import": { "type": "string", "minLength": 1, "description": "Glob over the imported path's file name, e.g. `*.module.css`. Only relative imports count." },
+              "declaration": { "type": "string", "minLength": 1, "description": "Where the build writes the declaration, from the imported path: `{file}` is that path, `{base}` it without its last extension, `{ext}` that extension without the dot. `{file}.d.ts` or `{base}.d.{ext}.ts`." }
+            }
+          },
+          "examples": [[{ "import": "*.module.css", "declaration": "{file}.d.ts" }]]
+        }
       }
     }
   }

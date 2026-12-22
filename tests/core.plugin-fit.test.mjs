@@ -77,8 +77,8 @@ describe("plugin fit", () => {
 
   it("the checks hook prints the warning first, from the user's settings in CLAUDE_CONFIG_DIR, after a compaction too", () => {
     const { user, app } = fixture("hook", ["svelte@agent-kit"], { "package.json": pkg({ react: "19" }) });
-    // The update and tools checks stay off, so the test reads no remote and probes no tool.
-    write(app, "kit.json", '{"hooks":{"off":["update-check","tools-check"]}}\n');
+    // The update, tools and index checks stay off, so the test reads no remote and probes no tool.
+    write(app, "kit.json", '{"hooks":{"off":["update-check","tools-check","codegraph-offer"]}}\n');
     const env = { ...process.env, CLAUDE_PROJECT_DIR: app, CLAUDE_CONFIG_DIR: user, CLAUDE_PLUGIN_DATA: join(scratch, "data"), KIT_PLUGIN_DIRS: "" };
     const checks = (source) => spawnSync(process.execPath, [hook, "checks"], { cwd: app, input: JSON.stringify({ source, cwd: app }), encoding: "utf8", env });
     for (const source of ["startup", "compact"]) {
@@ -86,7 +86,7 @@ describe("plugin fit", () => {
       assert.equal(run.status, 0, run.stderr);
       assert.match(run.stdout.split("\n")[0], /^⚠︎ svelte@agent-kit is enabled \(your user settings\)/, source);
     }
-    write(app, "kit.json", '{"hooks":{"off":["update-check","tools-check","plugin-fit"]}}\n');
+    write(app, "kit.json", '{"hooks":{"off":["update-check","tools-check","codegraph-offer","plugin-fit"]}}\n');
     assert.equal(checks("startup").stdout, "");
   });
 

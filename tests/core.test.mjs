@@ -21,7 +21,7 @@ import { compare, ignoreMatcher, outline, parseArgs } from "../plugins/core/src/
 import { checkKitJson, checkLoadedPlugins, checkMarketplaceRefs, checkSettings, checkVersions } from "../plugins/core/src/doctor.mjs";
 import { collectInventory, groupOf, measureDrift, summarize } from "../plugins/core/src/inventory.mjs";
 import { hookOff, lintOnEdit } from "../plugins/core/lib/kit-config.mjs";
-import { globMatcher, matchesAny, withFile } from "../plugins/core/src/lint-match.mjs";
+import { declarationPath, globMatcher, matchesAny, missingDeclarations, withFile } from "../plugins/core/src/lint-match.mjs";
 import { enabledForProject, findKitCopies, isClaudeProcess, ownedBy, pluginDirArgs, pluginRoots, relativeImports, sessionPluginDirs, testsOfOwned, textCopies, textLines } from "../plugins/core/src/kit-owned.mjs";
 import { optionValues, printCommands } from "../plugins/core/src/kit-cli.mjs";
 import { validate } from "../plugins/core/src/schema-check.mjs";
@@ -91,7 +91,7 @@ describe("kit-config", () => {
 
   it("reads lintOnEdit only when it has a command", () => {
     assert.deepEqual(lintOnEdit({ lintOnEdit: { match: ["*.ts"] } }), []);
-    assert.deepEqual(lintOnEdit({ lintOnEdit: { command: "eslint" } }), [{ command: "eslint", match: [] }]);
+    assert.deepEqual(lintOnEdit({ lintOnEdit: { command: "eslint" } }), [{ command: "eslint", match: [], generated: [] }]);
   });
 });
 
@@ -205,6 +205,62 @@ describe("lint-edited-file", () => {
     assert.equal(stop("s4").status, 2);
     edit("s4");
     assert.equal(stop("s4").status, 2);
+  });
+
+  // #97: a rule failing only because a build has not generated an import's declaration yet.
+  it("downgrades a failure to a note while an imported module's generated declaration is missing, as a process", () => {
+    // Fails while the typings are missing, and on a real error ("bad") either way.
+    const lint = `node -e "const fs = require('fs'); if (!fs.existsSync('src/a.module.css.d.ts') || fs.readFileSync(process.argv[1], 'utf8').includes('bad')) { console.error('TS4111 styles.x'); process.exit(1) }" --`;
+    const generated = [{ import: "*.module.css", declaration: "{file}.d.ts" }];
+    const source = "import styles from './a.module.css';\nexport const x = styles.x;\n";
+    const project = tempProject("lint-generated", {
+      "kit.json": { project: "my-app", lintOnEdit: { command: lint, match: ["*.tsx"], generated } },
+      "src/A.tsx": source,
+      "src/a.module.css": ".x {}",
+    });
+    const env = { CLAUDE_PROJECT_DIR: project };
+    const edit = (session) => runHook("lint-edited-file.mjs", { session_id: session, tool_name: "Edit", tool_input: { file_path: join(project, "src/A.tsx") }, cwd: project }, env);
+    const stop = (session) => runHook("lint-edited-file.mjs", { session_id: session, hook_event_name: "Stop", cwd: project }, env, ["stop"]);
+    const awaiting = context(edit("gen"));
+    assert.match(awaiting, /TS4111/);
+    assert.match(awaiting, /`src\/a\.module\.css\.d\.ts` not generated yet/);
+    assert.doesNotMatch(awaiting, /stops the turn\./);
+    // Still no typings at the end: the turn ends.
+    assert.equal(stop("gen").status, 0);
+    // A real error beside the missing typings, then a build before the end: the turn stops on it.
+    writeFileSync(join(project, "src/A.tsx"), `${source}bad\n`);
+    assert.match(context(edit("gen2")), /not generated yet/);
+    writeFileSync(join(project, "src/a.module.css.d.ts"), "export default {} as Record<string, string>;");
+    assert.equal(stop("gen2").status, 2);
+    writeFileSync(join(project, "src/A.tsx"), source);
+    assert.equal(context(edit("gen3")), null);
+  });
+
+  it("finds the missing declarations of relative imports only, by template", () => {
+    const project = tempProject("lint-decl", {
+      "src/B.tsx": "import a from './a.module.css';\nimport b from \"../b.module.css\";\nimport 'pkg/c.module.css';\nconst d = require('./d.svg');\n",
+      "src/a.module.css.d.ts": "",
+    });
+    const pairs = [{ import: "*.module.css", declaration: "{file}.d.ts" }];
+    assert.deepEqual(missingDeclarations(project, "src/B.tsx", pairs), ["b.module.css.d.ts"]);
+    assert.deepEqual(missingDeclarations(project, "src/B.tsx", [{ import: "*.module.css", declaration: "{base}.d.{ext}.ts" }]).sort(), ["b.module.d.css.ts", "src/a.module.d.css.ts"]);
+    assert.deepEqual(missingDeclarations(project, "src/B.tsx", []), []);
+    assert.deepEqual(missingDeclarations(project, "src/missing.tsx", pairs), []);
+    assert.equal(declarationPath("{base}.d.{ext}.ts", "/r/x.module.css"), "/r/x.module.d.css.ts");
+  });
+
+  // backlog R1 (#85): with lintOnEditStop "all", a rule that passed after its edit runs again at the end.
+  it("runs every rule of every edited file again at the end with lintOnEditStop all, as a process", () => {
+    const lint = `node -e "if (require('fs').readFileSync(process.argv[1], 'utf8').includes('bad')) { console.error('broken later'); process.exit(1) }" --`;
+    for (const [mode, expected] of [["all", 2], ["failed", 0]]) {
+      const project = tempProject(`lint-all-${mode}`, { "kit.json": { project: "my-app", lintOnEditStop: mode, lintOnEdit: { command: lint, match: ["*.ts"] } }, "src/a.ts": "good" });
+      const env = { CLAUDE_PROJECT_DIR: project };
+      assert.equal(context(runHook("lint-edited-file.mjs", { session_id: `all-${mode}`, tool_name: "Edit", tool_input: { file_path: join(project, "src/a.ts") }, cwd: project }, env)), null);
+      // Another edit (another file, a type change) breaks it without the hook seeing an edit of a.ts.
+      writeFileSync(join(project, "src/a.ts"), "bad");
+      const stopped = runHook("lint-edited-file.mjs", { session_id: `all-${mode}`, hook_event_name: "Stop", cwd: project }, env, ["stop"]);
+      assert.equal(stopped.status, expected, mode);
+    }
   });
 
   it("lints through a brace glob with wildcards, as a process", () => {

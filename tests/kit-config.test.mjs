@@ -172,10 +172,18 @@ describe("lintOnEdit, kitCommand and raw", () => {
   it("reads lintOnEdit as a list of rules with a command, and keeps string globs", () => {
     expect(lintOnEdit({ lintOnEdit: { match: ["*.ts"] } })).toEqual([]);
     expect(lintOnEdit({})).toEqual([]);
-    expect(lintOnEdit({ lintOnEdit: { command: "eslint", match: ["*.ts", 3] } })).toEqual([{ command: "eslint", match: ["*.ts"] }]);
-    expect(normalizeKit({ lintOnEdit: { command: "eslint" } }).lintOnEdit).toEqual([{ command: "eslint", match: [] }]);
+    expect(lintOnEdit({ lintOnEdit: { command: "eslint", match: ["*.ts", 3] } })).toEqual([{ command: "eslint", match: ["*.ts"], generated: [] }]);
+    expect(normalizeKit({ lintOnEdit: { command: "eslint" } }).lintOnEdit).toEqual([{ command: "eslint", match: [], generated: [] }]);
     // Idempotent: a read kit gives the same answer as the raw one.
-    expect(lintOnEdit(normalizeKit({ lintOnEdit: { command: "eslint" } }))).toEqual([{ command: "eslint", match: [] }]);
+    expect(lintOnEdit(normalizeKit({ lintOnEdit: { command: "eslint" } }))).toEqual([{ command: "eslint", match: [], generated: [] }]);
+  });
+
+  it("keeps a rule's generated declarations with both fields, and reads lintOnEditStop", () => {
+    const [rule] = lintOnEdit({ lintOnEdit: { command: "x", generated: [{ import: "*.module.css", declaration: "{file}.d.ts" }, { import: "*.svg" }, 3] } });
+    expect(rule.generated).toEqual([{ import: "*.module.css", declaration: "{file}.d.ts" }]);
+    expect(normalizeKit({}).lintOnEditStop).toBe("failed");
+    expect(normalizeKit({ lintOnEditStop: "all" }).lintOnEditStop).toBe("all");
+    expect(normalizeKit({ lintOnEditStop: "every" }).lintOnEditStop).toBe("failed");
   });
 
   it("reads a list of lintOnEdit rules in order, dropping the ones without a command", () => {
@@ -183,8 +191,8 @@ describe("lintOnEdit, kitCommand and raw", () => {
       lintOnEdit: [{ command: "eslint {file}", match: ["*.ts"] }, { match: ["*.json"] }, { command: "pnpm run i18n:check", match: ["locales/*.json"] }],
     });
     expect(rules).toEqual([
-      { command: "eslint {file}", match: ["*.ts"] },
-      { command: "pnpm run i18n:check", match: ["locales/*.json"] },
+      { command: "eslint {file}", match: ["*.ts"], generated: [] },
+      { command: "pnpm run i18n:check", match: ["locales/*.json"], generated: [] },
     ]);
   });
 

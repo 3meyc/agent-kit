@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import {
   appendHookLog,
+  gitDirs,
+  gitTopByWalk,
   isDirectRun,
   isInCheckout,
   isProcessPath,
@@ -82,6 +84,21 @@ describe("with a scratch git repository", () => {
     assert.equal(appendHookLog("probe.log", "a\tb", scratch), true);
     assert.equal(appendHookLog("probe.log", "c", scratch), true);
     assert.equal(readFileSync(join(scratch, ".git", "probe.log"), "utf8"), "a\tb\nc\n");
+  });
+
+  test("gitTopByWalk and gitDirs read from the file system what git answers, in a main checkout and a linked worktree", () => {
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init"], { cwd: scratch });
+    const linked = join(scratch, ".claude", "worktrees", "wt");
+    spawnSync("git", ["worktree", "add", "-q", "-b", "wt", linked], { cwd: scratch });
+    for (const dir of [scratch, linked]) {
+      const deep = join(dir, "src", "deep");
+      mkdirSync(deep, { recursive: true });
+      const git = spawnSync("git", ["rev-parse", "--show-toplevel", "--path-format=absolute", "--git-dir", "--git-common-dir"], { cwd: deep, encoding: "utf8" });
+      const [top, gitDir, commonDir] = git.stdout.trim().split(/\r?\n/).map((line) => resolve(line));
+      assert.equal(gitTopByWalk(deep), top);
+      assert.deepEqual(gitDirs(deep), { gitDir, commonDir });
+    }
+    assert.notEqual(gitDirs(linked).gitDir, gitDirs(linked).commonDir);
   });
 
   test("appendHookLog reports false outside a git repository instead of throwing", () => {

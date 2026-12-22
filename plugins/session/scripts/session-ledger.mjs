@@ -43,6 +43,7 @@ import { clip, conversationText, findSecrets, redactSecrets } from "./ledger-tex
 import { SUMMARIZER_MARKER, pendingBackgroundTasks } from "./ledger-summarize.mjs";
 import {
   appendHookLog,
+  gitDirs,
   gitDirtyFiles,
   isDirectRun,
   isInCheckout,
@@ -672,7 +673,7 @@ function renderIndex() {
  * folder, so no branch carries it and each worktree has its own. Null outside git.
  */
 function indexStampFile() {
-  const gitDir = gitText(["rev-parse", "--absolute-git-dir"])?.trim();
+  const gitDir = gitDirs(ROOT)?.gitDir;
   return gitDir ? join(gitDir, "agent-kit", "ledger-index.sha256") : null;
 }
 

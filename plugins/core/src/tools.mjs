@@ -18,10 +18,11 @@ import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve as resolvePath, sep } from "node:path";
+import { basename, dirname, join, resolve as resolvePath, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { HOOK_ID as RTK_HOOK_ID } from "../hooks/rtk-rewrite.mjs";
+import { gitDirs } from "../lib/hook-utils.mjs";
 import { hookOff, readKit } from "../lib/kit-config.mjs";
 import { runInstalls } from "./installs.mjs";
 import { launcherPlan, onPath, writeLauncher } from "./launcher.mjs";
@@ -355,13 +356,15 @@ export function toolsCacheFile(updateCacheFile) {
   return updateCacheFile ? join(dirname(updateCacheFile), "tools-check.json") : null;
 }
 
-/** @typedef {{ yes: boolean; check: boolean; dryRun: boolean; index: boolean | null; only: string[] | null; help?: boolean; error?: string }} ToolsOptions */
+/** @typedef {{ yes: boolean; check: boolean; dryRun: boolean; index: boolean | null; mergiraf: boolean | null; only: string[] | null; help?: boolean; error?: string }} ToolsOptions */
 
-export const TOOLS_USAGE = `Usage: kit tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index]
+export const TOOLS_USAGE = `Usage: kit tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index] [--mergiraf | --no-mergiraf]
 
-Install rtk, CodeGraph, Fallow and ripgrep at the kit's pins, asking before each (Y by default;
---yes for all), clear old copies of them and stale plugin copies, and offer codegraph init for the
-repo. ripgrep is fine at any version from its minimum up, so a newer copy is kept.
+Install rtk, CodeGraph, Fallow, ripgrep, gitleaks and mergiraf at the kit's pins, asking before each
+(Y by default; --yes for all), clear old copies of them and stale plugin copies, offer codegraph init
+for the repo, and offer mergiraf as git's merge driver (global git config: asked even under --yes,
+unless --mergiraf). ripgrep and mergiraf are fine at any version from their minimum up, so a newer
+copy is kept.
 It also offers the kit launcher, ~/.local/bin/kit (--only kit), which runs the user-scope core
 plugin's kit in your own terminal; a kit there that it did not write is left alone.
 --check only reports tools off their pin; --dry-run prints the plan and changes nothing.`;
@@ -369,7 +372,7 @@ plugin's kit in your own terminal; a kit there that it did not write is left alo
 /** @param {string[]} args @returns {ToolsOptions} */
 export function parseToolsArgs(args) {
   /** @type {ToolsOptions} */
-  const options = { yes: false, check: false, dryRun: false, index: null, only: null };
+  const options = { yes: false, check: false, dryRun: false, index: null, mergiraf: null, only: null };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--help" || arg === "-h") return { ...options, help: true };
@@ -378,6 +381,8 @@ export function parseToolsArgs(args) {
     else if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--index") options.index = true;
     else if (arg === "--no-index") options.index = false;
+    else if (arg === "--mergiraf") options.mergiraf = true;
+    else if (arg === "--no-mergiraf") options.mergiraf = false;
     else if (arg === "--only") {
       const value = args[++i];
       if (!value) return { ...options, error: "--only needs a list such as rtk,codegraph" };
@@ -526,6 +531,7 @@ export async function runTools(args, deps = {}) {
   if (!options.only) runInstalls(options.dryRun ? [] : ["--clean"], { print: (line) => print(`  plugins ${line}`) });
   if (!options.dryRun) {
     await offerIndex(deps.root ?? null, options, interactive, ask, print);
+    if (!options.only || options.only.includes("mergiraf")) await offerMergiraf(options, interactive, ask, print);
     const cache = toolsCacheFile(defaultCacheFile());
     if (cache) rmSync(cache, { force: true });
   }
@@ -604,6 +610,25 @@ function silenceRtkHookWarning(root, dryRun, print) {
 }
 
 /**
+ * The session-start line offering a CodeGraph index (#98): the `codegraph` CLI is on PATH, and
+ * neither the main checkout (where a linked worktree's index is copied from) nor this checkout has
+ * one. "" otherwise, outside git, or when `kit.json` lists `codegraph-offer` in `hooks.off`. A
+ * notice for the agent to pass on, never an index run: indexing is the user's call. File reads and
+ * a PATH walk only, no spawn.
+ * @param {{ checkout: string | null, find?: (name: string) => string[] }} options
+ */
+export function codegraphOfferNote({ checkout, find = findOnPath }) {
+  if (!checkout || hookOff("codegraph-offer", readKit(checkout))) return "";
+  const main = (() => {
+    const common = gitDirs(checkout)?.commonDir;
+    return common && basename(common) === ".git" ? dirname(common) : checkout;
+  })();
+  if ([main, checkout].some((dir) => existsSync(join(dir, ".codegraph", "codegraph.db")))) return "";
+  if (find("codegraph").length === 0) return "";
+  return `codegraph: this repo has no index. Offer the user once to build one (indexing is theirs): \`codegraph init --local-only\` in ${main}, which keeps .codegraph/ out of git, or \`/core:kit-tools\`. \`"codegraph-offer"\` in kit.json hooks.off silences this.`;
+}
+
+/**
  * Offer `codegraph init` for the current repo when CodeGraph runs here and the repo has no index.
  * @param {string | null} root @param {ToolsOptions} options @param {boolean} interactive
  * @param {(q: string) => Promise<boolean>} ask @param {(line: string) => void} print
@@ -613,11 +638,73 @@ async function offerIndex(root, options, interactive, ask, print) {
   if (!probeVersion(["codegraph", "--version"]).found) return;
   const yes = options.index === true || (interactive && (await ask(`Index this repo with CodeGraph (codegraph init in ${root})?`)));
   if (!yes) {
-    if (!interactive && options.index === null) print(`  codegraph: this repo has no index; \`${TOOLS_COMMAND} --index\` (or \`codegraph init\`) builds one.`);
+    if (!interactive && options.index === null) print(`  codegraph: this repo has no index; \`${TOOLS_COMMAND} --index\` (or \`codegraph init --local-only\`) builds one.`);
     return;
   }
-  print(`  index   codegraph init`);
-  if (!runCommand("codegraph init", false, root)) console.error("          codegraph init failed; run it by hand");
+  print(`  index   codegraph init --local-only`);
+  if (!runCommand("codegraph init --local-only", false, root)) console.error("          codegraph init failed; run it by hand");
+}
+
+/** The merge driver git runs for a path whose `merge` attribute is `mergiraf` (mergiraf's own docs). */
+export const MERGIRAF_DRIVER = "mergiraf merge --git %O %A %B -s %S -x %X -y %Y -p %P -l %L";
+/** Lockfiles keep git's text merge: a conflict there is settled by rerunning the install. */
+export const LOCKFILES_TEXT_MERGE = ["pnpm-lock.yaml merge=text", "package-lock.json merge=text"];
+const MERGIRAF_BLOCK_START = "# >>> agent-kit: mergiraf (kit tools)";
+const MERGIRAF_BLOCK_END = "# <<< agent-kit: mergiraf";
+
+/**
+ * The global git attributes text with mergiraf's languages and the lockfile exemptions, or null
+ * when it already routes each language line to mergiraf and each lockfile after them to the text
+ * merge (git applies the last matching line). A block the kit wrote before is replaced; otherwise
+ * the block is appended, so a hand-made list stays where it is. Pure.
+ * @param {string} text @param {string[]} languages the lines of `mergiraf languages --gitattributes`
+ */
+export function withMergirafAttributes(text, languages) {
+  const lines = text.split(/\r?\n/).map((line) => line.trim());
+  const lastLanguage = Math.max(...languages.map((line) => lines.lastIndexOf(line)));
+  const covered = languages.every((line) => lines.includes(line)) && LOCKFILES_TEXT_MERGE.every((line) => lines.lastIndexOf(line) > lastLanguage);
+  if (covered) return null;
+  const block = [MERGIRAF_BLOCK_START, ...languages, ...LOCKFILES_TEXT_MERGE, MERGIRAF_BLOCK_END].join("\n");
+  const start = text.indexOf(MERGIRAF_BLOCK_START);
+  const end = text.indexOf(MERGIRAF_BLOCK_END);
+  if (start >= 0 && end > start) return `${text.slice(0, start)}${block}${text.slice(end + MERGIRAF_BLOCK_END.length)}`;
+  return `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${block}\n`;
+}
+
+/** The global attributes file git reads: `core.attributesFile`, else `$XDG_CONFIG_HOME/git/attributes`, else `~/.config/git/attributes`. */
+function globalAttributesFile() {
+  const set = spawnSync("git", ["config", "--global", "--get", "core.attributesFile"], { encoding: "utf8" });
+  if (set.status === 0 && set.stdout.trim()) return expandHome(set.stdout.trim());
+  return join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "git", "attributes");
+}
+
+/**
+ * Offer mergiraf's merge driver once mergiraf is on PATH: two `git config --global` keys and the
+ * attributes block (`withMergirafAttributes`). Global config, so asked even under --yes, unless
+ * `--mergiraf`; `--no-mergiraf` skips it. Nothing is asked when it is already set up.
+ * @param {ToolsOptions} options @param {boolean} interactive @param {(q: string) => Promise<boolean>} ask @param {(line: string) => void} print
+ */
+async function offerMergiraf(options, interactive, ask, print) {
+  if (options.mergiraf === false || findOnPath("mergiraf").length === 0) return;
+  const listed = spawnSync("mergiraf", ["languages", "--gitattributes"], { encoding: "utf8", shell: process.platform === "win32" });
+  if (listed.status !== 0) return;
+  const languages = listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const get = (key) => spawnSync("git", ["config", "--global", "--get", key], { encoding: "utf8" }).stdout?.trim() ?? "";
+  const configs = [["merge.mergiraf.name", "mergiraf"], ["merge.mergiraf.driver", MERGIRAF_DRIVER]].filter(([key, value]) => get(key) !== value);
+  const file = globalAttributesFile();
+  const attributes = withMergirafAttributes(existsSync(file) ? readFileSync(file, "utf8") : "", languages);
+  if (configs.length === 0 && attributes === null) return;
+  const yes = options.mergiraf === true || (interactive && (await ask(`Set mergiraf up as git's merge driver (git config --global merge.mergiraf.*, and ${file})?`)));
+  if (!yes) {
+    if (!interactive && options.mergiraf === null) print(`  mergiraf: not git's merge driver yet; \`${TOOLS_COMMAND} --mergiraf\` sets it up (global git config and ${file}).`);
+    return;
+  }
+  for (const [key, value] of configs) spawnSync("git", ["config", "--global", key, value]);
+  if (attributes !== null) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, attributes);
+  }
+  print(`  ok      mergiraf — merge driver set in the global git config; ${file} routes ${languages.length} patterns to it, lockfiles to the text merge`);
 }
 
 /** Run a command line through the shell; true on exit 0. @param {string} command @param {boolean} fromHome @param {string} [cwd] */

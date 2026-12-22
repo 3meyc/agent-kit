@@ -2,13 +2,14 @@
 // helpers, the session-start note and its cache, and the command's paths that install nothing.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { LAUNCHER_MARK, launcherFiles, launcherPlan, onPath, writeLauncher } from "../plugins/core/src/launcher.mjs";
 import {
   cachedToolsNote,
+  codegraphOfferNote,
   compareVersions,
   findOnPath,
   leftoverFiles,
@@ -27,6 +28,8 @@ import {
   uninstallCommand,
   uninstallHint,
   withHookWarningOff,
+  withMergirafAttributes,
+  LOCKFILES_TEXT_MERGE,
 } from "../plugins/core/src/tools.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "agent-kit-tools-"));
@@ -43,6 +46,72 @@ describe("tools.json", () => {
       }
       if (spec.install) assert.ok(spec.package, `${name} names its package, for the clean-up`);
     }
+  });
+});
+
+describe("codegraph index offer (#98)", () => {
+  const repo = join(scratch, "offer-repo");
+  mkdirSync(repo, { recursive: true });
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init"], { cwd: repo });
+  const linked = join(repo, ".claude", "worktrees", "wt");
+  spawnSync("git", ["worktree", "add", "-q", "-b", "wt", linked], { cwd: repo });
+  const cli = () => ["/bin/codegraph"];
+  const none = () => [];
+
+  it("offers an index when the CLI is on PATH and no checkout has one, from the main checkout and a worktree", () => {
+    // The main checkout is named from both: a worktree's index is copied from there.
+    const main = realpathSync.native(repo);
+    for (const checkout of [repo, linked]) {
+      const note = codegraphOfferNote({ checkout, find: cli });
+      assert.match(note, /^codegraph: this repo has no index\. .*`codegraph init --local-only` in /);
+      assert.ok(note.includes(` in ${main}, `), note);
+    }
+  });
+
+  it("is silent without the CLI, outside git, when switched off, and once the main checkout has an index", () => {
+    assert.equal(codegraphOfferNote({ checkout: repo, find: none }), "");
+    assert.equal(codegraphOfferNote({ checkout: null, find: cli }), "");
+    writeFileSync(join(linked, "kit.json"), JSON.stringify({ project: "my-app", hooks: { off: ["codegraph-offer"] } }));
+    assert.equal(codegraphOfferNote({ checkout: linked, find: cli }), "");
+    rmSync(join(linked, "kit.json"));
+    mkdirSync(join(repo, ".codegraph"), { recursive: true });
+    writeFileSync(join(repo, ".codegraph", "codegraph.db"), "");
+    assert.equal(codegraphOfferNote({ checkout: repo, find: cli }), "");
+    assert.equal(codegraphOfferNote({ checkout: linked, find: cli }), "");
+  });
+});
+
+describe("mergiraf attributes", () => {
+  const languages = ["*.ts merge=mergiraf", "*.json merge=mergiraf", "*.yaml merge=mergiraf"];
+
+  it("appends one marked block with the languages, then the lockfiles on the text merge", () => {
+    const text = withMergirafAttributes("*.png binary\n", languages);
+    const lines = text.trim().split("\n");
+    assert.equal(lines[0], "*.png binary");
+    assert.match(lines[1], /^# >>> agent-kit: mergiraf/);
+    assert.deepEqual(lines.slice(2, 7), [...languages, ...LOCKFILES_TEXT_MERGE]);
+    assert.match(lines.at(-1), /^# <<< agent-kit: mergiraf/);
+    // Once written, nothing more to do.
+    assert.equal(withMergirafAttributes(text, languages), null);
+  });
+
+  it("leaves a complete hand-made setup alone, and replaces its own block when mergiraf lists more", () => {
+    const handMade = `# mine\n${languages.join("\n")}\n${LOCKFILES_TEXT_MERGE.join("\n")}\n`;
+    assert.equal(withMergirafAttributes(handMade, languages), null);
+    // A lockfile line before mergiraf's json line would lose: git takes the last match.
+    const wrongOrder = `${LOCKFILES_TEXT_MERGE.join("\n")}\n${languages.join("\n")}\n`;
+    assert.notEqual(withMergirafAttributes(wrongOrder, languages), null);
+    const ours = withMergirafAttributes("", languages);
+    const grown = withMergirafAttributes(ours, [...languages, "*.md merge=mergiraf"]);
+    assert.equal(grown.match(/# >>> agent-kit/g).length, 1);
+    assert.match(grown, /\*\.md merge=mergiraf\npnpm-lock\.yaml merge=text/);
+  });
+
+  it("parses --mergiraf and --no-mergiraf", () => {
+    assert.equal(parseToolsArgs(["--mergiraf"]).mergiraf, true);
+    assert.equal(parseToolsArgs(["--no-mergiraf"]).mergiraf, false);
+    assert.equal(parseToolsArgs([]).mergiraf, null);
   });
 });
 
@@ -179,7 +248,7 @@ describe("kit tools helpers", () => {
   });
 
   it("parses its options and refuses unknown ones", () => {
-    assert.deepEqual(parseToolsArgs(["--yes", "--only", "rtk, codegraph", "--index"]), { yes: true, check: false, dryRun: false, index: true, only: ["rtk", "codegraph"] });
+    assert.deepEqual(parseToolsArgs(["--yes", "--only", "rtk, codegraph", "--index"]), { yes: true, check: false, dryRun: false, index: true, mergiraf: null, only: ["rtk", "codegraph"] });
     assert.equal(parseToolsArgs(["--no-index"]).index, false);
     assert.match(parseToolsArgs(["--only"]).error ?? "", /--only needs/);
     assert.match(parseToolsArgs(["--all"]).error ?? "", /unknown option/);

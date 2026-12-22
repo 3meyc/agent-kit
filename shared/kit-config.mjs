@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { projectRoot } from "./hook-utils.mjs";
+import { gitTopByWalk, projectRoot } from "./hook-utils.mjs";
 
 /** The file name at the repo root. */
 export const KIT_FILE = "kit.json";
@@ -37,6 +37,7 @@ export const KIT_DEFAULTS = Object.freeze({
   }),
   commands: Object.freeze({}),
   lintOnEdit: Object.freeze([]),
+  lintOnEditStop: "failed",
   checks: Object.freeze({}),
   preflight: Object.freeze({}),
   parentFiles: Object.freeze([]),
@@ -55,6 +56,9 @@ export const KIT_DEFAULTS = Object.freeze({
  */
 export function checkoutRoot(dir) {
   if (typeof dir !== "string" || dir === "" || !existsSync(dir)) return null;
+  // The file system answers in-process; git only where it cannot (no `.git` found, GIT_DIR set).
+  const walked = gitTopByWalk(dir);
+  if (walked) return walked;
   const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8" });
   return top.status === 0 && top.stdout.trim() ? resolve(top.stdout.trim()) : null;
 }
@@ -101,14 +105,19 @@ export function ciProofLines(value) {
  * one rule object or a list of them; a rule without a usable command is dropped. `match` holds
  * globs over the repo-relative path; empty means every file. Takes a raw or a read kit.
  * @param {unknown} kit
- * @returns {Array<{ command: string, match: string[] }>}
+ * `generated` keeps the `{ import, declaration }` pairs with both strings set.
+ * @returns {Array<{ command: string, match: string[], generated: Array<{ import: string, declaration: string }> }>}
  */
 export function lintOnEdit(kit) {
   const entry = /** @type {any} */ (kit)?.lintOnEdit;
   const rules = Array.isArray(entry) ? entry : entry && typeof entry === "object" ? [entry] : [];
+  const pairs = (list) =>
+    (Array.isArray(list) ? list : [])
+      .filter((pair) => typeof pair?.import === "string" && pair.import !== "" && typeof pair?.declaration === "string" && pair.declaration !== "")
+      .map((pair) => ({ import: pair.import, declaration: pair.declaration }));
   return rules
     .filter((rule) => rule && typeof rule === "object" && typeof rule.command === "string" && rule.command.trim() !== "")
-    .map((rule) => ({ command: rule.command, match: strings(rule.match) }));
+    .map((rule) => ({ command: rule.command, match: strings(rule.match), generated: pairs(rule.generated) }));
 }
 
 /**
@@ -170,7 +179,7 @@ export function regenerateRules(kit) {
  * @typedef {{ found: boolean, error: string | null, project: string | null, baseBranch: string,
  *   itemPrefix: string | null, commitSubject: string | null, ledger: boolean, ledgerAutoClose: { questionDays: number },
  *   paths: Record<string, string>,
- *   commands: Record<string, string>, lintOnEdit: Array<{ command: string, match: string[] }>,
+ *   commands: Record<string, string>, lintOnEdit: ReturnType<typeof lintOnEdit>, lintOnEditStop: "failed" | "all",
  *   checks: Record<string, string[]>, preflight: ReturnType<typeof preflightSteps>,
  *   parentFiles: string[], ciProof: Record<string, string>, regenerate: ReturnType<typeof regenerateRules>,
  *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean, tracker: "auto" | "backlog", sessionModel: string, sessionEffort: string }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
@@ -211,6 +220,7 @@ export function normalizeKit(raw, error = null) {
     paths,
     commands,
     lintOnEdit: lintOnEdit(kit),
+    lintOnEditStop: kit.lintOnEditStop === "all" ? "all" : "failed",
     checks: checkSuites(kit),
     preflight: preflightSteps(kit),
     parentFiles: strings(kit.parentFiles),

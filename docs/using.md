@@ -17,7 +17,7 @@ flowchart TD
   P4a["P4a · Create a private repo <br/>and a dev branch"]
   P4b["P4b · Clone your repo"]
   P5["P5 · Install core and the plugins <br/>you want, at user scope"]
-  P6["P6 · /core:kit-tools <br/>rtk, CodeGraph, Fallow, ripgrep"]
+  P6["P6 · /core:kit-tools <br/>rtk, CodeGraph, Fallow, ripgrep, gitleaks, mergiraf"]
   P7["P7 · /core:kit-adopt <br/>kit.json and plugin settings"]
   P8["P8 · agent-kit as a dev dependency <br/>git hooks and CI doctor"]
   P9["P9 · A private overlay kit"]
@@ -74,7 +74,7 @@ flowchart TD
 | P4a | `gh repo create <you>/my-app --private --clone`, then a `dev` branch for integration | § 2, item 7 |
 | P4b | Clone the repo; `kit.json` `baseBranch` names its integration branch if it is not `dev` | § 2, item 7 |
 | P5 | Add the marketplace and install `core`, then each plugin you want, at user scope | § 1 |
-| P6 | Optional tools, each asked for: rtk, CodeGraph, Fallow, ripgrep | § 1 |
+| P6 | Optional tools, each asked for: rtk, CodeGraph, Fallow, ripgrep, gitleaks, mergiraf | § 1 |
 | P7 | `/core:kit-adopt`, then commit `kit.json` and `.claude/settings.json` | § 2 |
 | P8 | Optional: agent-kit as a dev dependency, for git hooks and the strict doctor in CI | § 2, items 4–5 |
 | P9 | Optional: your own rules and skills in a private overlay kit | § 4 |
@@ -103,8 +103,9 @@ Repeat the install for each plugin you want (`sdlc`, `session`, `svelte`, `pytho
 `outputStyle` in its `.claude/settings.json` ([styles](../plugins/styles/README.md)).
 
 Then the machine tools the kit's hooks use, each optional: rtk (compressed shell output), CodeGraph
-(a code graph), Fallow (dead-code and duplication audits) and ripgrep (`rg`, the search rtk and
-the core rules call). In a Claude session run
+(a code graph), Fallow (dead-code and duplication audits), ripgrep (`rg`, the search rtk and
+the core rules call), gitleaks (a secret scan before an agent's commit and push) and mergiraf
+(syntax-aware merges). In a Claude session run
 `/core:kit-tools`, or in a terminal (it asks before each install, Y by default; `--yes` for all):
 
 ```bash
@@ -115,11 +116,13 @@ The command runs npm 11 for the fetch: npm 10, which Node 20 and 22 ship, fails 
 with `GitFetcher requires an Arborist constructor`. The `tools` CI workflow runs this command on
 clean Linux, macOS and Windows runners.
 
-It installs the pins in [tools.json](../plugins/core/tools.json) on Windows, macOS and Linux (rtk
-and ripgrep from their GitHub releases, sha256-checked; CodeGraph and Fallow with `npm install
--g`), clears old copies, and offers `codegraph init` for the repo. ripgrep has a minimum instead
-of an exact pin: a newer copy from brew, winget or apt is kept. `core` says at session start when
-a tool is missing or off its pin.
+It installs the pins in [tools.json](../plugins/core/tools.json) on Windows, macOS and Linux (rtk,
+ripgrep and gitleaks from their GitHub releases, sha256-checked; CodeGraph and Fallow with `npm
+install -g`; mergiraf with `cargo install`), clears old copies, offers `codegraph init --local-only`
+for the repo, and offers mergiraf as git's merge driver, asking first since that writes your global
+git config (`--mergiraf` or `--no-mergiraf` answers ahead). ripgrep and mergiraf have a minimum
+instead of an exact pin: a newer copy from brew, winget or apt is kept. `core` says at session start
+when a tool is missing or off its pin, and offers a CodeGraph index in a repo that has none.
 
 Why user scope only ([spikes](spikes.md) S11, tried with Claude Code 2.1.300 and 2.1.321):
 

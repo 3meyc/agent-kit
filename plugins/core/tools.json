@@ -60,6 +60,38 @@
         }
       },
       "manual": "install ripgrep {pin} or later with the OS package manager (brew, winget, apt), or download it from https://github.com/BurntSushi/ripgrep/releases/tag/{pin}"
+    },
+    "gitleaks": {
+      "pin": "8.30.1",
+      "command": ["gitleaks", "version"],
+      "why": "Secret scan before code leaves the machine; core's secret-scan duty runs it before an agent's git commit and git push.",
+      "release": {
+        "repo": "gitleaks/gitleaks",
+        "tag": "v{pin}",
+        "checksums": "gitleaks_{pin}_checksums.txt",
+        "binary": "gitleaks",
+        "assets": {
+          "win32-x64": "gitleaks_{pin}_windows_x64.zip",
+          "win32-arm64": "gitleaks_{pin}_windows_arm64.zip",
+          "darwin-arm64": "gitleaks_{pin}_darwin_arm64.tar.gz",
+          "darwin-x64": "gitleaks_{pin}_darwin_x64.tar.gz",
+          "linux-x64": "gitleaks_{pin}_linux_x64.tar.gz",
+          "linux-arm64": "gitleaks_{pin}_linux_arm64.tar.gz"
+        }
+      },
+      "manual": "download the asset for this OS from https://github.com/gitleaks/gitleaks/releases/tag/v{pin} and put the gitleaks binary on PATH"
+    },
+    "mergiraf": {
+      "pin": "0.20.0",
+      "minimum": "0.16.0",
+      "command": ["mergiraf", "--version"],
+      "why": "Syntax-aware merges of TypeScript, JSON, YAML, Markdown and more, so fewer worktree landings stop on a conflict; kit tools offers it as git's merge driver.",
+      "install": "cargo install --locked mergiraf@{pin}",
+      "package": "mergiraf",
+      "manual": "install mergiraf {pin} or later with brew, cargo (cargo install --locked mergiraf), or from https://codeberg.org/mergiraf/mergiraf/releases/tag/v{pin}",
+      "knownIssues": [
+        "The install needs Rust's cargo. Without it install mergiraf with brew or from its Codeberg releases: any copy from the minimum up counts, and kit tools then offers the merge driver."
+      ]
     }
   }
 }

@@ -517,6 +517,11 @@ function unwrap(words) {
 function unwrapOnce(rest) {
   const name = commandName(rest[0]);
   if (WRAPPERS.has(name) || KEYWORDS.has(rest[0])) return { words: dropWrapper(name, rest), done: false };
+  // `timeout [-s SIG] [-k DUR] DURATION cmd …`: the duration is no command.
+  if (name === "timeout") {
+    const at = skipOptions(rest, /^(-s|--signal|-k|--kill-after)$/);
+    return { words: rest.slice(at + 1), done: false };
+  }
   if (name === "xargs") return unwrapXargs(rest);
   if (name === "npx") return { words: rest.slice(skipOptions(rest, /^(-p|--package|-c|--call)$/)), done: false };
   if (name in DEPENDENCY_SUBCOMMANDS) return unwrapPackageManager(rest);
@@ -663,6 +668,7 @@ function createWriteState(cwd, powershell, platform) {
     files: new Set(),
     globs: new Set(),
     removed: new Set(),
+    edits: new Set(),
     opaque: false,
     integrates: false,
     // `null` once a `cd` went somewhere this parser cannot know (`cd "$X"` with X unset here, `cd
@@ -739,11 +745,18 @@ function literalPrefixIsOutside(prefix, cwd) {
 
 function addPath(state, token) {
   const path = resolveOperand(state, token);
-  if (path === null) return;
+  if (path === null) return null;
   const absolute = toAbsolute(state, path);
-  if (absolute === null) return;
+  if (absolute === null) return null;
   if (GLOB_CHARS.test(path)) state.globs.add(absolute);
   else state.files.add(absolute);
+  return GLOB_CHARS.test(path) ? null : absolute;
+}
+
+/** A path whose content the command writes itself (a redirect, `tee`, `sed -i`, an inline script): also an `edits` entry. */
+function addEdit(state, token) {
+  const absolute = addPath(state, token);
+  if (absolute !== null) state.edits.add(absolute);
 }
 
 /** A path the command deletes or moves away; it is a write target too. */
@@ -791,7 +804,7 @@ function changeDirectory(state, args) {
 function writeItems(state, cmdlet, param, positional) {
   const removes = cmdlet === "remove-item";
   const paths = param("filepath", "literalpath", "path") ?? positional.slice(0, removes ? undefined : 1);
-  for (const path of paths) (removes ? addRemoved : addPath)(state, path);
+  for (const path of paths) (removes ? addRemoved : addEdit)(state, path);
 }
 
 function newItem(state, cmdlet, param, positional) {
@@ -839,6 +852,11 @@ function addOperands(state, args) {
   for (const path of operands(args)) addPath(state, path);
 }
 
+/** `tee`: writes each operand's content. */
+function teeOperands(state, args) {
+  for (const path of operands(args)) addEdit(state, path);
+}
+
 function removeOperands(state, args) {
   for (const path of operands(args)) addRemoved(state, path);
 }
@@ -850,14 +868,14 @@ function sedTargets(state, args) {
   if (!inPlace) return;
   const explicitScript = sedArgs.some((arg) => /^(-e|--expression|-f|--file)/.test(arg));
   const paths = operands(sedArgs, { valueOptions: /^(-e|--expression|-f|--file|-l|--line-length)$/ });
-  for (const path of explicitScript ? paths : paths.slice(1)) addPath(state, path);
+  for (const path of explicitScript ? paths : paths.slice(1)) addEdit(state, path);
 }
 
 function perlTargets(state, args) {
   const { inPlace, explicitScript, rest } = perlSwitches(args);
   if (!inPlace) return;
   const paths = rest[0] === "--" ? rest.slice(1) : rest;
-  for (const path of explicitScript ? paths : paths.slice(1)) addPath(state, path);
+  for (const path of explicitScript ? paths : paths.slice(1)) addEdit(state, path);
 }
 
 function prettierTargets(state, args) {
@@ -946,7 +964,7 @@ function otherCommandTargets(state, args, name, words) {
 const CD_COMMANDS = new Set(["cd", "pushd", "set-location", "sl"]);
 
 const COMMAND_HANDLERS = new Map([
-  ["tee", addOperands],
+  ["tee", teeOperands],
   ["sed", sedTargets],
   ["perl", perlTargets],
   ["prettier", prettierTargets],
@@ -968,7 +986,7 @@ const COMMAND_HANDLERS = new Map([
 ]);
 
 function applySimpleCommand(state, simple) {
-  for (const target of simple.redirects) addPath(state, target);
+  for (const target of simple.redirects) addEdit(state, target);
   if (recordAssignments(state, simple.words)) return;
   const { words, runner } = unwrap(splitWords(state, simple));
   if (words.length === 0) return;
@@ -992,14 +1010,14 @@ function applySimpleCommand(state, simple) {
 
 /** Writes made by a script body the command runs inline (`node -e`, `python -c`): `fs.*` and `open()` calls. */
 function scanScriptCalls(state, command) {
-  for (const [, , path] of command.matchAll(FS_WRITE_CALLS)) addPath(state, path);
+  for (const [, , path] of command.matchAll(FS_WRITE_CALLS)) addEdit(state, path);
   for (const [, , path] of command.matchAll(FS_REMOVE_CALLS)) addRemoved(state, path);
   for (const [call, , from, , to] of command.matchAll(FS_MOVE_CALLS)) {
     addPath(state, to);
     if (call.startsWith("rename")) addRemoved(state, from);
   }
-  for (const [, , path] of command.matchAll(PY_OPEN_WRITE)) addPath(state, path);
-  for (const [, , path] of command.matchAll(PY_PATH_WRITE)) addPath(state, path);
+  for (const [, , path] of command.matchAll(PY_OPEN_WRITE)) addEdit(state, path);
+  for (const [, , path] of command.matchAll(PY_PATH_WRITE)) addEdit(state, path);
 }
 
 /**
@@ -1016,7 +1034,7 @@ function scanNamedWrites(state, command) {
       .filter((entry) => (entry[1] ?? entry[2] ?? entry[3]) === name && entry.index < call.index)
       .at(-1);
     const path = latest ? literals.get(latest.index) : undefined;
-    if (path) addPath(state, path);
+    if (path) addEdit(state, path);
   }
 }
 
@@ -1024,8 +1042,11 @@ function scanNamedWrites(state, command) {
  * Write targets of a Bash or PowerShell command.
  * @param {string} command
  * @param {{ cwd?: string, powershell?: boolean, platform?: string }} [options] `platform` only for tests
- * @returns {{ files: string[], globs: string[], removed: string[], opaque: boolean, integrates: boolean }}
+ * @returns {{ files: string[], globs: string[], removed: string[], edits: string[], opaque: boolean, integrates: boolean }}
  *   `integrates`: a `git merge`, `pull`, `rebase` or `cherry-pick` ran; it does not make the call opaque.
+ *   `edits`: the `files` whose content the command line itself writes — a redirect, `tee`, `sed -i`,
+ *   `perl -i`, `Set-Content`/`Out-File`, a write call in an inline script — as opposed to a tool
+ *   that owns its output (`prettier --write`, `pnpm add`, `mv`, `cp`, `touch`, `curl -o`).
  */
 export function shellWriteTargets(command, { cwd = process.cwd(), powershell = false, platform = process.platform } = {}) {
   const state = createWriteState(cwd, powershell, platform);
@@ -1034,9 +1055,24 @@ export function shellWriteTargets(command, { cwd = process.cwd(), powershell = f
   }
   scanScriptCalls(state, command);
   scanNamedWrites(state, command);
-  const { files, globs, removed, opaque, integrates } = state;
-  return { files: [...files], globs: [...globs], removed: [...removed], opaque, integrates };
+  const { files, globs, removed, edits, opaque, integrates } = state;
+  return { files: [...files], globs: [...globs], removed: [...removed], edits: [...edits], opaque, integrates };
 }
+
+/**
+ * The simple commands of a shell command line, each as its words with leading assignments,
+ * wrappers (`sudo`, `rtk`, `env`, …) and package runners unwrapped, so the real command is first.
+ * Here-doc bodies are cut first. For guards that look at what runs (`pkill`, `git push --force`).
+ * @param {string} command @param {{ powershell?: boolean }} [options]
+ * @returns {string[][]}
+ */
+export function shellCommandWords(command, { powershell = false } = {}) {
+  return simpleCommands(tokenizeShell(stripHeredocs(command), { powershell }))
+    .map((simple) => unwrap(simple.words).words)
+    .filter((words) => words.length > 0);
+}
+
+export { commandName };
 
 /**
  * Minimal glob → RegExp for repo-relative POSIX paths: `**` any depth, `*` and `?` within one

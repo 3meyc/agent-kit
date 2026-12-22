@@ -1,7 +1,7 @@
 /**
  * SessionStart hook of the core plugin. Its stdout is rendered into the session as context
  * (docs/spikes.md S1a), which is how the kit's always-on rules reach every session without a
- * copy in the project. Five duties, each with its own id for `kit.json` `hooks.off`:
+ * copy in the project. Six duties, each with its own id for `kit.json` `hooks.off`:
  *
  * 0. `worktree-check` — first of all, two lines when the session runs in a worktree nested in
  *    another checkout's `.claude/worktrees/` whose `.claude/` differs from that checkout's: the
@@ -22,11 +22,15 @@
  * 3. `tools-check` — one short note when rtk, CodeGraph, Fallow or ripgrep is missing or off the kit's pin
  *    (tools.json), or the kit launcher is missing or out of date, offering `/core:kit-tools`;
  *    probed at most once a day. A `kit` the launcher did not write is named once per version.
+ * 3a. `codegraph-offer` — one line when the `codegraph` CLI is on PATH and neither the main checkout
+ *    nor this one has an index (`codegraphOfferNote`), so a repo created after `kit tools` ran is
+ *    offered one (#98); not on a compaction or a resume. The linked worktree's own hook in the
+ *    session plugin says nothing then, so the line comes once.
  *
  * hooks.json runs it twice, `session-start.mjs rules` (duties 0 and 1) and `session-start.mjs checks`
- * (duties 1a, 2 and 3): Claude Code caps each hook's output on its own (docs/spikes.md S10), so the
- * rules keep the whole budget and a long update notice cannot push them past the cap. With no
- * argument it does all five.
+ * (duties 1a, 2, 3 and 3a): Claude Code caps each hook's output on its own (docs/spikes.md S10), so
+ * the rules keep the whole budget and a long update notice cannot push them past the cap. With no
+ * argument it does them all.
  *
  * Never blocks the session: every failure goes to stderr and the hook exits 0.
  */
@@ -34,8 +38,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDirectRun, projectRoot, readHookInput } from "../lib/hook-utils.mjs";
-import { hookOff, readKit } from "../lib/kit-config.mjs";
-import { cachedToolsNote, toolsCacheFile } from "../src/tools.mjs";
+import { checkoutRoot, hookOff, readKit } from "../lib/kit-config.mjs";
+import { cachedToolsNote, codegraphOfferNote, toolsCacheFile } from "../src/tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile, offerNewPlugins, updateCommands } from "../src/update-check.mjs";
 import { worktreeSettingsNote } from "../lib/worktree-settings.mjs";
 import { pluginFitNote } from "../src/plugin-fit.mjs";
@@ -166,6 +170,14 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } 
       print(cachedToolsNote({ cacheFile: toolsCacheFile(defaultCacheFile()) }));
     } catch (error) {
       console.error(`core tools-check: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  // Once per session: not again after a compaction or on a resume, which the session already heard.
+  if (checks && input?.source !== "compact" && input?.source !== "resume") {
+    try {
+      print(codegraphOfferNote({ checkout: checkoutRoot(input?.cwd) ?? checkoutRoot(root) }));
+    } catch (error) {
+      console.error(`core codegraph-offer: ${error instanceof Error ? error.message : error}`);
     }
   }
 }

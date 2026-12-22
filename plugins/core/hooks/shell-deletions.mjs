@@ -19,13 +19,18 @@
  * that writes it (the session plugin, which depends on core, has no copy of its own).
  *
  * At PreToolUse the dispatcher `shell-pre.mjs` calls `run()` in-process before the CodeGraph sync,
- * so the `pre` snapshot precedes anything the call does; PostToolUse runs this file directly.
+ * so the `pre` snapshot precedes anything the call does; PostToolUse runs this file directly, as an
+ * `async` hook (hooks.json): it decides nothing and prints nothing, so no shell call waits on its
+ * process (about 30 ms, ledger on or off). The `post` snapshot may then be taken a moment after a
+ * following call has started; a deletion that call makes is still this session's, which is all
+ * the ledger credits. Claude Code documents `async` for command hooks; that the PostToolUse entry
+ * runs in the background is not observed here.
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { SHELL_TOOLS, isDirectRun, readHookInput, shellDeletionsLog } from "../lib/hook-utils.mjs";
-import { hookOff, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
+import { checkoutRoot, hookOff, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
 import { shellWriteTargets } from "../lib/shell-edits.mjs";
 
 export { shellDeletionsLog };
@@ -44,9 +49,8 @@ const PHASES = { PreToolUse: "pre", PostToolUse: "post" };
  * @returns {string[] | null}
  */
 function deletedTracked(cwd) {
-  const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" });
-  if (top.status !== 0) return null;
-  const root = top.stdout.trim();
+  const root = checkoutRoot(cwd);
+  if (root === null) return null;
   const status = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=no"], {
     cwd: root,
     encoding: "utf8",

@@ -8,6 +8,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import {
   EDIT_TOOLS,
   SHELL_TOOLS,
+  gitDirs,
   gitDirtyFiles,
   isInCheckout,
   projectRoot,
@@ -70,13 +71,8 @@ export const HOST_SLACK_MS = 5 * 60_000;
 
 /** Whether `root` is a linked worktree: its git dir is not the common one. */
 function isLinkedWorktree(root) {
-  const out = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], {
-    cwd: root,
-    encoding: "utf8",
-  });
-  if (out.status !== 0) return false;
-  const [gitDir, common] = out.stdout.trim().split("\n");
-  return Boolean(gitDir && common) && resolve(gitDir) !== resolve(common);
+  const dirs = gitDirs(root);
+  return Boolean(dirs) && resolve(dirs.gitDir) !== resolve(dirs.commonDir);
 }
 
 /** A cwd inside `root`, as written or as its real path (a transcript may name it through a symlink). */
@@ -199,8 +195,8 @@ export function worktreeHost({ transcriptPath, sessionId, root, startedAt, ended
  * Null outside git. @param {string} root
  */
 function hostNotesDir(root) {
-  const out = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-dir"], { cwd: root, encoding: "utf8" });
-  return out.status === 0 && out.stdout.trim() ? join(out.stdout.trim(), "agent-kit", "hosted") : null;
+  const gitDir = gitDirs(root)?.gitDir;
+  return gitDir ? join(gitDir, "agent-kit", "hosted") : null;
 }
 
 const SESSION_ID = /^[0-9A-Za-z-]+$/;

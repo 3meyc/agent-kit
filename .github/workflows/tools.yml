@@ -39,10 +39,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # Release assets (rtk, ripgrep) go to ~/.local/bin when no copy is on PATH yet.
+      # Release assets (rtk, ripgrep, gitleaks) go to ~/.local/bin when no copy is on PATH yet; cargo
+      # (mergiraf) puts its binaries in ~/.cargo/bin, which the runner images already have on PATH.
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install through npx, as docs/using.md gives it
-        run: npx --yes npm@11 exec --yes -- "github:${{ github.repository }}#${{ github.sha }}" tools --yes --no-index
+        run: npx --yes npm@11 exec --yes -- "github:${{ github.repository }}#${{ github.sha }}" tools --yes --no-index --no-mergiraf
       - name: Every tool is at its pin
         run: |
           off="$(npx --yes npm@11 exec --yes -- "github:${{ github.repository }}#${{ github.sha }}" tools --check)"
@@ -51,3 +52,5 @@ jobs:
           codegraph --version
           fallow --version
           rg --version
+          gitleaks version
+          mergiraf --version
