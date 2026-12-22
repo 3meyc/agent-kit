@@ -12,7 +12,8 @@ import { firstPipeStage, pipeHint, run as runRtk } from "../plugins/core/hooks/r
 import { gitActions, gitleaksArgs, run as runSecretScan } from "../plugins/core/hooks/secret-scan.mjs";
 import { shellCommandWords, shellWriteTargets } from "../plugins/core/lib/shell-edits.mjs";
 
-const scratch = realpathSync(mkdtempSync(join(tmpdir(), "agent-kit-shell-guard-")));
+// Native: it expands a Windows 8.3 temp path (RUNNER~1) as the hooks' checkout lookup does.
+const scratch = realpathSync.native(mkdtempSync(join(tmpdir(), "agent-kit-shell-guard-")));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 function gitRepo(name, files = {}) {
