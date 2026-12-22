@@ -4,6 +4,13 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+What a project that updates should know first (each is told in full below):
+
+1. **Sub-sessions are refused where they were warned.** In a project that lists `kit.json` `parentFiles`, a sub-session's edit or commit of such a file now stops; the user's word lets a path through with `worktree-flow allow <glob>`, or one commit with `--allow-parent-file` (#90).
+2. **`worktree-flow regenerate` exits 1 when it leaves a conflict**, and under `--dry-run` when it would, so a script that calls it may now stop there (#93).
+3. **`forge-ci proof` stops with "could not read kit.json" (exit 8)** when that file does not parse, in every project, with or without a `ciProof`.
+4. **New, optional: `kit.json` `ciProof`** names the line each CI job prints when its gate passed. Write the whole passing line, anchored (`^Quality gate passed$`); without it nothing changes (#92).
+
 - session: what the closing commands repeated is written once, in `references/closing.md`: who counts as a child session, landing, the push, the CI wait, the issue close list, the triage, the backlog file's format, starting follow-up sessions and Working together. `/close-out`, `/close-siblings`, `/backlog` and `/ui-fixes` print the sections they follow when they load (`scripts/session-ref.mjs`) and cite them by name; no command cites another by section number any more. `close-out.md` drops from 476 to 283 lines, `close-siblings.md` from 202 to 185 and `backlog.md` from 205 to 67; `/close-siblings` no longer sends the agent into `/close-out` and `/backlog` for half its steps. Behaviour is unchanged.
 - session: Working together has no fixed number of items. The cap "at most two, `W1` and `W2`" worked as a quota: close-out after close-out showed exactly two, padding one real point with a weaker one and cutting a third. Claude now gives as many points as the session really has, `W1` … `Wn`, or none, and a point that would fit any session is not an item (#95).
 - session, core: a follow-up session that builds from an agreed spec or plan (a triage's `do now: fresh` row, `/backlog pick`, `/ui-fixes`) starts on `kit.json` `closeOut.sessionModel` at `closeOut.sessionEffort`, by default Opus at high effort, instead of inheriting the parent's model and effort; its brief opens by naming them, so its first reply says so. A session that designs or decides (one that opens with `/sdlc:intent`) keeps the parent's model, and since a fork always runs on it, the triage marks a `fork` row `(this model)` and proposes `fresh` for a row that should run cheaper (#96).
