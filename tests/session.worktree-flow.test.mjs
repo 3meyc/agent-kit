@@ -1798,12 +1798,14 @@ describe("worktree-flow remove with an uncommitted ledger record", () => {
 
 describe("a kit.json that does not parse (#119)", () => {
   it("stops worktree-flow and git-commit-session with a named error, and session-ledger's commands", () => {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-broken-kit-")));
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "worktree-flow-broken-kit-")));
     try {
       spawnSync("git", ["init", "-q", "-b", "dev", dir]);
       writeFileSync(join(dir, "kit.json"), '{ "baseBranch": "main", }');
-      const run = (script, ...args) => spawnSync(process.execPath, [join(SCRIPTS, script), ...args], { cwd: dir, encoding: "utf8", input: "" });
-      for (const [script, ...args] of [["worktree-flow.mjs", "land"], ["git-commit-session.mjs", "--worktree"], ["session-ledger.mjs", "--done", "abcd1234", "1"]]) {
+      // No session id from the environment: CI has none, and git-commit-session would refuse the usage first.
+      const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "" };
+      const run = (script, ...args) => spawnSync(process.execPath, [join(SCRIPTS, script), ...args], { cwd: dir, encoding: "utf8", input: "", env });
+      for (const [script, ...args] of [["worktree-flow.mjs", "land"], ["git-commit-session.mjs", "--session", "0123abcd", "--worktree"], ["session-ledger.mjs", "--done", "abcd1234", "1"]]) {
         const result = run(script, ...args);
         expect(result.status).toBe(1);
         expect(result.stderr).toMatch(/kit\.json does not parse \(.+\): fix it first, this command does not run on defaults/);
@@ -1831,7 +1833,8 @@ describe("land and the base checkout's dependencies (#126)", () => {
   });
 
   it("prints the hint after a real landing that changed the lockfile, and installs nothing", () => {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-land-deps-")));
+    // Native: it expands a Windows 8.3 temp path (RUNNER~1) the way git prints a worktree's path.
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "worktree-flow-land-deps-")));
     const git = (cwd, ...args) => spawnSync("git", ["-c", "commit.gpgsign=false", "-c", "user.email=t@example.com", "-c", "user.name=t", ...args], { cwd, encoding: "utf8" });
     try {
       const main = join(dir, "main");
