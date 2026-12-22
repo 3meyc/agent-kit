@@ -302,7 +302,7 @@ describe("commands", () => {
     assert.match(text, /^Evolution pages in docs\/evolution, counting from stable:/);
     assert.match(text, /process-evolution\.md v1\.0\.0, .*; unchanged since stable; check passed/);
     assert.match(text, /1\.1\. 2026-11-05 `feat\(app\): first screen` — \.claude\/rules\/x\.md/);
-    assert.match(text, /Its candidates are the CHANGELOG\.md `## Unreleased` lines \(3 below\)/);
+    assert.match(text, /Its candidates are the 1 CHANGELOG\.md `## Unreleased` line listed under 3\. below, not the commits\./);
     assert.match(text, /3\. CHANGELOG\.md `## Unreleased`: 1 line, the triaged list for this release/);
     assert.match(text, /3\.1\. app: the first screen\./);
     writeFileSync(join(repo, "CHANGELOG.md"), "# C\n\n## [Unreleased]\n\n### Added\n\n- app: the first screen.\n");

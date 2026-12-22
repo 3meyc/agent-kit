@@ -671,7 +671,7 @@ describe("on GitHub", () => {
     test("a kit.json that does not parse, or a ciProof entry that is not a pattern, could not check: exit 8, named", async () => {
       const broken = await proof('{ "project": "k", "ciProof": { "gate": "never printed" }, }', { "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }] });
       assert.equal(broken.code, EXIT.gateUnchecked);
-      assert.match(broken.out, /could not check: kit\.json: /);
+      assert.match(broken.out, /could not check: kit\.json does not parse \(/);
       // Z6: the verdict says what failed, for a project with or without a ciProof.
       assert.match(broken.out, /proof for \w{7}: could not read kit\.json \(/);
       // Z4a, Z4b: a pattern that matches an empty line, and an empty job name, prove nothing.

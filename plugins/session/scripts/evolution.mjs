@@ -658,7 +658,8 @@ export function cmdStatus(root, kit, args, print = console.log) {
     const touched = base ? (spawnSync("git", ["diff", "--quiet", base, "--", rel], { cwd: root }).status === 0 ? `; unchanged since ${base}` : `; changed since ${base}`) : "";
     print(`${n}. ${name} v${page.version ?? "?"}, last verified ${page.lastVerified ?? "never"}, ${page.sourcesRows ?? 0} Sources rows${mirrorText}${touched}; ${summary(findings)}`);
     if (kind === "features" && items.length > 0) {
-      print(`   Its candidates are the ${changelog} \`## Unreleased\` lines (${itemsAt} below), not the commits.`);
+      // The count is of the lines listed under item `itemsAt`, which is a section number (#117).
+      print(`   Its candidates are the ${items.length} ${changelog} \`## Unreleased\` line${items.length === 1 ? "" : "s"} listed under ${itemsAt}. below, not the commits.`);
       return;
     }
     const verified = page.lastVerified && ISO_DATE.test(page.lastVerified) ? page.lastVerified : undefined;
