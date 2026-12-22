@@ -60,7 +60,7 @@ three lists names them, `Not run, yours to check: <check>; <check>`, and nothing
 done, as before.
 
 **Children's follow-ups.** A child with an open parent leaves its follow-ups to that parent (§ 3),
-so the parent reads them. In the desktop app, `list_sessions` with
+so the parent reads them; one whose brief says `owned by you` triaged its own, and is skipped here. In the desktop app, `list_sessions` with
 `linked: true`, `include_archived: true` lists the sessions this one started, and the record of
 each that landed is `grep -l "^branch: <its branch>$" <ledger>/*.md` (on the base now). Every open
 item in that record's `## Next` (apart from `mark done:` and `for the parent:` items, which are
@@ -110,7 +110,8 @@ in every sub-session (the sdlc workflow's Project bindings, Sub-session):
    edit to a parent-owned file and a commit of one is refused (exit 10), so such an edit made
    through the shell is undone before the commit and listed. Only the user's word lets one through
    (`worktree-flow allow <glob>`).
-2. **In a session with no parent** they run here, before landing: each step
+2. **In a session with no parent**, or a top-level one (Child or top-level), they run here,
+   before landing: each step
    `preflight status --scope main` shows with commits since its last run (`preflight run <id>`
    when it has a command, else what its description says, then `preflight done <id>`), against
    `git merge-base HEAD <base>`. Their fixes are committed through `/git commit` like any other.
@@ -140,7 +141,8 @@ touched there is flagged too, besides the committed conflicts `worktree-flow con
    Commit only on the user's word: the close-out question below (§ 5) carries it, so one answer
    commits and lands, never a commit question followed by a landing question.
 2. Land by Landing: bring the base in when the landing preview above says it has commits this
-   branch lacks, run the checks on the branch as it will land, then `worktree-flow land`. A
+   branch lacks, run the checks on the branch as it will land, CI on the branch when Landing step
+   5 applies, then `worktree-flow land`. A
    session whose brief names another session as the owner of its landing, and whose work holds
    scope `added after the brief` (Follow-up sessions, item 5), commits but does not land: its
    resume names that scope, and the owning session checks it before it lands.
@@ -155,8 +157,8 @@ touched there is flagged too, besides the committed conflicts `worktree-flow con
    `list_sessions` with `linked: true` lists the sessions this one started,
    and a child the user started that has not landed, working or waiting on the user, or one that
    landed on the base after this session's push (`git log origin/<base>..<base>` lists commits),
-   is owed this session's push and CI wait.
-   Name it in the resume and let the user decide; a click on "Land, push, archive" covers this
+   is owed this session's push and CI wait; one whose brief says `owned by you` owes and is owed
+   nothing (Follow-up sessions, item 7). Name it in the resume and let the user decide; a click on "Land, push, archive" covers this
    session's own push, not the children's. A session § 3 started after this landing does not hold
    the archive: it was cut from the landed base and owes this session nothing; once this session
    is archived it finds its parent archived and pushes itself (Child or top-level). Neither does a proposal
@@ -196,7 +198,8 @@ refuses anything unmerged or dirty. Never remove one marked `·`.
 **This session's branch on origin.** When this branch was pushed, nothing else deletes it there.
 Before § 5, `worktree-flow stale-remote --landing <this branch>` says whether it will be stale
 once landed and pushed, or why it is kept (unmerged commits, checked out in another worktree, a
-protected name). When it will be stale, § 5's push button also deletes it. After § 2 step 3's push,
+protected name). When it will be stale, or Landing step 5 will push it for its CI run, § 5's push
+button also deletes it. After § 2 step 3's push,
 run the listing again without `--landing`; only when it still says stale,
 `git push origin --delete <this branch>`, one visible command, never forced. A button without a
 push deletes nothing here; a branch the listing kept stays, its reason in the resume.
@@ -208,7 +211,9 @@ recap is the three bucket counts and the land state; the ask is the one decision
 done empty the first button is "Land, push, archive" (message: land on `<base>`, push `<base>`,
 wait for its CI run, then archive this session) and the second "Land only". In a child session
 (Child or top-level) the first is "Land and archive" (message: land on `<base>`, then archive this
-session; the parent pushes and waits for the CI run); with Not done items, the first button
+session; the parent pushes and waits for the CI run). When Landing step 5 applies, the landing
+button's message opens with "push this branch (with a draft pull request to `<base>` when its push
+alone starts no run), wait for its CI run, land only on green"; with Not done items, the first button
 continues the work and the second lands anyway. A session that **does not own its landing and
 holds scope `added after the brief`** (§ 2 step 2) offers no landing button: the first is "Commit
 and hand back" (message: commit the session files, with the record's `## Next` holding

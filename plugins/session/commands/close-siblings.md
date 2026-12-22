@@ -34,7 +34,10 @@ Nothing is merged into this branch, landed, pushed or archived.
    already landed is read from git, never from its note or an archive notice (a session archived
    while it asked about landing may have landed seconds before): `git log <base>`,
    `git reflog <base>`, whether `refs/heads/<branch>` still exists, and
-   `git merge-base --is-ancestor <branch> <base>`.
+   `git merge-base --is-ancestor <branch> <base>`. One whose brief says `owned by you` lands,
+   pushes and closes its issues itself: its row says from git whether it landed, and it is not
+   reviewed, merged, re-checked, triaged (step 5) or archived (§ 5) here (Follow-up sessions,
+   item 7).
 3. Per branch: `git log --oneline HEAD..refs/heads/<branch>`, and which branches already contain
    HEAD or each other (`git merge-base --is-ancestor`). Merge only the outermost branch; the ones it
    contains come along.
@@ -117,9 +120,9 @@ stops § 4: report it with its output.
 
 ## 4. Land on the base
 
-1. `worktree-flow land --dry-run`, then Landing steps 1 and 5: bring the base in when it has
-   commits this branch lacks (run § 3's checks again after it, and dry-run again), then
-   `worktree-flow land`.
+1. `worktree-flow land --dry-run`, then Landing steps 1, 5 and 6: bring the base in when it has
+   commits this branch lacks (run § 3's checks again after it, and dry-run again), CI on this
+   branch when that step applies, then `worktree-flow land`.
 2. Push by Push, only when the user's answer said push; never the sub-session branches. Then, in
    a top-level session (Child or top-level), close the close list (Close list) and wait for the CI
    run (CI wait): the sub-sessions skipped that wait, so this run is the CI proof for their work
@@ -161,7 +164,9 @@ Then the same branches on `origin`, which nothing else deletes:
 Before § 4, end the turn with `wrap_up` (or one closing question outside the app):
 the recap is the review table's counts and the check result; the ask is the one decision left,
 with the buttons "Land, push, archive" (push, then wait for the CI run, § 4 step 2) and "Land and
-archive" (no push); a child session offers only the second. When § 5's listing names stale
+archive" (no push); a child session offers only the second. When Landing step 5 applies (§ 4),
+each landing button's message opens with "push this branch (with a draft pull request to
+`<base>` when its push alone starts no run), wait for its CI run, land only on green". When § 5's listing names stale
 remote branches, the recap names them and each button's message ends with "delete the stale
 remote branches <b1> <b2> …", so the same click covers them. The triage table (§ 1 step 5) rides
 on the buttons the same way: each message says "with the proposed lanes and verdicts", and the

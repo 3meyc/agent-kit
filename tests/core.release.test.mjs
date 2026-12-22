@@ -5,7 +5,21 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { cutChangelog, cutTable, ordinalNumber, ordinalWord, parseReleaseArgs, runRelease } from "../plugins/core/src/release.mjs";
+import { cutChangelog, cutTable, ordinalNumber, ordinalWord, parseReleaseArgs, releaseDirt, runRelease } from "../plugins/core/src/release.mjs";
+
+describe("releaseDirt", () => {
+  const kit = { paths: { ledger: ".claude/ledger" } };
+  it("parts the kit's hook files from real dirt, a rename's source skipped, a tracked .codegraph file kept", () => {
+    const z = [" M .claude/ledger/INDEX.md", "?? .codegraph/codegraph.db", " M .codegraph/codegraph.db-wal", "R  new.md", "old.md", " R moved.md", "src.md", "?? notes.md", ""].join("\0");
+    assert.deepEqual(releaseDirt(z, kit), {
+      dirty: [".codegraph/codegraph.db-wal", "new.md", "moved.md", "notes.md"],
+      kitOnly: [".claude/ledger/INDEX.md", ".codegraph/codegraph.db"],
+    });
+    // A staged or deleted index is someone's work, not the hook's.
+    assert.deepEqual(releaseDirt("M  .claude/ledger/INDEX.md\0 D .claude/ledger/INDEX.md\0", kit).kitOnly, []);
+    assert.deepEqual(releaseDirt("", kit), { dirty: [], kitOnly: [] });
+  });
+});
 
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "agent-kit-release-")));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -226,6 +240,14 @@ describe("kit release", () => {
     write(dir, { "stray.txt": "x" });
     assert.match(release(dir, ["--yes"]).out, /uncommitted or untracked files/);
     rmSync(join(dir, "stray.txt"));
+
+    // #121: what only the kit's hooks write blocks nothing, and is named.
+    write(dir, { ".claude/ledger/INDEX.md": "# Session ledger\n", ".codegraph/codegraph.db": "db" });
+    const kitOnly = release(dir);
+    assert.doesNotMatch(kitOnly.out, /uncommitted or untracked files/);
+    assert.match(kitOnly.out, /left out \(written by the kit's hooks\): \.claude\/ledger\/INDEX\.md, \.codegraph\/codegraph\.db/);
+    rmSync(join(dir, ".claude"), { recursive: true });
+    rmSync(join(dir, ".codegraph"), { recursive: true });
 
     git(dir, "switch", "-q", "-c", "topic");
     assert.match(release(dir).out, /on topic, not main/);

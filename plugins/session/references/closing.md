@@ -23,13 +23,15 @@ It is **top-level** instead, for pushing, the CI wait and the question's buttons
    no session) — a card the user started after its proposer was archived, or a parent archived
    since. Its base is then an integration branch, not a `claude/*` one;
 2. **its parent works in another repository**: that parent cannot merge this branch;
-3. **a parent's close-out started it** (Follow-up sessions), as its brief says: that close-out is
-   over, so the parent will never push for it, whether or not the user archived it.
+3. **its brief says `owned by you`** (Follow-up sessions, item 5): a close-out's follow-up, or a
+   session started to build that owns its item to the end. It lands, pushes, waits for CI and
+   closes its issues itself, on the user's word given in it; the parent never pushes for it.
 
 Once this says child, record it with `worktree-flow role child`, so the kit's scripts see it too
 (`preflight` reminders, `session-ledger --done`, the `parent-files-guard` hook and the commit's
 refusal of a parent-owned file; without a
-record they take a `claude/*` base as the sign).
+record they take a `claude/*` base as the sign); a top-level session on a `claude/*` base records
+`worktree-flow role main`.
 
 ## Landing
 
@@ -79,7 +81,16 @@ Stop; `land` and `remove` name it, with the way out.
    introduced is fixed and committed first; one it did not (the base already fails) is named in the
    report. Either stops the landing until fixed or the user says land anyway; a step not run is
    reported as such.
-5. **Land.** `worktree-flow land` — a fast-forward of the base, nothing else. It refuses when the
+5. **CI on the branch**, for a session that owns its landing as a sub-session (Child or
+   top-level, item 3) onto a base that is no session's branch (not `claude/*`), in a repository
+   with CI: the branch's own run comes first, so the base is never where its work first runs off
+   this machine. On the user's word for that push (the close-out answer carries it):
+   `git push -u origin <branch>`, plus a draft pull request to `<base>` when a push of the branch
+   alone starts no run (the workflows' triggers say); then `forge-ci proof <branch>` (CI wait,
+   items 1–2). Land only on green; red is fixed here and pushed again; any other exit is reported
+   as CI wait item 3 says and the user decides. A base that moved during the wait is merged in
+   (step 1) and this step runs again.
+6. **Land.** `worktree-flow land` — a fast-forward of the base, nothing else. It refuses when the
    checkout holding the base has an uncommitted edit in a file the landing changes: report that
    file; the user settles that checkout.
 
@@ -278,7 +289,7 @@ archive drops it. The user settles the lanes and verdicts before anything is car
 7. **Commit** the backlog and the records through `/git commit`. A `<sdlc>/backlog.md merge=union`
    line in `.gitattributes` is deleted in that commit (and `.gitattributes` itself when the line
    was all it held): a union merge brings removed rows back.
-8. **In a sub-session with an open parent** (Child or top-level) the lanes run in its own
+8. **In a child session with an open parent** (Child or top-level) the lanes run in its own
    `/close-out`, while it still has the context, with three limits. Do now is `here` only: a row
    too big for that is a Decide row. A `log: backlog` row is not written (the backlog is the
    parent's file): it goes to the record's `## Next` as
@@ -382,12 +393,14 @@ carried would be gone from both the inbox and the backlog. A child session with 
    Every sub-session brief says who lands its branch, this session or its parent when notified, so
    a finished branch never waits on a question the user may archive away.
 5. **Who owns the landing, and what comes back.** Every sub-session brief, the ones `/backlog
-   pick` and `/ui-fixes` write included, carries three lines after its opening lines:
+   pick` and `/ui-fixes` write included, carries these lines after its opening lines:
    1. `Lands on <branch>, owned by <session>.` The branch the work lands on, and the session that
       owns it, linked by its id: the one that merges the work or keeps that branch as its
       integration branch, which may be a sibling of the starter rather than the starter itself.
-      `owned by you` when the sub-session lands and pushes it itself (a close-out's follow-up:
-      Child or top-level, item 3).
+      `owned by you` when the sub-session lands and pushes it itself (Child or top-level, item 3):
+      always for a close-out's follow-up, and the default for a session started to build (this
+      section, item 3). The starter owns the landing only when it integrates the work itself:
+      several siblings through `/close-siblings`, and every `/ui-fixes` session.
    2. `Back to <session>, not decided here: <the choices this brief leaves open>; and any scope
       the user adds to you directly after this brief.` What returns to the owning session: a
       choice the brief leaves open (an approach, a default, a contract, a name the public sees), a
@@ -401,6 +414,14 @@ carried would be gone from both the inbox and the backlog. A child session with 
       approval. Unverified: the app may hold a cross-session message for the receiving user's
       approval when the two sessions run in different permission modes, as its tool description
       says; no brief wording removes that.
+   4. `Keep your task list current: advance it with each step, and tick it off before you end a
+      turn that leaves a check running.` The list is how the user follows a sub-session without
+      reading it.
+   5. `Before you report, prove the result on real inputs (the real command, file or repository),
+      not only on fixtures you wrote; name what you could not prove.` An author's own fixtures
+      hide what the author did not think of.
+   6. With `owned by you` on a base that is no session's branch: `Before landing, run CI on your
+      branch (your close-out's landing says how), on the user's word given here for that push.`
    Scope the user adds inside a sub-session after its brief, by talking to it directly, is the
    user's word, so it is done; but the sub-session's report and record name it as
    `added after the brief: <what>`, and it comes back to the owning session for a fresh check
@@ -410,6 +431,16 @@ carried would be gone from both the inbox and the backlog. A child session with 
    `owned by you` nothing returns: the user's word in that session decides.
 6. **Three per close-out at most**: when the triage proposes more, it proposes them as fewer
    sessions with several rows each (one charter, `F2, F5`) instead, and says so in the table.
+7. **The starter's part.** A sub-session that owns its item answers to the user in its own
+   session. Its starter relays one line per event (started, blocked, landed, CI green or red) and
+   never re-runs its checks, re-reads its diff or re-tells its report; it neither holds its archive
+   for it nor triages its record (the sub-session's own close-out does). A wave of sub-sessions
+   gets at most one full independent review, the starter's, on the wave's landed diff before the
+   release that carries it (a read-only agent given the diff and the issues, not the authors'
+   conclusions; an item's own `/sdlc:finish` verifier does not count), and one narrow re-check of
+   what that review found. The user's word for a
+   push, a landing or another irreversible step is given in the session that does it, never passed
+   on by another (item 5.3).
 
 ## Working together
 

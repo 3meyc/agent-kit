@@ -3,7 +3,8 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [dev, main]
+    # Session branches too: a sub-session proves its branch with a plain push before it lands.
+    branches: [dev, main, "claude/**"]
 
 permissions:
   contents: read
