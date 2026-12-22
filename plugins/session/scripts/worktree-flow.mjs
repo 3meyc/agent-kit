@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -1412,11 +1413,11 @@ function integrateOne(dir, branch, kit, quiet) {
 /**
  * Git options for every step in the integration tree: no hook runs there, post-checkout and
  * post-merge included, since the tree is never worked in or shared (K8); hooks are looked up in
- * `empty`, a folder that holds none, which behaves the same on every OS (N7). Without signing, for
- * the same reason. @param {string} empty
+ * `missing`, a folder nobody makes, so git finds none on any OS and nothing is left behind when
+ * the run is interrupted (N7, #121). Without signing, for the same reason. @param {string} missing
  */
-function noHooks(empty) {
-  return ["-c", `core.hooksPath=${empty}`, "-c", "commit.gpgsign=false"];
+function noHooks(missing) {
+  return ["-c", `core.hooksPath=${missing}`, "-c", "commit.gpgsign=false"];
 }
 
 /** How long one git merge or commit in the integration tree may take. */
@@ -1439,10 +1440,7 @@ function cmdIntegrate({ args, values, cwd }) {
   const missing = branches.filter((branch) => !gitOut(["rev-parse", "--verify", "--quiet", `${branch}^{commit}`], cwd));
   if (missing.length) fail(`no branch or commit ${missing.join(", ")}`);
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "agent-kit-integrate-")));
-  // Gone before every exit below: nothing reads it after this run.
-  const empty = mkdtempSync(join(tmpdir(), "agent-kit-no-hooks-"));
-  const quiet = noHooks(empty);
-  process.on("exit", () => rmSync(empty, { recursive: true, force: true }));
+  const quiet = noHooks(join(tmpdir(), `agent-kit-no-hooks-${randomUUID()}`));
   const added = git([...quiet, "worktree", "add", "--detach", dir, start], cwd);
   if (!added.ok) {
     rmSync(dir, { recursive: true, force: true });

@@ -54,7 +54,7 @@ sub-session, where they repeat on overlapping diffs and conflict at the merge.
 | 6 | A conflict in a generated file, in `<paths.sdlc>/backlog.md` or in the ledger's `INDEX.md` | `worktree-flow regenerate` merges the backlog by its rows, rebuilds the files a `kit.json` `regenerate` rule names, and rebuilds the index from the merged records | The same, when merging the sub-sessions |
 | 6a | Files the kit's own hooks write: the ledger's `INDEX.md` when it is what the generator writes now (ignoring only the `uncommitted` flag git computes) or, stale since, the very text it last wrote, untouched (a hash in the worktree's git folder; `session-ledger --index --check` says which), and CodeGraph's own untracked files in `.codegraph/` (named one by one; anything else there, and an edited or staged index, is work, which `land` names) | Never the session's work: `worktree-flow` does not count them as uncommitted, so they block no landing, and the commit's `--refresh` rewrites an untouched index after a record changes. `INDEX.md` is generated: the Stop hook rewrites it at every Stop, an edit included; between Stops, `remove`, `land` and the refresh never write over an edit made since the last Stop, they name it; and `remove` first checks what git would refuse (a locked worktree, a checked-out submodule or nested repository, a file in `.codegraph/` CodeGraph does not write) and clears nothing then; otherwise it clears them, prints `cleared: …`, and runs `git worktree remove` without `--force`; `git-commit-session --worktree` or a folder leaves them out unless named exactly, and prints `left out (kit-written): …`; the ledger never claims them; `conflicts` does not predict a conflict on the index, which `regenerate` rebuilds | The same |
 | 7 | A follow-up found along the way | No session card mid-task; at its close-out it does the Do now rows that fit and opens the Log rows' issues, and only the Decide rows go to its record's `## Next` with their What and `— why:` | `/close-siblings` decides them in its review, against the main session's charter (Triage): Keep, Open, Defer to `<paths.sdlc>/backlog.md`, or Drop |
-| 8 | Landing its branch | Its brief says who lands it (the sub-session at its `/close-out`, or the parent when notified) with a line `Lands on <branch>, owned by <session>`, and which decisions go back to that session. It reports to that session with a message when done or blocked, without asking the user first, and the parent messages its sub-sessions the same way; every other action still needs the user's word. Scope the user adds to it directly after the brief is named in its report as `added after the brief` and is not landed by it: the owning session checks it first | Whether a branch landed is read from git (`git log <base>`, `git reflog <base>`, the branch's existence, `git merge-base --is-ancestor`), never from a session's note or an archive notice |
+| 8 | Landing its branch | Its brief says who lands it (the sub-session at its `/close-out`, the default for a build session, which then runs CI on its branch first, pushes and closes its issues itself; or the parent when notified, when it integrates several siblings) with a line `Lands on <branch>, owned by <session>`, and which decisions go back to that session. Its brief also asks it to keep its task list current and to prove its result on real inputs before it reports. It reports to that session with a message when done or blocked, without asking the user first, and the parent messages its sub-sessions the same way; every other action still needs the user's word. Scope the user adds to it directly after the brief is named in its report as `added after the brief` and is not landed by it: the owning session checks it first | Whether a branch landed is read from git (`git log <base>`, `git reflog <base>`, the branch's existence, `git merge-base --is-ancestor`), never from a session's note or an archive notice |
 | 9 | Starting a sub-session into a worktree | Starts none while its parent is open | `worktree-flow process-gate` first. A worktree session reads the `.claude/` of the checkout its worktree sits in, not its branch's, so a process change (settings, skills, agents, commands, rules, MCP config, `CLAUDE.md`, `kit.json`) not yet in that checkout's working tree reaches no sub-session. Exit 1 names the files; none starts until the change lands there or the user says otherwise |
 
 Whether this is a sub-session is the desktop app's answer (Child or top-level, in the shared
@@ -131,6 +131,35 @@ flowchart TD
    `worktree-flow conflicts`), since a branch cut while `.gitattributes` still said
    `merge=union` would otherwise bring picked rows back (#56); `conflicts` names such a line
    until `/backlog` deletes it.
+
+## Known limits
+
+Kept on purpose, each with its reason (#93, #121):
+
+1. **The parent-files guard reads paths, not intent.** A sub-session that edits the main
+   checkout's guarded file by its absolute path passes it. That edit sits in another checkout, so
+   it never lands with the sub-session's branch, and `worktree-flow land` refuses while the
+   checkout holding the base has an uncommitted edit in a file the landing changes.
+2. **A stood-for CI proof covers what it names.** When the pushed commit has no run of its own,
+   `forge-ci proof` reads the runs of its branch's newest commit and exits 0 when they are green,
+   even when that commit lists fewer workflows: path and branch filters make the expected set
+   unknowable from the forge. The verdict names the workflows it covers; green means those only.
+3. **An interrupted `worktree-flow integrate`** (Ctrl-C mid-merge) may leave its throwaway tree
+   half made: `worktree-flow integrate --clean <path>` removes it once it carries its mark, else
+   delete the folder and run `git worktree prune`. No empty hooks folder is left: hooks are looked
+   up in a folder nobody makes.
+4. **One ledger index stamp per git folder** (each worktree has its own). Two ledgers in one
+   checkout share it, so an untouched but stale index of the other reads as edited: a landing
+   stops and names it, with the way out, rather than writing over an edit.
+5. **`ciProof` evidence.** A runner's set-up lines can match a loose pattern, which an anchored
+   whole-line pattern settles; colour stripping in step output and the GitLab log read have no
+   live evidence yet (unverified).
+6. **The ledger's `INDEX.md` stays tracked** where a project tracks it: sessions leave it out of
+   their commits, a merge that conflicts on it stages it rebuilt from the merged records
+   (`worktree-flow regenerate`), and `kit release` leaves an unstaged rewrite of it out of its
+   clean-tree check. No merge driver: it would need an install in every clone, and the rebuild
+   already settles the conflict. Not untracked either: an older branch that still commits it would
+   meet an untracked base in a modify/delete conflict that the rebuild does not settle.
 
 ## Hook ids
 

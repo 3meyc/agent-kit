@@ -35,7 +35,8 @@ Moves rows out of the backlog into one new session, whose charter they become.
    when one needs `/sdlc:intent` first. The `prompt` opens with that item's model line, then
    `First run: worktree-flow adopt <base> — this worktree's base is <base>.`, then the
    `Lands on <base>, owned by <session>.`, `Back to <session>, not decided here: …` and
-   `Report to <session> with a message …` lines of Follow-up sessions item 5, then
+   `Report to <session> with a message …` lines of Follow-up sessions item 5 (`owned by you` for a
+   build session) and the lines after them there, then
    `Charter: B3 <What> (why: <Why>; ledger <Source>), B7 …`, then names the files and what done
    looks like, and closes with `When the work is done, run /close-out (/close-siblings first when
    you started sub-sessions).` A charter of more than three rows asks the new session to write it

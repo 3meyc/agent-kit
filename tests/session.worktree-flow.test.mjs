@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "./session/vitest-compat.mjs";
@@ -1355,17 +1355,18 @@ describe("worktree-flow with a .codegraph/ the repo tracks", () => {
   });
 
   // N5: the way out the guard names must not claim a role git did not record.
-  it("role says so, with exit 1, when git cannot record it", { skip: process.platform === "win32" || process.getuid?.() === 0 }, () => {
+  // A held config lock makes git refuse the write on every OS and as root, where chmod would not (#120).
+  it("role says so, with exit 1, when git cannot record it", () => {
     const repo = join(root, "role-ro");
     spawnSync("git", ["init", "-q", "-b", "claude/ro", repo]);
-    chmodSync(join(repo, ".git"), 0o555);
+    writeFileSync(join(repo, ".git", "config.lock"), "");
     try {
       const result = flow(repo, "role", "main");
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("could not record the role");
       expect(result.stdout).not.toContain("(recorded)");
     } finally {
-      chmodSync(join(repo, ".git"), 0o755);
+      rmSync(join(repo, ".git", "config.lock"));
     }
   });
 
@@ -1511,25 +1512,32 @@ describe("worktree-flow integrate", () => {
     const cleaned = flow(parent, "integrate", "--clean", dir);
     expect(cleaned.status).toBe(0);
     expect(existsSync(dir)).toBe(false);
-    expect(git(parent, "worktree", "list").stdout).not.toContain(dir);
+    // Git for Windows lists paths with forward slashes.
+    expect(git(parent, "worktree", "list").stdout.replace(/\\/g, "/")).not.toContain(dir.replace(/\\/g, "/"));
     expect(refs(parent)).toBe(before);
   });
 
   // J6: the throwaway merges are never shared, so the project's commit hooks do not run on them.
-  it("merges past a commit-msg hook that would reject its messages", { skip: process.platform === "win32" }, () => {
+  // Hooks in plain sh, no grep, paths with forward slashes: Git for Windows runs them through its own sh (#120).
+  it("merges past a commit-msg hook that would reject its messages", () => {
     const parent = join(root, "parent");
     const hooks = join(root, "hooks");
     mkdirSync(hooks, { recursive: true });
-    writeFileSync(join(hooks, "commit-msg"), '#!/bin/sh\ngrep -q "^integrate" "$1" && { echo "no integrate commits" >&2; exit 1; }\nexit 0\n', { mode: 0o755 });
+    writeFileSync(join(hooks, "commit-msg"), '#!/bin/sh\nread -r first < "$1"\ncase "$first" in integrate*) echo "no integrate commits" >&2; exit 1;; esac\nexit 0\n', { mode: 0o755 });
     // K8: post-checkout and post-merge would run inside the throwaway tree too.
     const ran = join(root, "hooks-ran");
-    for (const name of ["post-checkout", "post-merge"]) writeFileSync(join(hooks, name), `#!/bin/sh\necho ${name} >> "${ran}"\n`, { mode: 0o755 });
+    const ranForSh = ran.replace(/\\/g, "/");
+    for (const name of ["post-checkout", "post-merge"]) writeFileSync(join(hooks, name), `#!/bin/sh\necho ${name} >> "${ranForSh}"\n`, { mode: 0o755 });
     git(parent, "config", "core.hooksPath", hooks);
     const emptyHooks = () => readdirSync(tmpdir()).filter((name) => name.startsWith("agent-kit-no-hooks-")).length;
     const before = emptyHooks();
     try {
+      // The control: on this OS the hook does run, and rejects such a message, outside integrate.
+      const control = git(parent, "commit", "--allow-empty", "-q", "-m", "integrate control");
+      expect(control.status).not.toBe(0);
+      expect(control.stderr).toContain("no integrate commits");
       const run = flow(parent, "integrate", "claude/a", "claude/b");
-      // N7: the empty folder that stands in for the hooks is gone with the run.
+      // N7, #121: no folder stands in for the hooks, so none is left behind, interrupted or not.
       expect(emptyHooks()).toBe(before);
       expect(run.stdout).toContain("✓ claude/a merged");
       expect(run.stdout).toContain("✓ claude/b merged");
@@ -1562,21 +1570,32 @@ describe("worktree-flow integrate", () => {
     expect(flow(parent, "integrate", "--clean", dir).status).toBe(0);
   });
 
-  // J8: --clean deletes only the tree itself, found through a symlink too, and says what it deleted.
-  it("refuses a folder inside the tree, and follows a symlink to the tree it names", { skip: process.platform === "win32" }, () => {
+  // J8: --clean deletes only the tree itself, and says what it deleted.
+  it("refuses a folder inside the tree", () => {
     const parent = join(root, "parent");
     const run = flow(parent, "integrate", "claude/a");
     const dir = run.stdout.match(/a throwaway tree at (.+?), detached/)?.[1];
     mkdirSync(join(dir, "sub"), { recursive: true });
     expect(flow(parent, "integrate", "--clean", join(dir, "sub")).stderr).toContain("is not a tree worktree-flow integrate made");
     expect(existsSync(join(dir, "a.txt"))).toBe(true);
+    expect(flow(parent, "integrate", "--clean", dir).status).toBe(0);
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  // J8: a link to the tree is followed to it. Windows takes a junction, which needs no privilege (#120).
+  it("follows a symlink to the tree it names", () => {
+    const parent = join(root, "parent");
+    const run = flow(parent, "integrate", "claude/a");
+    const dir = run.stdout.match(/a throwaway tree at (.+?), detached/)?.[1];
     const link = join(root, "link-to-tree");
-    symlinkSync(dir, link);
+    symlinkSync(dir, link, "junction");
     const cleaned = flow(parent, "integrate", "--clean", link);
     expect(cleaned.status).toBe(0);
-    expect(cleaned.stdout).toContain(`removed ${dir}`);
+    expect(cleaned.stdout).toMatch(/^integrate: removed .+; no branch was moved$/m);
+    if (process.platform !== "win32") expect(cleaned.stdout).toContain(`removed ${dir}`);
     expect(existsSync(dir)).toBe(false);
-    expect(git(parent, "worktree", "list").stdout).not.toContain(dir);
+    // Git for Windows lists paths with forward slashes.
+    expect(git(parent, "worktree", "list").stdout.replace(/\\/g, "/")).not.toContain(dir.replace(/\\/g, "/"));
   });
 
   it("takes the branches it is given, and refuses one that does not exist", () => {

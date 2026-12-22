@@ -11,7 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isUnreleasedHeading } from "../lib/changelog.mjs";
-import { readKit } from "../lib/kit-config.mjs";
+import { kitWritten, readKit } from "../lib/kit-config.mjs";
 
 const ONES = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"];
 const TEENS = ["tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"];
@@ -161,7 +161,29 @@ export function cutTable(content, { date, summary }) {
   return { count: id, next: id + 1, content: [...lines.slice(0, last + 1), line, ...lines.slice(last + 1)].join(eol), row: line };
 }
 
-/** @param {string} cwd @param {string[]} args */
+/**
+ * The dirty paths of `git status --porcelain -z` output, split into the ones that block a release
+ * and the ones only the kit's own hooks write (the ledger `INDEX.md`, CodeGraph's untracked files:
+ * `kitWritten`), which no session commits and a release need not wait for (#121). Only an unstaged
+ * rewrite or an untracked file is the hooks'; a staged or deleted one is someone's work. Pure.
+ * @param {string} porcelainZ @param {{ paths: { ledger: string } }} kit
+ */
+export function releaseDirt(porcelainZ, kit) {
+  const entries = porcelainZ.split("\0").filter(Boolean);
+  const dirty = [];
+  const kitOnly = [];
+  for (let i = 0; i < entries.length; i += 1) {
+    const status = entries[i].slice(0, 2);
+    const path = entries[i].slice(3);
+    // A rename or copy, staged or not (`add -N`), names its source in the next entry.
+    if (/[RC]/.test(status)) i += 1;
+    const hooks = status === "??" || status === " M";
+    (hooks && kitWritten(path, kit, status === "??") ? kitOnly : dirty).push(path);
+  }
+  return { dirty, kitOnly };
+}
+
+/** Run git in `cwd`; trimmed output. @param {string} cwd @param {string[]} args */
 function git(cwd, args) {
   const result = spawnSync("git", args, { cwd, encoding: "utf8" });
   return { ok: result.status === 0, out: (result.stdout ?? "").trim(), err: (result.stderr ?? "").trim() };
@@ -349,12 +371,13 @@ export function runRelease(root, args, options = {}) {
 
   // 1. The tree: on the branch released from, nothing uncommitted, level with the remote.
   const current = git(root, ["symbolic-ref", "--short", "-q", "HEAD"]).out;
-  const dirty = git(root, ["status", "--porcelain"]).out;
+  const { dirty, kitOnly } = releaseDirt(spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).stdout ?? "", kit);
   const fetched = git(root, ["fetch", "-q", remote, `+refs/heads/${from}:refs/remotes/${remote}/${from}`]);
   const head = git(root, ["rev-parse", "HEAD"]).out;
   say(`Tree: branch ${current || "(detached)"} at ${head.slice(0, 12)}, ${remote}/${from}`);
   if (current !== from) refuse(`on ${current || "a detached HEAD"}, not ${from}`);
-  if (dirty) refuse(`the tree has uncommitted or untracked files (${dirty.split("\n").length})`);
+  if (dirty.length) refuse(`the tree has uncommitted or untracked files (${dirty.length})`);
+  if (kitOnly.length) print(`   left out (written by the kit's hooks): ${kitOnly.join(", ")}`);
   if (!fetched.ok) refuse(`cannot fetch ${from} from ${remote}: ${fetched.err.split("\n").pop()}`);
   else {
     const counts = git(root, ["rev-list", "--left-right", "--count", `HEAD...refs/remotes/${remote}/${from}`]).out.split(/\s+/).map(Number);
