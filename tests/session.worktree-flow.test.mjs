@@ -1803,10 +1803,16 @@ describe("a kit.json that does not parse (#119)", () => {
       spawnSync("git", ["init", "-q", "-b", "dev", dir]);
       writeFileSync(join(dir, "kit.json"), '{ "baseBranch": "main", }');
       const run = (script, ...args) => spawnSync(process.execPath, [join(SCRIPTS, script), ...args], { cwd: dir, encoding: "utf8", input: "" });
-      for (const [script, ...args] of [["worktree-flow.mjs", "status"], ["git-commit-session.mjs", "--worktree"], ["session-ledger.mjs", "--files"]]) {
+      for (const [script, ...args] of [["worktree-flow.mjs", "land"], ["git-commit-session.mjs", "--worktree"], ["session-ledger.mjs", "--done", "abcd1234", "1"]]) {
         const result = run(script, ...args);
         expect(result.status).toBe(1);
         expect(result.stderr).toMatch(/kit\.json does not parse \(.+\): fix it first, this command does not run on defaults/);
+      }
+      // What a command file preloads says it on stdout with exit 0, since a failing preload drops the command.
+      for (const [script, ...args] of [["worktree-flow.mjs", "status"], ["worktree-flow.mjs", "land", "--dry-run", "--report"], ["session-ledger.mjs", "--files"]]) {
+        const result = run(script, ...args);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toMatch(/kit\.json does not parse \(.+\): fix it first/);
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -1842,7 +1848,8 @@ describe("land and the base checkout's dependencies (#126)", () => {
       const landed = spawnSync(process.execPath, [SCRIPT, "land"], { cwd: wt, encoding: "utf8" });
       expect(landed.status).toBe(0);
       expect(landed.stdout).toContain("landed 1 commit(s) on dev");
-      expect(landed.stdout).toContain(`package-lock.json changed in what landed, so ${main} (on dev) still has the dependencies of the old dev`);
+      // git prints worktree paths with forward slashes on Windows too.
+      expect(landed.stdout.replace(/\\/g, "/")).toContain(`package-lock.json changed in what landed, so ${main.replace(/\\/g, "/")} (on dev) still has the dependencies of the old dev`);
       expect(landed.stdout).toContain("run `npm ci` there");
       expect(existsSync(join(main, "node_modules"))).toBe(false);
     } finally {

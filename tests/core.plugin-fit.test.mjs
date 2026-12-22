@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { depsText, enabledPlugins, fitText, pluginFitNote, repoFits, unfitPlugins, unloadedPlugins } from "../plugins/core/src/plugin-fit.mjs";
+import { depsText, enabledPlugins, fitText, pluginFitNote, repoFits, switchFix, unfitPlugins, unloadedPlugins } from "../plugins/core/src/plugin-fit.mjs";
 import { runPlugin } from "../plugins/core/src/plugin-switch.mjs";
 import { checkLoadedPlugins } from "../plugins/core/src/doctor.mjs";
 
@@ -150,7 +150,12 @@ describe("plugin fit", () => {
     lines.length = 0;
     write(app, ".claude/settings.json", JSON.stringify({ enabledPlugins: {} }));
     run("off", "svelte@agent-kit");
-    assert.match(lines[1], /\.claude\/settings\.local\.json still says true and wins over \.claude\/settings\.json/);
+    assert.ok(lines.some((line) => /\.claude\/settings\.local\.json still says true and wins over \.claude\/settings\.json/.test(line)), lines.join("\n"));
+    lines.length = 0;
+    run("off", "svelte@agent-kit");
+    assert.ok(lines.some((line) => /still says true and wins/.test(line)), "named even when nothing was written");
+    assert.equal(switchFix("off", "svelte@agent-kit", ".claude/settings.local.json"), "kit plugin off svelte@agent-kit --local");
+    assert.equal(switchFix("on", "sdlc@agent-kit", "your user settings"), "kit plugin on sdlc@agent-kit");
     write(app, ".claude/settings.json", "{ broken");
     lines.length = 0;
     assert.equal(run("off", "svelte@agent-kit"), 1);

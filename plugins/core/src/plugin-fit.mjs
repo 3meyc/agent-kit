@@ -65,6 +65,20 @@ export function pluginSwitches(projectDir, userDir = claudeDir()) {
   return switches;
 }
 
+const LOCAL = ".claude/settings.local.json";
+
+/**
+ * The `kit plugin` command that fixes an entry, and the file it writes: the local file when that is
+ * where the deciding entry sits, since it wins over the shared one. Pure.
+ * @param {"on" | "off"} mode @param {string} id @param {string | undefined} where
+ */
+export function switchFix(mode, id, where) {
+  return where === LOCAL ? `kit plugin ${mode} ${id} --local` : `kit plugin ${mode} ${id}`;
+}
+
+/** The settings file a `switchFix` command writes. Pure. @param {string} fix */
+const fixFile = (fix) => (fix.endsWith("--local") ? LOCAL : ".claude/settings.json");
+
 /** Rows the dependency note lists one by one; the rest share one line. */
 export const DEPS_ROWS = 3;
 
@@ -111,7 +125,7 @@ export function unloadedPlugins({ projectDir, userDir = claudeDir(), state = rea
       changed = true;
       const set = switches.get(dep.id);
       if (set?.on) out.push({ id, dep: dep.id, why: "which did not load either", fix: "" });
-      else out.push({ id, dep: dep.id, why: set ? `which is off in ${set.where}` : "which no settings file enables", fix: `kit plugin on ${dep.id}` });
+      else out.push({ id, dep: dep.id, why: set ? `which is off in ${set.where}` : "which no settings file enables", fix: switchFix("on", dep.id, set?.where) });
     }
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
@@ -122,7 +136,7 @@ export function depsText(unloaded) {
   if (unloaded.length === 0) return "";
   // It shares the checks hook's output budget (docs/spikes.md S10).
   const lines = unloaded.slice(0, DEPS_ROWS).map(({ id, dep, why, fix }) => {
-    const how = fix ? ` Fix: \`${fix}\` (into the repo's .claude/settings.json).` : "";
+    const how = fix ? ` Fix: \`${fix}\` (into the repo's ${fixFile(fix)}).` : "";
     return `⚠︎ ${id} is enabled but does not load: it needs ${dep}, ${why}; its rules, skills and hooks are missing.${how}`;
   });
   if (unloaded.length > DEPS_ROWS) lines.push(`⚠︎ and ${unloaded.length - DEPS_ROWS} more enabled plugins with a dependency that is not met; \`kit doctor\` lists them.`);
@@ -224,7 +238,7 @@ export function fitText(unfit) {
   // It shares the checks hook's output budget (docs/spikes.md S10).
   const lines = unfit.slice(0, FIT_ROWS).map(({ id, where, signals }) => {
     const shows = signals.slice(0, 3).map(signalLabel).join(", ");
-    return `⚠︎ ${id} is enabled (${where}) but this repo shows none of its signs (${shows}${signals.length > 3 ? ", …" : ""}); its skills still load here. Fix: \`kit plugin off ${id}\` (into the repo's .claude/settings.json).`;
+    return `⚠︎ ${id} is enabled (${where}) but this repo shows none of its signs (${shows}${signals.length > 3 ? ", …" : ""}); its skills still load here. Fix: \`${switchFix("off", id, where)}\` (into the repo's ${fixFile(switchFix("off", id, where))}).`;
   });
   if (unfit.length > FIT_ROWS) lines.push(`⚠︎ and ${unfit.length - FIT_ROWS} more enabled plugins this repo shows no sign of; switch each off the same way.`);
   lines.push("Tell the user this first, before any other work; run a fix only on their yes, and it holds from the next session.");

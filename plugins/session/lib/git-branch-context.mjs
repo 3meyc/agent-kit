@@ -21,7 +21,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { readKit, rootFor } from "./kit-config.mjs";
+import { kitDefaultsLine, readKit, rootFor } from "./kit-config.mjs";
 
 /** @param {string[]} args @returns {string | null} */
 function git(...args) {
@@ -39,6 +39,8 @@ export function branchContext() {
   const branch = git("rev-parse", "--abbrev-ref", "HEAD");
   if (!branch) return null;
   const kit = readKit(rootFor(process.cwd()));
+  // stdout stays one JSON object (`kitJson` holds the error); the line goes to stderr (#119).
+  if (kit.error) console.error(kitDefaultsLine("git-branch-context", kit, "baseBranch, itemPrefix and commitSubject below are guesses, not the project's"));
   const base = kit.baseBranch;
   const spelled = kit.raw?.baseBranch;
   const kitBaseBranch = typeof spelled === "string" && spelled ? spelled : null;

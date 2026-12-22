@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { failedJobs, forgeOf, jobDetails, jobLog, jobState, jobSummary, listRuns, notSucceeded, orGitHub, runJobs, runState } from "../lib/forge.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
-import { readKit, rootFor } from "../lib/kit-config.mjs";
+import { kitDefaultsLine, readKit, rootFor } from "../lib/kit-config.mjs";
 
 /** Exit codes, so a background `wait` tells its result by its exit alone. */
 export const EXIT = { success: 0, failed: 1, cancelled: 2, unseen: 3, timeout: 4, other: 5, none: 6, gateMissing: 7, gateUnchecked: 8, usage: 64 };
@@ -113,6 +113,8 @@ function checkout(cwd) {
   const root = rootFor(cwd) ?? cwd;
   const kit = readKit(root);
   const forge = orGitHub(forgeOf(gitOut(["remote", "get-url", "origin"], cwd), kit.forge));
+  // `proof` also calls it a gate it could not check; every subcommand names it (#119).
+  if (kit.error) console.error(kitDefaultsLine("forge-ci", kit, `the forge is ${forge.kind}, read from the origin URL, not kit.json forge`));
   const binVar = forge.kind === "gitlab" ? "FORGE_CI_GLAB" : "FORGE_CI_GH";
   return { forge, ciProof: kit.ciProof, ciProofProblems: ciProofProblems(kit), options: { cwd, override: process.env[binVar] || null, binVar } };
 }

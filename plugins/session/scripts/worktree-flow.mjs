@@ -1819,6 +1819,9 @@ export function splitCommandArgs(command, rest) {
   return { args, flags, values, error };
 }
 
+/** The read-only commands a command file preloads (`!` lines): they stop on a broken kit.json with exit 0. */
+const PRELOADED = new Set(["status", "conflicts", "land", "issues"]);
+
 function main(argv, cwd) {
   // Before the command lookup and any git call, so a usage request reads nothing and changes nothing.
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -1834,7 +1837,12 @@ function main(argv, cwd) {
   const own = checkoutRoot(cwd);
   if (own) {
     const kit = readKit(own);
-    if (kit.error) fail(kitBrokenStop("", kit));
+    if (kit.error) {
+      // A command preload (`/close-out`, `/close-siblings`) is dropped on a non-zero exit, so the
+      // read-only commands they load say it and exit 0, as `land --report` does on a refusal.
+      if (PRELOADED.has(command) && (command !== "land" || flags.has("--report"))) return console.log(kitBrokenStop("worktree-flow", kit));
+      fail(kitBrokenStop("", kit));
+    }
     kits.set(own, kit);
   }
   run({ args, flags, values, cwd });

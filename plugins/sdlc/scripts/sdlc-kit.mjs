@@ -29,11 +29,12 @@ export function readKit(root) {
   try {
     const data = JSON.parse(readFileSync(file, "utf8"));
     if (data === null || typeof data !== "object" || Array.isArray(data)) {
-      return { found: true, data: {}, error: "kit.json is not a JSON object" };
+      return { found: true, data: {}, error: "kit.json does not parse (not a JSON object)" };
     }
     return { found: true, data, error: null };
   } catch (err) {
-    return { found: true, data: {}, error: `kit.json does not parse: ${err.message}` };
+    // Worded as the shared reader words it (#119).
+    return { found: true, data: {}, error: `kit.json does not parse (${err.message})` };
   }
 }
 

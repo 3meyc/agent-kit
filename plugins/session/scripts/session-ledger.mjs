@@ -1694,6 +1694,9 @@ async function main() {
       // A command run by hand or by a commit reads the ledger's path and switch; the Stop hook
       // below runs on the defaults, which core's session-start and prompt lines name (#119).
       if (KIT.error) {
+        // `--files` and `--record` are preloaded by /git, /handoff and /close-out, which a non-zero
+        // exit drops: they say it on stdout and exit 0; every other command stops with exit 1.
+        if (command[0] === "--files" || command[0] === "--record") return void console.log(kitBrokenStop("session-ledger", KIT));
         console.error(kitBrokenStop("session-ledger", KIT));
         process.exitCode = 1;
         return;

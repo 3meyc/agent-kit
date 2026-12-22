@@ -32,7 +32,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, dirname, join, relative } from "node:path";
 import { isUnreleasedHeading } from "../lib/changelog.mjs";
 import { isDirectRun, isProcessPath } from "../lib/hook-utils.mjs";
-import { readKit, rootFor } from "../lib/kit-config.mjs";
+import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 
 const USAGE = `Usage: evolution [status [--since-release [<tag>] | --base <ref>] | init [--lang <xx>]... [--no-mirror] | bump <page> [--patch] [--date YYYY-MM-DD] [--no-render] | check [<page>...]]
 
@@ -816,7 +816,15 @@ export function main(argv, cwd = process.cwd()) {
   }
   const root = rootFor(cwd);
   const kit = readKit(root);
-  if (kit.error) console.error(`evolution: ${kit.error}; using the default paths.`);
+  if (kit.error) {
+    // `init` and `bump` write pages and run the renderer: on the defaults they would write into
+    // another folder and render nothing, so they stop; `status` and `check` only read (#119).
+    if (command === "init" || command === "bump") {
+      console.error(kitBrokenStop("evolution", kit));
+      return 1;
+    }
+    console.error(`evolution: ${kit.error}; read the default paths.`);
+  }
   switch (command) {
     case "status":
       return cmdStatus(root, kit, args);

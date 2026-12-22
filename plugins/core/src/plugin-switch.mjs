@@ -6,6 +6,7 @@
 // A settings file that does not parse is refused, never overwritten. Node built-ins only.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { outerCheckout } from "../lib/worktree-settings.mjs";
 import { pluginSwitches } from "./plugin-fit.mjs";
 
 export const PLUGIN_USAGE = `Usage: kit plugin on|off <plugin@marketplace> [--local]
@@ -59,17 +60,19 @@ export function runPlugin(projectDir, args, { print = console.log, userDir } = {
   const before = pluginSwitches(projectDir, userDir).get(id);
   const was = before ? `${before.on ? "on" : "off"} in ${before.where}` : "set by no settings file";
   const current = settings.enabledPlugins?.[id];
-  if (current === on) {
-    print(`kit plugin: "${id}": ${on} is already in ${rel}; nothing written.`);
-    return 0;
+  if (current === on) print(`kit plugin: "${id}": ${on} is already in ${rel}; nothing written.`);
+  else {
+    const enabledPlugins = settings.enabledPlugins && typeof settings.enabledPlugins === "object" && !Array.isArray(settings.enabledPlugins) ? settings.enabledPlugins : {};
+    const next = { ...settings, enabledPlugins: { ...enabledPlugins, [id]: on } };
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+    print(`kit plugin: wrote "${id}": ${on} into enabledPlugins of ${rel} (it was ${was}); it takes effect from the next session.`);
+    if (!local) print(`kit plugin: ${rel} is shared with the repo; commit it with the work.`);
   }
-  const enabledPlugins = settings.enabledPlugins && typeof settings.enabledPlugins === "object" && !Array.isArray(settings.enabledPlugins) ? settings.enabledPlugins : {};
-  const next = { ...settings, enabledPlugins: { ...enabledPlugins, [id]: on } };
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
-  print(`kit plugin: wrote "${id}": ${on} into enabledPlugins of ${rel} (it was ${was}); it takes effect from the next session.`);
   const after = pluginSwitches(projectDir, userDir).get(id);
   if (after && after.on !== on) print(`kit plugin: ${after.where} still says ${after.on} and wins over ${rel}; change it there too.`);
-  if (!local) print(`kit plugin: ${rel} is shared with the repo; commit it with the work.`);
+  // A session in a worktree nested in another checkout reads that checkout's .claude/ (#125, F6).
+  const outer = outerCheckout(projectDir);
+  if (outer) print(`kit plugin: sessions in this worktree read ${outer}/.claude/, not this one, so it takes effect there once this branch lands.`);
   return 0;
 }

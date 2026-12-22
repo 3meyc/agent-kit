@@ -638,7 +638,7 @@ describe("session-start", () => {
     // A caller may list a step that writes a file and the step that reads it: the order is the contract.
     const runner = readFileSync(join(core, "agents", "check-runner.md"), "utf8");
     // Seconds come from kit-step (#118): measured, or left out, never `?s` and never a second run.
-    for (const promise of ["Send a step only after the previous step's result has come back", "not even a read-only one", "wrapped in `kit-step`", "never write `?s`", "Never run a step again to get a time", "reading it is not a re-run"]) {
+    for (const promise of ["Send a step only after the previous step's result has come back", "not even a read-only one", "kit-step <<'KIT_STEP'", "never write `?s`", "Never run a step again to get a time", "reading it is not a re-run"]) {
       assert.ok(runner.includes(promise), promise);
     }
   });

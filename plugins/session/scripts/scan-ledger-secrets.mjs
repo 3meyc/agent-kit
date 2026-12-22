@@ -15,7 +15,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { isDirectRun } from "../lib/hook-utils.mjs";
-import { kitDefaultsLine, readKit, rootFor } from "../lib/kit-config.mjs";
+import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { findSecrets } from "./ledger-text.mjs";
 
 /** @param {string} root @param {string[]} args */
@@ -36,10 +36,7 @@ function stagedText(root, path) {
 /** The staged (added, copied, modified, renamed) files in the ledger folder. @param {string} root */
 export function stagedLedgerFiles(root) {
   try {
-    const kit = readKit(root);
-    // A commit check: it scans the default ledger folder rather than nothing, and says so (#119).
-    if (kit.error) console.error(kitDefaultsLine("scan-ledger-secrets", kit, `scanned ${kit.paths.ledger}`));
-    const ledger = kit.paths.ledger;
+    const ledger = readKit(root).paths.ledger;
     return git(root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", "--", ledger]).split("\0").filter(Boolean);
   } catch {
     return [];
@@ -61,6 +58,13 @@ export function scanStaged(root, paths) {
 
 /** Exit code 1 and the hits on stderr when anything matched. @param {string[]} paths */
 export function main(paths, root = rootFor(process.cwd())) {
+  // Without named paths it must know the ledger folder: a scan of the default one could pass a
+  // secret in the project's own, so it refuses the commit instead (#119).
+  const kit = readKit(root);
+  if (paths.length === 0 && kit.error) {
+    console.error(kitBrokenStop("scan-ledger-secrets", kit));
+    return 1;
+  }
   const hits = scanStaged(root, paths);
   if (hits.length === 0) return 0;
   console.error("Secret-shaped text in staged ledger files — redact it before committing:");

@@ -150,7 +150,10 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } 
   if (checks) {
     // First of the checks, after a compaction too, and under no hooks.off id: a kit.json that does
     // not parse has no hooks.off to read, and every kit hook runs on defaults until it is fixed (#119).
-    print(kitBrokenHookLine(config));
+    // The checkout the session works in, as the other hooks read it, not the project folder, which
+    // may be the outer checkout of a nested worktree.
+    const own = checkoutRoot(input?.cwd);
+    print(kitBrokenHookLine(own && own !== root ? readKit(own) : config));
   }
   if (checks && !hookOff("plugin-fit", config)) {
     try {

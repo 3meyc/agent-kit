@@ -13,7 +13,7 @@ The project's commands and check suites, from its `kit.json` (`commands.*`, `che
 
 !`node ${CLAUDE_PLUGIN_ROOT}/src/kit-cli.mjs commands`
 
-Pick the commands for the target, then run them in order, each as its own Bash call from the repo root wrapped in `kit-step '<command>'`, one call at a time, and do not stop at the first failure.
+Pick the commands for the target, then run them in order, each as its own Bash call from the repo root, given verbatim to `kit-step` in a quoted heredoc (`kit-step <<'KIT_STEP'`), one call at a time, and do not stop at the first failure.
 
 1. Empty target: `check`, `lint`, `test`, in that order, each one the project defines.
 2. A command name (`build`, `test`, `lint`, …): that command only.
