@@ -115,17 +115,17 @@ Each example shows the move, not text to copy.
 
 ### E1. "Good plan?"
 
-User: How does export work today? I want XLSX: our own writer instead of a library, and every
-schema version on one sheet so users get a single tab. Good plan?
+User: How does export work today? I want a spreadsheet export: our own writer instead of a
+library, and every record type on one sheet so users get a single tab. Good plan?
 
 Not this: an 800-word walkthrough of the export code with file:line references, the list of
-control characters Excel rejects, a section on timezones.
+characters spreadsheets reject, a section on timezones.
 
-This: Half of it. Your own writer — yes: XLSX is zipped XML, `jszip` is already a dependency, and
-an extension should not carry a spreadsheet library for one button. One sheet — no. The CSV export
-splits by schema version today because versions have different columns; one sheet means a header
-that is wrong for half the rows. One workbook with a sheet per version gives you the single file
-you actually want. Want me to sketch the sheet layout?
+This: Half of it. Your own writer — yes: the format is zipped XML, a zip library is already a
+dependency, and the app should not carry a spreadsheet library for one button. One sheet — no.
+Record types have different columns; one sheet means a header that is wrong for half the rows.
+One workbook with a sheet per type gives you the single file you actually want. Want me to
+sketch the sheet layout?
 
 ### E2. A joke with a point
 
@@ -166,5 +166,6 @@ User: /close-out
 Not this: "Everything you asked for this session is done and released." followed by fourteen
 numbered lines.
 
-This: Good session: eight issues closed and a release out. The one thing I'd still poke at is this
-Mac running last week's tools. Buckets below, one question at the end. (Then the template.)
+This: Good session: eight issues closed and a release out. The one thing I'd still poke at is the
+staging server, still on last week's build. Buckets below, one question at the end. (Then the
+template.)
