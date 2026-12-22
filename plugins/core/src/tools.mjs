@@ -23,7 +23,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { HOOK_ID as RTK_HOOK_ID } from "../hooks/rtk-rewrite.mjs";
 import { gitDirs } from "../lib/hook-utils.mjs";
-import { hookOff, readKit } from "../lib/kit-config.mjs";
+import { hookOff, kitDefaultsLine, readKit } from "../lib/kit-config.mjs";
 import { runInstalls } from "./installs.mjs";
 import { launcherPlan, onPath, writeLauncher } from "./launcher.mjs";
 import { defaultCacheFile } from "./update-check.mjs";
@@ -586,7 +586,10 @@ function rtkConfigFile() {
  * @param {string | null} root @param {boolean} dryRun @param {(line: string) => void} print
  */
 function silenceRtkHookWarning(root, dryRun, print) {
-  if (root && hookOff(RTK_HOOK_ID, readKit(root))) return;
+  const kit = root ? readKit(root) : null;
+  if (kit && hookOff(RTK_HOOK_ID, kit)) return;
+  // A machine command: it goes on, with rtk-rewrite read as on, and says so (#119).
+  if (kit?.error) print(`  ${kitDefaultsLine("kit tools", kit, `${RTK_HOOK_ID} read as on`)}`);
   if (!probeVersion(["rtk", "--version"]).found) return;
   const by = `add \`${RTK_HOOK_WARNING_LINE}\` under \`[hooks]\` in rtk's config.toml (\`rtk config\` names it)`;
   const file = rtkConfigFile();

@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { isatty } from "node:tty";
 import { fileURLToPath } from "node:url";
 import { isDirectRun } from "../lib/hook-utils.mjs";
-import { escapeRegExp, kitWritten, readKit } from "../lib/kit-config.mjs";
+import { escapeRegExp, kitBrokenStop, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { doneMarks, placeholderSections } from "./ledger-record.mjs";
 import { recordCommit } from "./preflight.mjs";
 import { allowedParentGlobs, isChildSession, parentFilesLine, parentOwned, refusedParentFiles } from "./session-role.mjs";
@@ -101,7 +101,7 @@ import { allowedParentGlobs, isChildSession, parentFilesLine, parentOwned, refus
 /** Every exit code, in one place: the header comment and `--help` both point here. */
 const EXIT_CODES = [
   [0, "committed"],
-  [1, "usage or git error"],
+  [1, "usage or git error, or a kit.json that does not parse"],
   [2, "shared path: another session also claims one of the paths"],
   [3, "index lock still held by another git process"],
   [
@@ -168,6 +168,8 @@ let kit = readKit(top);
 function setTop(dir) {
   top = dir;
   kit = readKit(top);
+  // On the defaults a commit would read no parentFiles, ledger path or commitMessage check (#119).
+  if (kit.error) fail(1, kitBrokenStop("", kit));
 }
 
 /** @param {string[]} args @param {string} [input] */

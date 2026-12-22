@@ -16,7 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { readKit, rootFor } from "../lib/kit-config.mjs";
+import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 
 export const SMOKE_USAGE = `Usage: kit smoke-dist [--no-build] [<folder>]
 
@@ -151,6 +151,8 @@ export function runSmokeDist(argv, options = {}) {
   if (!commonDir) return fail(`${checkout} is not a git checkout`);
   const mainRoot = dirname(commonDir);
   const kit = readKit(checkout);
+  // On the defaults it would build and copy from folders the project may not use (#119).
+  if (kit.error) return fail(kitBrokenStop("", kit));
   const target = folder ? resolve(cwd, folder) : join(mainRoot, ...kit.paths.smokeDist.split("/"));
   const dist = join(checkout, ...kit.paths.dist.split("/"));
 

@@ -10,7 +10,7 @@ import { runDotfiles } from "./dotfiles.mjs";
 import { runInstalls } from "./installs.mjs";
 import { runInventory } from "./inventory.mjs";
 import { ownershipRootDirs } from "./kit-owned.mjs";
-import { readKit, rootFor } from "../lib/kit-config.mjs";
+import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { runRelease } from "./release.mjs";
 import { runSmokeDist } from "./smoke-dist.mjs";
 import { runTools } from "./tools.mjs";
@@ -66,8 +66,8 @@ function readJson(file) {
 export function printCommands(root, print = console.log) {
   const kit = readKit(root);
   if (kit.error) {
-    print(`${kit.error}: fix it before running project commands (\`kit doctor\` shows what is wrong).`);
-    return 0;
+    print(kitBrokenStop("kit commands", kit));
+    return 1;
   }
   if (!kit.found) {
     print("No kit.json at the repo root: there are no project commands to run. `/kit-adopt` writes a starter.");
@@ -93,6 +93,10 @@ export function printCommands(root, print = console.log) {
 
 export function printDev(root, print = console.log) {
   const kit = readKit(root);
+  if (kit.error) {
+    print(kitBrokenStop("kit dev-server", kit));
+    return 1;
+  }
   const port = kit.devServer?.port;
   const launch = readJson(join(root, ".claude", "launch.json"));
   const configurations = Array.isArray(launch?.configurations) ? launch.configurations : [];

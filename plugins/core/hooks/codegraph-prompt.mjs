@@ -15,12 +15,15 @@
  * The prompt CodeGraph sees is the user's own text: blocks the host wraps around it (a
  * `<system-reminder>` with the desktop app's worktree note, IDE selections, event notices) are
  * cut first, since their words matched unrelated symbols and pulled in pages of their source.
+ *
+ * Being the one hook that runs on every prompt, it also prints `kitBrokenHookLine` first while the
+ * project's `kit.json` does not parse (#119), with or without CodeGraph.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
-import { hookOff, readKit, rootFor } from "../lib/kit-config.mjs";
+import { hookOff, kitBrokenHookLine, readKit, rootFor } from "../lib/kit-config.mjs";
 import { sameWorktree, shapeAnswer } from "./codegraph-answer.mjs";
 import { ownHookPresent, settingsFiles } from "./own-hooks.mjs";
 
@@ -107,10 +110,16 @@ export function run(input, config, { spawn = runCodegraph, files, exists = exist
 
 if (isDirectRun(import.meta.url)) {
   const input = await readHookInput();
+  const config = readKit(rootFor(input?.cwd));
+  // Every prompt while kit.json does not parse, CodeGraph or not: the session-start line came
+  // before a break made mid-session, and no other hook can say it on a turn of its own (#119).
+  const broken = kitBrokenHookLine(config);
+  let out = "";
   try {
-    const out = run(input, readKit(rootFor(input?.cwd)));
-    if (out) process.stdout.write(out);
+    out = run(input, config);
   } catch (error) {
     console.error(`${HOOK_ID}: ${error instanceof Error ? error.message : error}`);
   }
+  const text = [broken, out].filter(Boolean).join("\n\n");
+  if (text) process.stdout.write(text);
 }

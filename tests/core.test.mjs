@@ -294,6 +294,13 @@ describe("lint-edited-file", () => {
     assert.match(context(result), /i18n keys missing/);
     assert.doesNotMatch(context(result), /never/);
   });
+
+  it("tells the edit that leaves kit.json unparsable, and no other edit (#119)", () => {
+    const project = tempProject("lint-kit-broken", { "kit.json": '{ "project": "my-app", }', "src/a.ts": "x" });
+    const edit = (rel) => runHook("lint-edited-file.mjs", { session_id: "kit-broken", tool_name: "Edit", tool_input: { file_path: join(project, rel) }, cwd: project }, { CLAUDE_PROJECT_DIR: project });
+    assert.match(context(edit("kit.json")), /^⚠︎ kit\.json does not parse/);
+    assert.equal(context(edit("src/a.ts")), null);
+  });
 });
 
 describe("codegraphQueryDir", () => {
@@ -604,6 +611,20 @@ describe("session-start", () => {
     const checks = runHook("session-start.mjs", { source: "startup" }, { CLAUDE_PROJECT_DIR: project }, ["checks"]);
     assert.equal(checks.status, 0);
     assert.equal(checks.stdout, "");
+  });
+
+  it("names a kit.json that does not parse first in the checks hook, after a compaction too, and on every prompt (#119)", () => {
+    const project = tempProject("ss-broken", { "kit.json": '{ "project": "my-app", }' });
+    const checks = runHook("session-start.mjs", { source: "compact", cwd: project }, { CLAUDE_PROJECT_DIR: project }, ["checks"]);
+    assert.equal(checks.status, 0);
+    assert.match(checks.stdout, /^⚠︎ kit\.json does not parse \(.+\)\. Until it is fixed, the kit's hooks run on defaults/);
+    const rules = runHook("session-start.mjs", { source: "startup", cwd: project }, { CLAUDE_PROJECT_DIR: project }, ["rules"]);
+    assert.doesNotMatch(rules.stdout, /does not parse/, "said once, by the checks hook");
+    const prompt = runHook("codegraph-prompt.mjs", { prompt: "hello", cwd: project }, { CLAUDE_PROJECT_DIR: project });
+    assert.equal(prompt.status, 0);
+    assert.match(prompt.stdout, /^⚠︎ kit\.json does not parse/);
+    writeFileSync(join(project, "kit.json"), '{ "project": "my-app" }');
+    assert.equal(runHook("codegraph-prompt.mjs", { prompt: "hello", cwd: project }, { CLAUDE_PROJECT_DIR: project }).stdout, "");
   });
 
   it("keeps project-specific rows out of the rules", () => {

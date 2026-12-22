@@ -14,12 +14,12 @@
 // `docsParity.ignore` and each `--ignore <glob>` leave paths out: globs over the path relative to
 // the repo root (the current directory outside git); a glob matching a folder leaves out all under
 // it. A pair is skipped when either file is ignored, so an ignored lone mirror is no error. Exit 1
-// on any mismatch. Node built-ins only.
+// on any mismatch, 2 when `kit.json` does not parse. Node built-ins only.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { globMatcher } from "../lib/globs.mjs";
-import { readKit } from "../lib/kit-config.mjs";
+import { kitBrokenStop, readKit } from "../lib/kit-config.mjs";
 
 const COMMAND_LANGS = new Set(["bash", "sh", "shell", "zsh", "powershell", "pwsh", "console"]);
 const SKIP_DIRS = new Set(["node_modules", ".git", ".claude"]);
@@ -205,7 +205,13 @@ export function main(args) {
   const targets = parsed.targets.length > 0 ? parsed.targets : ["."];
   const cwd = process.cwd();
   const root = repoRoot(cwd);
-  const ignored = ignoreMatcher([...readKit(root).docsParity.ignore, ...parsed.ignore]);
+  const kit = readKit(root);
+  // On the defaults it would check the pairs the project leaves out and fail on them (#119).
+  if (kit.error) {
+    console.error(kitBrokenStop("docs-parity", kit));
+    return 2;
+  }
+  const ignored = ignoreMatcher([...kit.docsParity.ignore, ...parsed.ignore]);
   const isIgnored = (file) => ignored(relative(root, file).split(sep).join("/"));
   const files = new Set();
   let skipped = 0;

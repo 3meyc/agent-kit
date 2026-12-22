@@ -8,7 +8,7 @@ import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, me
 import { isDirectRun, isProcessPath, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 import { describeSettingsDiff, outerCheckout, settingsDiff, tildePath } from "../lib/worktree-settings.mjs";
-import { CODEGRAPH_FILES, escapeRegExp, inLedger, kitWritten, readKit } from "../lib/kit-config.mjs";
+import { CODEGRAPH_FILES, checkoutRoot, escapeRegExp, inLedger, kitBrokenStop, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { backlogPath, ensureBacklogMerge, mergeBacklog, unionLineNote } from "./backlog-merge.mjs";
 import { ALLOW_KEY, BASE_KEY, ROLE_KEY, allowedParentGlobs, sessionRole } from "./session-role.mjs";
 
@@ -57,7 +57,12 @@ const TICKET = /^[A-Z][A-Z0-9]*-\d+$/i;
 /** `kit.json` of the checkout at `dir`, read once per checkout. */
 const kits = new Map();
 function kitOf(dir) {
-  if (!kits.has(dir)) kits.set(dir, readKit(dir));
+  if (!kits.has(dir)) {
+    const kit = readKit(dir);
+    kits.set(dir, kit);
+    // This checkout's own broken file stops the command in `main`; another worktree's is named once (#119).
+    if (kit.error) console.error(`worktree-flow: ${dir}: ${kit.error}; read as the defaults there.`);
+  }
   return kits.get(dir);
 }
 
@@ -1803,6 +1808,13 @@ function main(argv, cwd) {
   if (!run) fail(`unknown command "${command}" — ${Object.keys(COMMANDS).join(" | ")}; --help prints the usage`);
   const { args, flags, values, error } = splitCommandArgs(command, rest);
   if (error) fail(error);
+  // On the defaults it would land on the wrong base, miss parent-owned files and regenerate rules (#119).
+  const own = checkoutRoot(cwd);
+  if (own) {
+    const kit = readKit(own);
+    if (kit.error) fail(kitBrokenStop("", kit));
+    kits.set(own, kit);
+  }
   run({ args, flags, values, cwd });
 }
 

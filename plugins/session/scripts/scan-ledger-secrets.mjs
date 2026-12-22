@@ -15,7 +15,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { isDirectRun } from "../lib/hook-utils.mjs";
-import { readKit, rootFor } from "../lib/kit-config.mjs";
+import { kitDefaultsLine, readKit, rootFor } from "../lib/kit-config.mjs";
 import { findSecrets } from "./ledger-text.mjs";
 
 /** @param {string} root @param {string[]} args */
@@ -36,7 +36,10 @@ function stagedText(root, path) {
 /** The staged (added, copied, modified, renamed) files in the ledger folder. @param {string} root */
 export function stagedLedgerFiles(root) {
   try {
-    const ledger = readKit(root).paths.ledger;
+    const kit = readKit(root);
+    // A commit check: it scans the default ledger folder rather than nothing, and says so (#119).
+    if (kit.error) console.error(kitDefaultsLine("scan-ledger-secrets", kit, `scanned ${kit.paths.ledger}`));
+    const ledger = kit.paths.ledger;
     return git(root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", "--", ledger]).split("\0").filter(Boolean);
   } catch {
     return [];

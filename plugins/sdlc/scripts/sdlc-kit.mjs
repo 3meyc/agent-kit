@@ -513,6 +513,7 @@ export function main(argv, { root = projectRoot(), out = console.log, configDir 
       return 2;
     }
     const kitResult = readKit(root);
+    if (kitResult.error) process.stderr.write(`sdlc-kit: ${kitResult.error}; ran on the defaults.\n`);
     // git reads a bare `YYYY-MM` as no date at all and lists nothing; start the month on its first day.
     const from = since && since.length === 7 ? `${since}-01` : since;
     const stats = collectStats(root, { since: from, kit: kitResult.data, paths: resolveConfig(root, kitResult).paths });
@@ -548,7 +549,10 @@ export function main(argv, { root = projectRoot(), out = console.log, configDir 
     );
     return 0;
   }
-  const config = resolveConfig(root, readKit(root));
+  const kitResult = readKit(root);
+  // `config` shows it in its own report; the others name it on stderr, so --json stays JSON (#119).
+  if (kitResult.error && cmd !== "config") process.stderr.write(`sdlc-kit: ${kitResult.error}; ran on the defaults.\n`);
+  const config = resolveConfig(root, kitResult);
   if (cmd === "config") {
     out(json ? JSON.stringify(config, null, 2) : formatConfig(config));
     return 0;

@@ -1794,3 +1794,21 @@ describe("worktree-flow remove with an uncommitted ledger record", () => {
     expect(existsSync(wt)).toBe(false);
   });
 });
+
+describe("a kit.json that does not parse (#119)", () => {
+  it("stops worktree-flow and git-commit-session with a named error, and session-ledger's commands", () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "worktree-flow-broken-kit-")));
+    try {
+      spawnSync("git", ["init", "-q", "-b", "dev", dir]);
+      writeFileSync(join(dir, "kit.json"), '{ "baseBranch": "main", }');
+      const run = (script, ...args) => spawnSync(process.execPath, [join(SCRIPTS, script), ...args], { cwd: dir, encoding: "utf8", input: "" });
+      for (const [script, ...args] of [["worktree-flow.mjs", "status"], ["git-commit-session.mjs", "--worktree"], ["session-ledger.mjs", "--files"]]) {
+        const result = run(script, ...args);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toMatch(/kit\.json does not parse \(.+\): fix it first, this command does not run on defaults/);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

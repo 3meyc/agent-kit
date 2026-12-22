@@ -27,6 +27,9 @@
  *    offered one (#98); not on a compaction or a resume. The linked worktree's own hook in the
  *    session plugin says nothing then, so the line comes once.
  *
+ * Before them all in the checks hook, under no id: one line when `kit.json` does not parse
+ * (`kitBrokenHookLine`, #119), since every kit hook then runs on defaults.
+ *
  * hooks.json runs it twice, `session-start.mjs rules` (duties 0 and 1) and `session-start.mjs checks`
  * (duties 1a, 2, 3 and 3a): Claude Code caps each hook's output on its own (docs/spikes.md S10), so
  * the rules keep the whole budget and a long update notice cannot push them past the cap. With no
@@ -38,7 +41,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDirectRun, projectRoot, readHookInput } from "../lib/hook-utils.mjs";
-import { checkoutRoot, hookOff, readKit } from "../lib/kit-config.mjs";
+import { checkoutRoot, hookOff, kitBrokenHookLine, readKit } from "../lib/kit-config.mjs";
 import { cachedToolsNote, codegraphOfferNote, toolsCacheFile } from "../src/tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile, offerNewPlugins, updateCommands } from "../src/update-check.mjs";
 import { worktreeSettingsNote } from "../lib/worktree-settings.mjs";
@@ -139,6 +142,11 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } 
     } catch (error) {
       console.error(`core rules: ${error instanceof Error ? error.message : error}`);
     }
+  }
+  if (checks) {
+    // First of the checks, after a compaction too, and under no hooks.off id: a kit.json that does
+    // not parse has no hooks.off to read, and every kit hook runs on defaults until it is fixed (#119).
+    print(kitBrokenHookLine(config));
   }
   if (checks && !hookOff("plugin-fit", config)) {
     try {

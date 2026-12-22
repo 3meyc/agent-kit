@@ -22,7 +22,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isDirectRun, transcriptDirs } from "../lib/hook-utils.mjs";
-import { ledgerDir as kitLedgerDir, readKit, rootFor } from "../lib/kit-config.mjs";
+import { kitBrokenStop, ledgerDir as kitLedgerDir, readKit, rootFor } from "../lib/kit-config.mjs";
 import { RECAP_MARKER, filePaths, listRecords, parseAuthoredSections } from "./ledger-record.mjs";
 import { conversationText, findSecrets, redactSecrets, sentenceTitle } from "./ledger-text.mjs";
 
@@ -290,7 +290,14 @@ function runModel(prompt) {
  */
 function summarizeAll() {
   const root = rootFor(process.cwd());
-  const ledgerDir = kitLedgerDir(root, readKit(root));
+  const kit = readKit(root);
+  // `--all` is run by hand: on the defaults it would summarize another folder's records (#119).
+  if (kit.error) {
+    console.error(kitBrokenStop("ledger-summarize", kit));
+    process.exitCode = 1;
+    return;
+  }
+  const ledgerDir = kitLedgerDir(root, kit);
   // A worktree session's transcript stays under the worktree's folder after its record lands here.
   const transcripts = transcriptDirs(root).flatMap((dir) =>
     readdirSync(dir)

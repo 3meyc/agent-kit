@@ -38,6 +38,17 @@ claude plugin install core@agent-kit
 Плагін не можна вимикати по одному хуку, тому кожен хук читає `hooks.off` з `kit.json` і тихо
 завершується, якщо його id там є.
 
+`kit.json`, який не розбирається, ніколи не минають мовчки. Хук не може зупинити сесію, тож тоді
+кожен хук набору працює на типових значеннях (без `hooks.off`, `parentFiles`, правил regenerate,
+журналу і лінту після правки), і про це одним рядком кажуть три місця: хук перевірок на старті
+сесії, раніше за все інше і після стиснення теж; `codegraph-prompt` на кожному запиті, з CodeGraph чи
+без; і `lint-edited-file` одразу після правки, що зламала файл. Команда набору, яка на типових
+значеннях зробила б не те, зупиняється з названою помилкою (`worktree-flow`, `git-commit-session`,
+команди `session-ledger`, `kit commands`, `kit dev-server`, `kit release`, `kit smoke-dist`,
+`kit-docs-parity`, `preflight`, `forge-ci proof`, `ledger-summarize --all`); та, що й так може
+зробити свою справу, працює далі й одним рядком каже, що взяла типові значення (`evolution`,
+`sdlc-kit`, `worktree-setup`, `scan-ledger-secrets`, `kit tools`).
+
 | ID | Id хука | Подія | Що робить | Нічого не робить, коли |
 | --- | --- | --- | --- | --- |
 | 1 | `rules` | SessionStart | Друкує постійні правила | його id є в `hooks.off` |

@@ -35,6 +35,9 @@
  * root: in a worktree nested under the main checkout (`.claude/worktrees/…`) the session's project
  * is the outer checkout, and paths relative to it never match the globs. The notes live in the
  * plugin's data folder (`lint-on-edit/<session id>/`), else the system temp folder.
+ *
+ * An edit that leaves the checkout's own `kit.json` unparsable gets `kitBrokenHookLine` as context
+ * (#119): from then on no lint rule is read, and every kit hook runs on defaults.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -42,7 +45,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { EDIT_TOOLS, isDirectRun, readHookInput, repoRelativePath } from "../lib/hook-utils.mjs";
-import { checkoutRoot, hookOff, lintOnEdit, readKit, rootFor } from "../lib/kit-config.mjs";
+import { KIT_FILE, checkoutRoot, hookOff, kitBrokenHookLine, lintOnEdit, readKit, rootFor } from "../lib/kit-config.mjs";
 import { matchesAny, missingDeclarations, withFile } from "../src/lint-match.mjs";
 
 export const HOOK_ID = "lint-edited-file";
@@ -71,6 +74,13 @@ function realOrSame(path) {
   } catch {
     return path;
   }
+}
+
+/** Whether this edit changed the `kit.json` at the root of `root`. @param {Record<string, any>} input @param {string} root */
+export function editedKitFile(input, root) {
+  if (!EDIT_TOOLS.has(input?.tool_name ?? "")) return false;
+  const edited = editedAbsolutePath(input);
+  return edited !== null && realOrSame(edited) === realOrSame(join(root, KIT_FILE));
 }
 
 /**
@@ -147,6 +157,9 @@ export async function main(input, { dir = notesDir(input) } = {}) {
     if (EDIT_TOOLS.has(input?.tool_name ?? "")) rmSync(join(dir, BLOCKED), { force: true });
     failures = [];
     notes = [];
+    // The edit that leaves kit.json broken is told so at once: the session-start line came before
+    // it, and every kit hook runs on defaults from here on (#119).
+    if (config.error && editedKitFile(input, root)) notes.push(kitBrokenHookLine(config));
     for (const target of targets) {
       const failure = runLint(target, root);
       const note = join(dir, noteName(root, target.command));

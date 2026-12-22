@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isDirectRun } from "../lib/hook-utils.mjs";
-import { readKit } from "../lib/kit-config.mjs";
+import { kitDefaultsLine, readKit } from "../lib/kit-config.mjs";
 
 /**
  * Prepare a fresh git worktree for a writing session:
@@ -216,6 +216,8 @@ function main() {
   }
   const { top, facts } = read;
   const kit = readKit(top);
+  // Set-up must not stop a new worktree: it goes on with the guessed install command and says so (#119).
+  if (kit.error) console.log(kitDefaultsLine("worktree-setup", kit, "the install command is guessed from the lockfile"));
   const steps = planSetup(facts);
   for (const step of steps) {
     if (step === "not-linked") console.log("worktree-setup: this is the main checkout, not a linked worktree");

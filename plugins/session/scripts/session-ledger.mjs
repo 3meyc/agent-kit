@@ -64,7 +64,7 @@ import {
   worktreeHost,
 } from "./ledger-utils.mjs";
 import { isChildSession } from "./session-role.mjs";
-import { hookOff, inLedger, kitWritten, ledgerDir, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
+import { hookOff, inLedger, kitBrokenStop, kitWritten, ledgerDir, ledgerHookOn, readKit, rootFor } from "../lib/kit-config.mjs";
 
 /**
  * Session ledger — one Markdown record per Claude Code session in the ledger folder (`kit.json`
@@ -1689,7 +1689,16 @@ async function main() {
   if (isSummarizerRun(args)) return;
   const command = FLAG_COMMANDS.find(([flag]) => args.includes(flag));
   if (command) {
-    if (command[0] !== "--help") init(rootFor(process.cwd()));
+    if (command[0] !== "--help") {
+      init(rootFor(process.cwd()));
+      // A command run by hand or by a commit reads the ledger's path and switch; the Stop hook
+      // below runs on the defaults, which core's session-start and prompt lines name (#119).
+      if (KIT.error) {
+        console.error(kitBrokenStop("session-ledger", KIT));
+        process.exitCode = 1;
+        return;
+      }
+    }
     return command[1](args);
   }
 

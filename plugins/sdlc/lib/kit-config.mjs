@@ -256,8 +256,39 @@ export function readKit(root) {
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not a JSON object");
     return normalizeKit(raw);
   } catch (cause) {
-    return normalizeKit(null, `${KIT_FILE}: ${cause instanceof Error ? cause.message : cause}`);
+    return normalizeKit(null, `${KIT_FILE} does not parse (${cause instanceof Error ? cause.message : cause})`);
   }
+}
+
+/**
+ * The line a kit hook prints into the session while `kit.json` does not parse (#119), or "" when
+ * it parses or is missing. A hook cannot stop the session, so it runs on the defaults and says so:
+ * what the defaults leave out is named, since a guard that reads none of the project's settings
+ * lets through what they would have caught. Pure.
+ * @param {{ error?: string | null } | null | undefined} kit
+ */
+export function kitBrokenHookLine(kit) {
+  if (!kit?.error) return "";
+  return `⚠︎ ${kit.error}. Until it is fixed, the kit's hooks run on defaults and read none of hooks.off, parentFiles, regenerate rules, the ledger or lint on edit, so nothing those guard is guarded; kit commands that need it stop. Tell the user; \`kit doctor\` shows where.`;
+}
+
+/**
+ * The named stop of a kit command that cannot do its job on the defaults while `kit.json` does
+ * not parse (#119), or "" when it parses or is missing. The caller prints it and exits non-zero.
+ * Pure. @param {string} who the command's name, "" when the caller prefixes its own
+ * @param {{ error?: string | null } | null | undefined} kit
+ */
+export function kitBrokenStop(who, kit) {
+  return kit?.error ? `${who ? `${who}: ` : ""}${kit.error}: fix it first, this command does not run on defaults (\`kit doctor\` shows where).` : "";
+}
+
+/**
+ * The one line a kit command prints when it goes on with the defaults while `kit.json` does not
+ * parse (#119), or "" when it parses or is missing. Pure.
+ * @param {string} who @param {{ error?: string | null } | null | undefined} kit @param {string} what what ran on the defaults
+ */
+export function kitDefaultsLine(who, kit, what) {
+  return kit?.error ? `${who}: ${kit.error}; ran on the defaults (${what}).` : "";
 }
 
 /**

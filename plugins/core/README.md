@@ -36,6 +36,17 @@ into the session as context (no copy in the project). It holds:
 Plugins can't be switched off hook by hook, so each hook reads `kit.json` `hooks.off` and exits
 quietly when its id is listed.
 
+A `kit.json` that does not parse is never passed over in silence. A hook cannot stop the session,
+so every kit hook then runs on the defaults (no `hooks.off`, `parentFiles`, regenerate rules, ledger
+or lint on edit), and three places say so in one line: the checks hook at session start, before
+anything else and after a compaction too; `codegraph-prompt` on every prompt, with or without
+CodeGraph; and `lint-edited-file` right after the edit that broke the file. A kit command that would
+do the wrong thing on the defaults stops with the error named (`worktree-flow`, `git-commit-session`,
+`session-ledger`'s commands, `kit commands`, `kit dev-server`, `kit release`, `kit smoke-dist`,
+`kit-docs-parity`, `preflight`, `forge-ci proof`, `ledger-summarize --all`); one that can still do
+its job goes on and says in one line that it ran on the defaults (`evolution`, `sdlc-kit`,
+`worktree-setup`, `scan-ledger-secrets`, `kit tools`).
+
 | ID | Hook id | Event | Does | Does nothing when |
 | --- | --- | --- | --- | --- |
 | 1 | `rules` | SessionStart | Prints the always-on rules | listed in `hooks.off` |

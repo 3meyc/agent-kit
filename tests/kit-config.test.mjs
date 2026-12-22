@@ -10,7 +10,10 @@ import {
   checkoutRoot,
   hookOff,
   inLedger,
+  kitBrokenHookLine,
+  kitBrokenStop,
   kitCommand,
+  kitDefaultsLine,
   kitWritten,
   ledgerDir,
   ledgerHookOn,
@@ -81,9 +84,21 @@ describe("readKit", () => {
     write("{ not json");
     const kit = readKit(dir);
     expect(kit.found).toBe(false);
-    expect(kit.error).toMatch(/^kit\.json: /);
+    expect(kit.error).toMatch(/^kit\.json does not parse \(/);
     write("[1, 2]");
-    expect(readKit(dir).error).toBe("kit.json: not a JSON object");
+    expect(readKit(dir).error).toBe("kit.json does not parse (not a JSON object)");
+  });
+
+  it("names a broken file in one line for hooks and commands, and nothing for a good or missing one (#119)", () => {
+    write("{ not json");
+    const kit = readKit(dir);
+    expect(kitBrokenHookLine(kit)).toMatch(/^⚠︎ kit\.json does not parse \(.+\)\. Until it is fixed, the kit's hooks run on defaults .*`kit doctor`/);
+    expect(kitBrokenStop("evolution", kit)).toMatch(/^evolution: kit\.json does not parse \(.+\): fix it first/);
+    expect(kitDefaultsLine("kit tools", kit, "rtk-rewrite read as on")).toMatch(/^kit tools: kit\.json does not parse \(.+\); ran on the defaults \(rtk-rewrite read as on\)\.$/);
+    write("{}");
+    expect([kitBrokenHookLine(readKit(dir)), kitBrokenStop("x", readKit(dir)), kitDefaultsLine("x", readKit(dir), "y")]).toEqual(["", "", ""]);
+    rmSync(join(dir, "kit.json"));
+    expect(kitBrokenHookLine(readKit(dir))).toBe("");
   });
 });
 
