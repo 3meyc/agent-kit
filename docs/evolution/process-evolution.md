@@ -1,6 +1,6 @@
 ---
 id: process-evolution
-version: 1.3.0
+version: 1.3.1
 last_verified: 2026-12-22
 ---
 
@@ -32,7 +32,7 @@ flowchart TD
     hooksInstall["[tooling] hooks:install, not prepare<br/>pnpm installs the kit as a git dependency"]
     winBlocking["[tooling] The Windows CI leg blocks a merge<br/>the tests pass on every OS"]
     toolsCi["[tooling] kit tools on clean runners<br/>the npx install from the docs, on three OSes"]
-    branchCi["[tooling] CI on session branches<br/>a push of a claude/** branch runs every workflow, no pull request needed"]
+    branchCi["[tooling] CI on session branches<br/>a claude/** push runs Linux and Windows; macOS on dev and main"]
     lfCi --> prePush --> hooksInstall --> winBlocking --> toolsCi --> branchCi
   end
   subgraph s4["Stage 4: docs in step"]
@@ -80,6 +80,6 @@ flowchart TD
 | hooks:install, not prepare | 2026-11-16 | `fix: install the git hooks with hooks:install, not prepare` |
 | Windows CI leg blocks a merge | 2026-11-25 | `fix: pass the tests on Windows and make the Windows CI leg blocking` |
 | kit tools on clean runners | 12-08 → 12-22 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (gitleaks and mergiraf checked too) |
-| CI on session branches | 2026-12-22 | `ci: run the workflows on pushes of claude/** session branches too` |
+| CI on session branches | 2026-12-22 | `ci: run the workflows on pushes of claude/** session branches too`; `ci: macOS on dev, main and by hand; a newer session-branch push cancels the older run` |
 | Docs catch up with each release | 2026-11-20 | `docs: catch the human docs up with the nineteenth stable`; `docs: colour every diagram, start the evolution pages, retire the design banner` |
 | Evolution pages | 2026-11-20 | `docs: colour every diagram, start the evolution pages, retire the design banner` |
