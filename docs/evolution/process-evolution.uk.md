@@ -1,7 +1,7 @@
 ---
 id: process-evolution
-version: 1.2.1
-last_verified: 2026-12-21
+version: 1.3.0
+last_verified: 2026-12-22
 ---
 
 # Як зростав спосіб роботи
@@ -32,7 +32,8 @@ flowchart TD
     hooksInstall["[tooling] hooks:install, а не prepare<br/>pnpm ставить набір як git-залежність"]
     winBlocking["[tooling] Гілка CI на Windows блокує злиття<br/>тести проходять на кожній ОС"]
     toolsCi["[tooling] kit tools на чистих раннерах<br/>встановлення через npx з документації, на трьох ОС"]
-    lfCi --> prePush --> hooksInstall --> winBlocking --> toolsCi
+    branchCi["[tooling] CI на гілках сесій<br/>push гілки claude/** запускає кожен процес, без pull request"]
+    lfCi --> prePush --> hooksInstall --> winBlocking --> toolsCi --> branchCi
   end
   subgraph s4["Етап 4: документація в ногу"]
     docsCatchUp["[docs] Документація наздоганяє кожен реліз<br/>діаграми в кольорових групах із легендою"]
@@ -50,7 +51,7 @@ flowchart TD
   classDef git fill:#96f2d7,stroke:#0ca678,color:#054d3b
   classDef docs fill:#d8f5a2,stroke:#66a80f,color:#3a5f0b
   classDef planned stroke-dasharray:5 5
-  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall,winBlocking,toolsCi tooling
+  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall,winBlocking,toolsCi,branchCi tooling
   class docsParity,gapIssues,docsCatchUp,evoPages docs
   class pilot sdlc
   class kitRelease,devMain,prePush git
@@ -78,6 +79,7 @@ flowchart TD
 | Naming guard before every push | 2026-11-15 | `fix(naming-guard): run before every push, with an opt-out for contributors` |
 | hooks:install, not prepare | 2026-11-16 | `fix: install the git hooks with hooks:install, not prepare` |
 | Windows CI leg blocks a merge | 2026-11-25 | `fix: pass the tests on Windows and make the Windows CI leg blocking` |
-| kit tools on clean runners | 2026-12-08 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners` |
+| kit tools on clean runners | 12-08 → 12-22 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (перевіряє також gitleaks і mergiraf) |
+| CI on session branches | 2026-12-22 | `ci: run the workflows on pushes of claude/** session branches too` |
 | Docs catch up with each release | 2026-11-20 | `docs: catch the human docs up with the nineteenth stable`; `docs: colour every diagram, start the evolution pages, retire the design banner` |
 | Evolution pages | 2026-11-20 | `docs: colour every diagram, start the evolution pages, retire the design banner` |

@@ -1,6 +1,6 @@
 ---
 id: features-evolution
-version: 1.12.0
+version: 1.13.0
 last_verified: 2026-12-22
 ---
 
@@ -167,9 +167,17 @@ flowchart TD
     siblingsSafe["[session] Сусідні підсесії пробують разом і не пускають до спільних файлів<br/>close-siblings integrate і захист файлів батьківської сесії"]
     familyBriefs --> ciProofF --> kitWritten --> siblingsSafe
   end
+  subgraph r35["35-й stable, 12-22"]
+    buildOwns["[session] Підсесія збирання веде свій пункт до кінця<br/>з вашої згоди зливає, пушить, чекає CI й закриває свої issue"]
+    shellAsks["[core] Команди оболонки, що потребують вашої згоди, спершу питають<br/>завершення процесів за шаблоном чи примусовий пуш питає, коміт із секретом відхилено"]
+    toolGaps["[core] Допомога там, де інструментів агента бракувало<br/>test-summary, підказка RTK про конвеєр, пропозиція індексу CodeGraph, gitleaks і mergiraf"]
+    lintBuild["[core] Лінт чекає того, що генерує збирання<br/>типи CSS-модулів; за бажанням усі правила ще раз наприкінці"]
+    cheaperHooks["[core] Хуки коштують менше на кожну команду оболонки<br/>чекання приблизно вдвічі менше, копію репозиторію читають із файлової системи"]
+    buildOwns --> shellAsks --> toolGaps --> lintBuild --> cheaperHooks
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34 --> r35
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -178,9 +186,9 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF,shellAsks,toolGaps,lintBuild,cheaperHooks core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe,buildOwns session
   class shortNames,webExt frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle styles
@@ -269,3 +277,8 @@ flowchart TD
 | forge-ci proof gives a commit's CI proof in one call | 2026-12-21 | CHANGELOG 2026-12-22, тридцять четвертий `stable`; `fix(session): forge-ci failed names every job that did not succeed, with the forge's reason` (#113); `feat(session): forge-ci proof gives a pushed commit's CI proof in one call` (#92); `feat(session): forge-ci proof checks the line each kit.json ciProof job prints when its gate passed` |
 | Files the kit writes are no session's work | 2026-12-21 | CHANGELOG 2026-12-22, тридцять четвертий `stable`; `fix(session): files the kit's hooks write are no session's work, decided in one helper` (#105); `fix(session): regenerate exits 1 when it leaves the index conflicted, and integrate runs no git hook` (#93) |
 | Siblings are tried together and kept off shared files | 2026-12-21 | CHANGELOG 2026-12-22, тридцять четвертий `stable`; `feat(session): close-siblings integrate runs the checks on sibling branches before any lands` (#91); `feat(session): sub-sessions may not edit or commit the files their siblings build on` (#90) |
+| A build sub-session owns its item to the end | 2026-12-22 | CHANGELOG 2026-12-22, тридцять п'ятий `stable`; `feat(session): a build sub-session owns its item to the end, and its brief asks for a current task list, a real-input proof and CI on its branch` (#123) |
+| Shell calls that need your yes ask first | 2026-12-22 | CHANGELOG 2026-12-22, тридцять п'ятий `stable`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (#101, #99) |
+| Help where the agent's tools fell short | 2026-12-22 | CHANGELOG 2026-12-22, тридцять п'ятий `stable`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (#94, #98, #99, #103) |
+| Lint waits for what a build generates | 2026-12-22 | CHANGELOG 2026-12-22, тридцять п'ятий `stable`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (#97, #85) |
+| Hooks cost less per shell call | 2026-12-22 | CHANGELOG 2026-12-22, тридцять п'ятий `stable`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` |
