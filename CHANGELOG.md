@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-22 — thirty-sixth `stable`
+
+`stable` points at the commit that adds this entry. Always-on rules cut to about 4,100 characters and replying in your language, one Next column for triage, the partner style, kit update, and a kit.json that does not parse is said
+
 What a project that updates should know first (each is told in full below):
 
 1. **The always-on rules shrink to about 4,100 characters and reply in the user's language.** Chat rule 1 now follows the language of your latest message (English when unclear) unless you, your output style or the project's `CLAUDE.md`/`AGENTS.md` set another; the detail the rules dropped is in the new `core:kit-limits` skill, loaded when needed (#104).
