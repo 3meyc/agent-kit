@@ -25,6 +25,7 @@ import { join, resolve } from "node:path";
 import { CORE_ROOT, enabledForProject, findKitCopies, ownMarketplace, pluginDependencies, pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
 import { KIT_FILE } from "../lib/kit-config.mjs";
 import { claudeDirDiffs, outerCheckout } from "../lib/worktree-settings.mjs";
+import { enabledPlugins } from "./plugin-fit.mjs";
 import { validate } from "./schema-check.mjs";
 import { surveyInstalls, tilde } from "./installs.mjs";
 import { checkUpdates, claudeDir, defaultCacheFile, readPluginState, recordApplies, repoRoot, samePath, sourceRef, splitId, updateCommands } from "./update-check.mjs";
@@ -170,15 +171,9 @@ export function checkMarketplaceRefs(project, user, registered) {
  */
 export function checkLoadedPlugins(projectDir, plugins, userDir = claudeDir()) {
   const findings = [];
-  const settings = [
-    readJson(join(projectDir, ".claude", "settings.json")).value ?? {},
-    readJson(join(projectDir, ".claude", "settings.local.json")).value ?? {},
-    readJson(join(userDir, "settings.json")).value ?? {},
-  ];
-  const enabled = new Set();
-  for (const file of settings) {
-    for (const [id, on] of Object.entries(file.enabledPlugins ?? {})) if (on === true) enabled.add(id);
-  }
+  // Merged as Claude Code merges them, a later file winning: a project `false` takes a user `true`
+  // back, and the plugin depending on it does not load (#125).
+  const enabled = new Set(enabledPlugins(projectDir, userDir).keys());
   const loaded = plugins.filter((plugin) => plugin.source === "session");
   for (const plugin of loaded) findings.push({ level: "ok", text: `${plugin.name} loaded for this session with --plugin-dir (${plugin.root})` });
   // The core plugin running this check is loaded too, however it got here.

@@ -15,8 +15,8 @@
 // network.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
-import { claudeDir, readPluginState } from "./update-check.mjs";
+import { pluginDependencies, pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
+import { claudeDir, loadedRecord, readPluginState } from "./update-check.mjs";
 
 export const FIT_FILE = "repo-fit.json";
 
@@ -39,6 +39,19 @@ function readJson(file) {
  */
 export function enabledPlugins(projectDir, userDir = claudeDir()) {
   const enabled = new Map();
+  for (const [id, { on, where }] of pluginSwitches(projectDir, userDir)) if (on) enabled.set(id, where);
+  return enabled;
+}
+
+/**
+ * Every plugin a settings file switches on or off for a project, by id, with the last word and the
+ * file that said it: user, then project, then local settings. Managed settings and `--settings`
+ * are not read.
+ * @param {string} projectDir @param {string} [userDir]
+ * @returns {Map<string, { on: boolean, where: string }>}
+ */
+export function pluginSwitches(projectDir, userDir = claudeDir()) {
+  const switches = new Map();
   const files = [
     [join(userDir, "settings.json"), "your user settings"],
     [join(projectDir, ".claude", "settings.json"), ".claude/settings.json"],
@@ -46,11 +59,84 @@ export function enabledPlugins(projectDir, userDir = claudeDir()) {
   ];
   for (const [file, label] of files) {
     for (const [id, on] of Object.entries(readJson(file)?.enabledPlugins ?? {})) {
-      if (on === true) enabled.set(id, label);
-      else if (on === false) enabled.delete(id);
+      if (on === true || on === false) switches.set(id, { on, where: label });
     }
   }
-  return enabled;
+  return switches;
+}
+
+/** Rows the dependency note lists one by one; the rest share one line. */
+export const DEPS_ROWS = 3;
+
+/** `name` of `name@marketplace`. @param {string} id */
+const nameOf = (id) => (id.lastIndexOf("@") > 0 ? id.slice(0, id.lastIndexOf("@")) : id);
+
+/**
+ * The enabled plugins Claude Code will not load here because a declared dependency is not enabled
+ * in the merged settings (#125): its `claude plugin list --json` reports `dependency-unsatisfied`,
+ * cause `not-enabled`, for exactly that (probed with Claude Code 2.1.353). A plugin that fails
+ * takes the ones depending on it along, so this runs to a fixed point. A dependency enabled but
+ * without an install record is not named: Claude Code 2.1.353 loaded one from its marketplace's
+ * folder all the same, and `kit doctor` names a missing install. A plugin loaded with
+ * `--plugin-dir` (`sessionNames`) counts as loaded under any marketplace. File reads only; managed
+ * settings and version ranges are not read. Returns `{ id, dep, why, fix }` per plugin, by id.
+ * @param {{ projectDir: string, userDir?: string, state?: ReturnType<typeof readPluginState>, sessionNames?: Set<string> }} options
+ */
+export function unloadedPlugins({ projectDir, userDir = claudeDir(), state = readPluginState(userDir), sessionNames = new Set() }) {
+  const switches = pluginSwitches(projectDir, userDir);
+  const keys = new Map();
+  /** @param {string} id */
+  const rootOf = (id) => {
+    const entries = state.installed[id];
+    const record = Array.isArray(entries) ? loadedRecord(entries, projectDir, keys) : null;
+    return record && typeof record.installPath === "string" && existsSync(record.installPath) ? record.installPath : null;
+  };
+  const loaded = new Set([...switches].filter(([, s]) => s.on).map(([id]) => id));
+  /** @param {string} id */
+  const depsOf = (id) => {
+    const root = rootOf(id);
+    // No install record: its manifest is not read here, so its dependencies are not checked.
+    if (root === null) return [];
+    const marketplace = id.slice(id.lastIndexOf("@") + 1);
+    return pluginDependencies(root).map((dep) => ({ id: `${dep.name}@${dep.marketplace ?? marketplace}`, name: dep.name }));
+  };
+  const out = [];
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const id of [...loaded].sort()) {
+      if (sessionNames.has(nameOf(id))) continue;
+      const dep = depsOf(id).find((d) => !loaded.has(d.id) && !sessionNames.has(d.name));
+      if (!dep) continue;
+      loaded.delete(id);
+      changed = true;
+      const set = switches.get(dep.id);
+      if (set?.on) out.push({ id, dep: dep.id, why: "which did not load either", fix: "" });
+      else out.push({ id, dep: dep.id, why: set ? `which is off in ${set.where}` : "which no settings file enables", fix: `kit plugin on ${dep.id}` });
+    }
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** @param {ReturnType<typeof unloadedPlugins>} unloaded */
+export function depsText(unloaded) {
+  if (unloaded.length === 0) return "";
+  // It shares the checks hook's output budget (docs/spikes.md S10).
+  const lines = unloaded.slice(0, DEPS_ROWS).map(({ id, dep, why, fix }) => {
+    const how = fix ? ` Fix: \`${fix}\` (into the repo's .claude/settings.json).` : "";
+    return `⚠︎ ${id} is enabled but does not load: it needs ${dep}, ${why}; its rules, skills and hooks are missing.${how}`;
+  });
+  if (unloaded.length > DEPS_ROWS) lines.push(`⚠︎ and ${unloaded.length - DEPS_ROWS} more enabled plugins with a dependency that is not met; \`kit doctor\` lists them.`);
+  lines.push("Tell the user this first, before any other work; run a fix only on their yes, and the plugin loads from the next session.");
+  return lines.join("\n");
+}
+
+/**
+ * The SessionStart note for this session's unmet plugin dependencies, "" when there are none.
+ * @param {{ projectDir: string, repo?: string, userDir?: string }} options
+ */
+export function pluginDepsNote({ projectDir, repo = projectDir, userDir = claudeDir() }) {
+  const sessionNames = new Set(pluginRoots(projectDir, { marketplaces: {}, installed: {} }, sessionPluginDirs({ cwd: repo, processes: [] })).filter((p) => p.source === "session").map((p) => p.name));
+  return depsText(unloadedPlugins({ projectDir, userDir, sessionNames }));
 }
 
 /** The checkout holding `path`: the nearest folder at or above it with a `.git`, or null. @param {string} path */
@@ -138,10 +224,10 @@ export function fitText(unfit) {
   // It shares the checks hook's output budget (docs/spikes.md S10).
   const lines = unfit.slice(0, FIT_ROWS).map(({ id, where, signals }) => {
     const shows = signals.slice(0, 3).map(signalLabel).join(", ");
-    return `⚠︎ ${id} is enabled (${where}) but this repo shows none of its signs (${shows}${signals.length > 3 ? ", …" : ""}); its skills still load here. Add "${id}": false to enabledPlugins in .claude/settings.json.`;
+    return `⚠︎ ${id} is enabled (${where}) but this repo shows none of its signs (${shows}${signals.length > 3 ? ", …" : ""}); its skills still load here. Fix: \`kit plugin off ${id}\` (into the repo's .claude/settings.json).`;
   });
   if (unfit.length > FIT_ROWS) lines.push(`⚠︎ and ${unfit.length - FIT_ROWS} more enabled plugins this repo shows no sign of; switch each off the same way.`);
-  lines.push("Tell the user this first, before any other work.");
+  lines.push("Tell the user this first, before any other work; run a fix only on their yes, and it holds from the next session.");
   return lines.join("\n");
 }
 

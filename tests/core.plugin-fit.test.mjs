@@ -2,12 +2,14 @@
 // the repo matches none of is named at session start, with the settings line that switches it off.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { enabledPlugins, fitText, pluginFitNote, repoFits, unfitPlugins } from "../plugins/core/src/plugin-fit.mjs";
+import { depsText, enabledPlugins, fitText, pluginFitNote, repoFits, unfitPlugins, unloadedPlugins } from "../plugins/core/src/plugin-fit.mjs";
+import { runPlugin } from "../plugins/core/src/plugin-switch.mjs";
+import { checkLoadedPlugins } from "../plugins/core/src/doctor.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const hook = join(repo, "plugins", "core", "hooks", "session-start.mjs");
@@ -55,8 +57,8 @@ describe("plugin fit", () => {
     assert.deepEqual(unfit.map((item) => item.id), ["python@agent-kit", "svelte@agent-kit"], "sdlc declares no fit, so it fits every repo");
     const note = pluginFitNote({ projectDir: app, paths: [app], userDir: user, plugins: PLUGINS }).split("\n");
     console.log(`# first line: ${note[0]}`);
-    assert.match(note[1], /^⚠︎ svelte@agent-kit is enabled \(your user settings\) but this repo shows none of its signs \(svelte in a package\.json, @sveltejs\/kit in a package\.json, svelte\.config\.js, …\); its skills still load here\. Add "svelte@agent-kit": false to enabledPlugins in \.claude\/settings\.json\.$/);
-    assert.equal(note.at(-1), "Tell the user this first, before any other work.");
+    assert.match(note[1], /^⚠︎ svelte@agent-kit is enabled \(your user settings\) but this repo shows none of its signs \(svelte in a package\.json, @sveltejs\/kit in a package\.json, svelte\.config\.js, …\); its skills still load here\. Fix: `kit plugin off svelte@agent-kit` \(into the repo's \.claude\/settings\.json\)\.$/);
+    assert.equal(note.at(-1), "Tell the user this first, before any other work; run a fix only on their yes, and it holds from the next session.");
   });
 
   it("match: says nothing when the repo fits, or when the project switches the plugin off", () => {
@@ -88,6 +90,74 @@ describe("plugin fit", () => {
     }
     write(app, "kit.json", '{"hooks":{"off":["update-check","tools-check","codegraph-offer","plugin-fit"]}}\n');
     assert.equal(checks("startup").stdout, "");
+  });
+
+  it("plugin-deps: names an enabled plugin whose dependency is off or enabled nowhere, and the ones it takes along (#125)", () => {
+    const { user, app } = fixture("deps", ["core@agent-kit", "sdlc@agent-kit", "my-rules@my-kit", "my-extra@my-kit"]);
+    const overlay = (name, deps) => {
+      const root = join(scratch, "deps", "my-kit", name);
+      write(root, ".claude-plugin/plugin.json", JSON.stringify({ name, dependencies: deps }));
+      return root;
+    };
+    const record = (installPath) => [{ scope: "user", installPath }];
+    write(user, "plugins/installed_plugins.json", JSON.stringify({
+      plugins: {
+        "core@agent-kit": record(join(repo, "plugins", "core")),
+        "sdlc@agent-kit": record(join(repo, "plugins", "sdlc")),
+        "my-rules@my-kit": record(overlay("my-rules", ["core@agent-kit", "sdlc@agent-kit"])),
+        "my-extra@my-kit": record(overlay("my-extra", ["my-rules"])),
+      },
+    }));
+    assert.deepEqual(unloadedPlugins({ projectDir: app, userDir: user }), [], "every dependency enabled");
+    write(app, ".claude/settings.json", JSON.stringify({ enabledPlugins: { "sdlc@agent-kit": false } }));
+    const off = unloadedPlugins({ projectDir: app, userDir: user });
+    assert.deepEqual(off.map(({ id, dep, why }) => [id, dep, why]), [
+      ["my-extra@my-kit", "my-rules@my-kit", "which did not load either"],
+      ["my-rules@my-kit", "sdlc@agent-kit", "which is off in .claude/settings.json"],
+    ]);
+    const lines = depsText(off).split("\n");
+    assert.equal(lines[1], "⚠︎ my-rules@my-kit is enabled but does not load: it needs sdlc@agent-kit, which is off in .claude/settings.json; its rules, skills and hooks are missing. Fix: `kit plugin on sdlc@agent-kit` (into the repo's .claude/settings.json).");
+    assert.match(lines.at(-1), /^Tell the user this first/);
+    assert.deepEqual(unloadedPlugins({ projectDir: app, userDir: user, sessionNames: new Set(["sdlc"]) }), [], "a --plugin-dir copy meets it");
+    write(app, ".claude/settings.json", "{}");
+    write(user, "settings.json", JSON.stringify({ enabledPlugins: { "core@agent-kit": true, "my-rules@my-kit": true } }));
+    assert.deepEqual(unloadedPlugins({ projectDir: app, userDir: user }).map(({ why }) => why), ["which no settings file enables"]);
+    assert.equal(depsText([]), "");
+    // kit doctor merges the settings the same way: a project `false` takes the user `true` back.
+    write(user, "settings.json", JSON.stringify({ enabledPlugins: { "core@agent-kit": true, "sdlc@agent-kit": true, "my-rules@my-kit": true } }));
+    write(app, ".claude/settings.json", JSON.stringify({ enabledPlugins: { "sdlc@agent-kit": false } }));
+    const plugins = [{ root: join(scratch, "deps", "my-kit", "my-rules"), name: "my-rules", source: "installed", id: "my-rules@my-kit" }];
+    assert.deepEqual(checkLoadedPlugins(app, plugins, user).map((f) => f.text), ["my-rules needs sdlc@agent-kit, which is neither enabled nor loaded with --plugin-dir"]);
+  });
+
+  it("kit plugin on|off writes one enabledPlugins entry, keeps the rest, and refuses a broken file (#122)", () => {
+    const { user, app } = fixture("switch", ["svelte@agent-kit"]);
+    write(app, ".claude/settings.json", JSON.stringify({ permissions: { allow: ["Bash(ls)"] }, enabledPlugins: { "core@agent-kit": true } }));
+    const lines = [];
+    const run = (...args) => runPlugin(app, args, { print: (line) => lines.push(line), userDir: user });
+    assert.equal(run("off", "svelte@agent-kit"), 0);
+    assert.match(lines[0], /^kit plugin: wrote "svelte@agent-kit": false into enabledPlugins of \.claude\/settings\.json \(it was on in your user settings\)/);
+    const written = JSON.parse(readFileSync(join(app, ".claude", "settings.json"), "utf8"));
+    assert.deepEqual(written, { permissions: { allow: ["Bash(ls)"] }, enabledPlugins: { "core@agent-kit": true, "svelte@agent-kit": false } });
+    lines.length = 0;
+    assert.equal(run("off", "svelte@agent-kit"), 0);
+    assert.match(lines[0], /already in \.claude\/settings\.json; nothing written/);
+    write(app, ".claude/settings.local.json", JSON.stringify({ enabledPlugins: { "svelte@agent-kit": true } }));
+    lines.length = 0;
+    run("off", "python@agent-kit");
+    assert.equal(run("on", "web-ext@agent-kit", "--local"), 0);
+    assert.equal(JSON.parse(readFileSync(join(app, ".claude", "settings.local.json"), "utf8")).enabledPlugins["web-ext@agent-kit"], true);
+    lines.length = 0;
+    write(app, ".claude/settings.json", JSON.stringify({ enabledPlugins: {} }));
+    run("off", "svelte@agent-kit");
+    assert.match(lines[1], /\.claude\/settings\.local\.json still says true and wins over \.claude\/settings\.json/);
+    write(app, ".claude/settings.json", "{ broken");
+    lines.length = 0;
+    assert.equal(run("off", "svelte@agent-kit"), 1);
+    assert.match(lines[0], /does not parse .*nothing written/);
+    assert.equal(readFileSync(join(app, ".claude", "settings.json"), "utf8"), "{ broken");
+    assert.equal(run("maybe", "svelte@agent-kit"), 2);
+    assert.equal(run("on", "svelte"), 2);
   });
 
   it("names five plugins a line each and counts the rest", () => {

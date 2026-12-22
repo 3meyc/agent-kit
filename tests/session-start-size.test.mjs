@@ -11,7 +11,8 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { newPluginsText, rulesText, updateText } from "../plugins/core/hooks/session-start.mjs";
 import { toolsNote } from "../plugins/core/src/tools.mjs";
-import { fitText } from "../plugins/core/src/plugin-fit.mjs";
+import { depsText, fitText } from "../plugins/core/src/plugin-fit.mjs";
+import { kitBrokenHookLine } from "../shared/kit-config.mjs";
 import { failureText } from "../plugins/session/scripts/worktree-setup-hook.mjs";
 
 /** Claude Code's cap on one hook's plain stdout, in characters (docs/spikes.md S10). */
@@ -113,7 +114,13 @@ describe("session-start output size", () => {
     const tools = ["rtk", "codegraph", "fallow", "ripgrep"].map((name) => ({ name, action: "install", now: "10.20.300", pin: "10.20.301", detail: "" }));
     const fresh = Array.from({ length: 8 }, (_, i) => ({ id: `plugin-with-a-long-name-${i}@marketplace-with-a-long-name`, plugin: "", marketplace: "", description: "x".repeat(200) }));
     const extra = { launcher: /** @type {"missing"} */ ("missing"), foreign: "/home/someone-with-a-long-name/.local/bin/kit" };
-    const text = `${fitText(unfit)}\n\n${updateText(lagging)}\n\n${newPluginsText(fresh)}\n\n${toolsNote(tools, extra)}\n`;
+    const unloaded = Array.from({ length: 30 }, (_, i) => ({
+      id: `plugin-with-a-long-name-${i}@marketplace-with-a-long-name`,
+      dep: `dependency-with-a-long-name-${i}@marketplace-with-a-long-name`,
+      why: "which is off in .claude/settings.local.json",
+      fix: `kit plugin on dependency-with-a-long-name-${i}@marketplace-with-a-long-name`,
+    }));
+    const text = `${kitBrokenHookLine({ error: `kit.json does not parse (${"x".repeat(120)})` })}\n\n${fitText(unfit)}\n\n${depsText(unloaded)}\n\n${updateText(lagging)}\n\n${newPluginsText(fresh)}\n\n${toolsNote(tools, extra)}\n`;
     assert.ok(report("core session-start checks (30 unfit plugins, 12 lagging, 8 new, every tool)", text) <= KIT_HOOK_BUDGET);
   });
 

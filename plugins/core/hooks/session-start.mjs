@@ -11,7 +11,11 @@
  * 1. `rules` — print `rules/always-on.md`.
  * 1a. `plugin-fit` — first in the checks hook: one line per enabled stack plugin whose
  *    `repo-fit.json` the session's checkout matches none of (`src/plugin-fit.mjs`), with the
- *    settings line that switches it off. Not in the rules hook, whose budget the rules fill.
+ *    `kit plugin off` command that switches it off on the user's yes. Not in the rules hook, whose
+ *    budget the rules fill.
+ * 1b. `plugin-deps` — next: one line per enabled plugin that does not load because a dependency is
+ *    off or not installed (`pluginDepsNote`, #125), with the fix. Core cannot say this when core is
+ *    the dependency that is missing.
  * 2. `update-check` — one short line per kit plugin whose installed commit differs from its
  *    channel (the project's declared marketplace ref, else the registered one) now, up to
  *    `UPDATE_ROWS` and then a count, with the update commands (S8). Only the copy this session loads and the user-scope copy are named
@@ -45,7 +49,7 @@ import { checkoutRoot, hookOff, kitBrokenHookLine, readKit } from "../lib/kit-co
 import { cachedToolsNote, codegraphOfferNote, toolsCacheFile } from "../src/tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile, offerNewPlugins, updateCommands } from "../src/update-check.mjs";
 import { worktreeSettingsNote } from "../lib/worktree-settings.mjs";
-import { pluginFitNote } from "../src/plugin-fit.mjs";
+import { pluginDepsNote, pluginFitNote } from "../src/plugin-fit.mjs";
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -155,6 +159,15 @@ export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } 
       print(pluginFitNote({ projectDir: root, paths: [input?.cwd, process.cwd(), root] }));
     } catch (error) {
       console.error(`core plugin-fit: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  if (checks && !hookOff("plugin-deps", config)) {
+    try {
+      // An enabled plugin whose dependency is off or missing does not load, and nothing in the
+      // session says so (#125). Predicted from the same files Claude Code reads; core itself must load.
+      print(pluginDepsNote({ projectDir: root, repo: checkoutRoot(input?.cwd) ?? root }));
+    } catch (error) {
+      console.error(`core plugin-deps: ${error instanceof Error ? error.message : error}`);
     }
   }
   if (checks && !hookOff("update-check", config) && input?.source !== "compact") {

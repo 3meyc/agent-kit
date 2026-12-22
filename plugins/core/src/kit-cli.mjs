@@ -12,6 +12,7 @@ import { runInventory } from "./inventory.mjs";
 import { ownershipRootDirs } from "./kit-owned.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { runRelease } from "./release.mjs";
+import { runPlugin } from "./plugin-switch.mjs";
 import { runSmokeDist } from "./smoke-dist.mjs";
 import { runTools } from "./tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile } from "./update-check.mjs";
@@ -40,6 +41,10 @@ const USAGE = `Usage: kit <command>
                        (and their dependencies) from local kit checkouts (~/.config/agent-kit/checkouts.json);
                        --run starts it. Warns on a dirty checkout, one off its base branch, and a plugin with no checkout
   dev-server           The dev server port and the matching .claude/launch.json configuration
+  plugin on|off <plugin@marketplace> [--local]
+                       Write that enabledPlugins entry into this checkout's .claude/settings.json
+                       (settings.local.json with --local) and say what it wrote; the session-start
+                       plugin notices offer it, to run on the user's yes
   tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index]
                        Install rtk, CodeGraph, Fallow and ripgrep at the kit's pins (asks before each, Y by default;
                        --yes for all), clear old copies, offer codegraph init for this repo; --check only reports
@@ -242,6 +247,9 @@ export function main(argv) {
       return runDotfiles(args);
     case "smoke-dist":
       return runSmokeDist(args);
+    case "plugin":
+      // The checkout the command runs in, so a worktree's change lands with its branch.
+      return runPlugin(rootFor(), args);
     case undefined:
     case "help":
     case "--help":
