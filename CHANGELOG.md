@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-22 — thirty-fifth `stable`
+
+`stable` points at the commit that adds this entry. Shell calls that need your yes ask first, a commit carrying a secret is refused, build sub-sessions own their item to the end, and hooks cost less per call
+
 What a project that updates should know first (each is told in full below):
 
 1. **A kill by pattern or a force push now asks, and a shell edit of a repository file gets a note.** `pkill`, `killall`, `taskkill /IM`, `Stop-Process -Name` and `git push --force` (any form) get Claude Code's permission prompt from core's new `shell-guard` duty; a one-liner that writes a repository file runs, with a line naming Edit and Write; `hooks.off: ["shell-guard"]` turns both off (#101).
