@@ -1,8 +1,7 @@
 // `kit <command>`: the core plugin's command line, on the Bash PATH through bin/kit. Skills call
 // it as `node "${CLAUDE_PLUGIN_ROOT}/src/kit-cli.mjs" …`, which needs no PATH.
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isDirectRun, projectRoot } from "../lib/hook-utils.mjs";
+import { isDirectRun, projectRoot, readJson } from "../lib/hook-utils.mjs";
 import { runAdopt } from "./adopt.mjs";
 import { runDev } from "./dev-plugins.mjs";
 import { runDoctor } from "./doctor.mjs";
@@ -70,14 +69,6 @@ const USAGE = `Usage: kit <command>
                        Build this browser extension and copy it into the one folder Chrome loads unpacked,
                        shared by every worktree (paths.smokeDist in the main checkout), its card stamped
                        with the checkout and the build time`;
-
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
 
 export function printCommands(root, print = console.log) {
   const kit = readKit(root);

@@ -41,10 +41,10 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { EDIT_TOOLS, isDirectRun, readHookInput, repoRelativePath } from "../lib/hook-utils.mjs";
+import { EDIT_TOOLS, isDirectRun, readHookInput, realOrSame, repoRelativePath } from "../lib/hook-utils.mjs";
 import { KIT_FILE, checkoutRoot, hookOff, kitBrokenHookLine, lintOnEdit, readKit, rootFor } from "../lib/kit-config.mjs";
 import { matchesAny, missingDeclarations, withFile } from "../src/lint-match.mjs";
 
@@ -65,15 +65,6 @@ function editedAbsolutePath(input) {
   const filePath = input?.tool_input?.file_path;
   if (typeof filePath !== "string" || filePath === "") return null;
   return isAbsolute(filePath) ? filePath : resolve(input?.cwd ?? process.cwd(), filePath);
-}
-
-/** The real path (symlinks resolved, Windows 8.3 short names expanded as git does), else `path`. @param {string} path */
-function realOrSame(path) {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return path;
-  }
 }
 
 /** Whether this edit changed the `kit.json` at the root of `root`. @param {Record<string, any>} input @param {string} root */

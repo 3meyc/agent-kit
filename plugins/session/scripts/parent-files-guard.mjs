@@ -21,18 +21,11 @@
  */
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
+import { existingDir, isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit } from "../lib/kit-config.mjs";
 import { allowedParentGlobs, refusedParentFiles, sessionRole } from "./session-role.mjs";
 
 export const HOOK_ID = "parent-files-guard";
-
-/** The nearest existing folder at or above `path`'s folder. @param {string} path */
-function existingDir(path) {
-  let dir = dirname(path);
-  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
-  return dir;
-}
 
 /** Whether a `.git` file is a worktree's pointer, as git reads one: its first line opens with `gitdir:` (R3). @param {string} file */
 function gitdirFile(file) {

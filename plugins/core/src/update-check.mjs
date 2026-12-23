@@ -8,11 +8,12 @@
 // `extraKnownMarketplaces` when it declares one, else the ref this machine registered the
 // marketplace at; a plugin whose catalog entry names a git repository of its own follows that
 // repository's ref instead (`pluginRemote`). Which install record a session loads, when one plugin is installed at several
-// scopes, follows S11 (`loadedRecord`). Node built-ins only.
+// scopes, follows S11 (`loadedRecord`).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { readJson } from "../lib/hook-utils.mjs";
 
 /**
  * How long a cached SHA that agrees with the installs is trusted: the longest a new release can go
@@ -26,14 +27,6 @@ const MIN_READ_MS = 250;
 /** Claude Code's config folder: `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
 export function claudeDir() {
   return process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), ".claude");
-}
-
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
 }
 
 /** `known_marketplaces.json` and `installed_plugins.json`, or empty records when absent. */

@@ -1,11 +1,11 @@
 // Which GitHub repository a kit plugin comes from, so a gap found while using it can be opened as
 // an issue there (docs/changing.md, Reporting a gap). The repository is the plugin's marketplace
 // source: the one the project declares in `.claude/settings.json` `extraKnownMarketplaces` when it
-// declares one, else the one this machine registered (`known_marketplaces.json`). Node built-ins
-// only; never throws.
-import { readFileSync } from "node:fs";
+// declares one, else the one this machine registered (`known_marketplaces.json`). Never
+// throws.
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
+import { readJson } from "./hook-utils.mjs";
 
 /** The label a kit gap carries in the kit's repository. */
 export const KIT_GAP_LABEL = "kit-gap";
@@ -13,14 +13,6 @@ export const KIT_GAP_LABEL = "kit-gap";
 /** Claude Code's config folder: `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
 export function configDir() {
   return process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), ".claude");
-}
-
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
 }
 
 /**

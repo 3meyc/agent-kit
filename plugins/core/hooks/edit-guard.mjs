@@ -20,7 +20,7 @@
  */
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
+import { existingDir, isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff, readKit } from "../lib/kit-config.mjs";
 import { configDir, kitRepo, marketplaceOfPath } from "../lib/kit-repo.mjs";
 import { matchesAny } from "../lib/globs.mjs";
@@ -53,13 +53,6 @@ export function realish(path) {
   } catch {
     return path;
   }
-}
-
-/** The nearest existing folder at or above `path`'s folder. @param {string} path */
-function existingDir(path) {
-  let dir = dirname(path);
-  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
-  return dir;
 }
 
 /** A refusal as PreToolUse JSON output. @param {string} reason */

@@ -14,6 +14,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - session: the close-out triage proposes `Right now: here` by context, not size: a follow-up whose context is in the session and that needs no choice is done there, after its own local check, however big; `fork` is for work the session cannot carry, `fresh` for evidence in files it never worked in. A size test had sent work the session could finish cheaply to the backlog.
 - core: `core:kit-limits` names two limits: core's `rtk-rewrite` hook hides a command from a `claude -p --allowedTools` allowance (RTK honours only rules in the settings files), so such a run sets `hooks.off: ["rtk-rewrite"]` in that project; and an OS hosted CI leaves out is proven on a developer's machine of that OS, never untested.
 - core, sdlc, session: one shared git helper (`shared/git.mjs`, vendored into the three) replaces 18 private copies; each caller keeps its own timeout, buffer size and value on failure. No behaviour change.
+- core, session: the small helpers copied beside it are shared too: `readJson` (6 copies), `realOrSame` (3) and `existingDir` (2) live in `shared/hook-utils.mjs`, and `readJsonFile` (2), which says why a file could not be read, in core's `json-text.mjs`. No behaviour change.
 
 ## 2026-12-22 — thirty-sixth `stable`
 

@@ -41,11 +41,27 @@ export function projectRoot() {
 }
 
 /** The real path (symlinks resolved, Windows short names expanded, as git prints it), else `path`. @param {string} path */
-function realOrSame(path) {
+export function realOrSame(path) {
   try {
     return realpathSync.native(path);
   } catch {
     return path;
+  }
+}
+
+/** The nearest existing folder at or above `path`'s folder. @param {string} path */
+export function existingDir(path) {
+  let dir = dirname(path);
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  return dir;
+}
+
+/** A JSON file's value, or null when it is missing or does not parse. @param {string} file */
+export function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
   }
 }
 

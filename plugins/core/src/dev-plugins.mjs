@@ -4,24 +4,16 @@
 // <marketplace>=<path>`), adds the dependencies those plugins name, and prints the command or,
 // with `--run`, starts it. A plugin whose marketplace has no checkout stays on the installed copy.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { gitOut, gitRaw } from "../lib/git.mjs";
 import { configDir } from "./inventory.mjs";
+import { readJsonFile as readJson } from "./json-text.mjs";
 import { pluginDependencies } from "./kit-owned.mjs";
 import { tilde } from "./installs.mjs";
 
 export const CHECKOUTS_FILE = "checkouts.json";
-
-function readJson(file) {
-  if (!existsSync(file)) return { missing: true };
-  try {
-    return { value: JSON.parse(readFileSync(file, "utf8")) };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
-  }
-}
 
 const expandHome = (path, home = homedir()) => (path === "~" || path.startsWith("~/") ? join(home, path.slice(1)) : path);
 

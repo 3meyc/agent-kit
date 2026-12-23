@@ -16,19 +16,12 @@ import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { BASE_MARKETPLACE } from "./doctor.mjs";
 import { applyJsonEdits } from "./json-text.mjs";
+import { readJson } from "../lib/hook-utils.mjs";
 import { KIT_FILE } from "../lib/kit-config.mjs";
 import { findKitCopies } from "./kit-owned.mjs";
 
 export const SCHEMA_URL = "https://raw.githubusercontent.com/3meyc/agent-kit/stable/schema/kit.schema.json";
 export const BASE_SOURCE = "3meyc/agent-kit#stable";
-
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
 
 /** `owner/repo#ref` → a GitHub marketplace source. */
 export function githubSource(spec) {

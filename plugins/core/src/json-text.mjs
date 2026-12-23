@@ -3,6 +3,20 @@
 // and drifts a formatted file from its formatter's output, so `kit adopt` adds its keys here.
 //
 // Strict JSON only (what `JSON.parse` reads); comments are not kept because none can be there.
+import { existsSync, readFileSync } from "node:fs";
+
+/**
+ * A JSON file read for a report that says what is wrong with it: `{ value }`, `{ missing: true }`,
+ * or `{ error }` when it does not parse. @param {string} file
+ */
+export function readJsonFile(file) {
+  if (!existsSync(file)) return { missing: true };
+  try {
+    return { value: JSON.parse(readFileSync(file, "utf8")) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 /**
  * The value tree of a JSON text with offsets: `start`/`end` bound each value, and each object

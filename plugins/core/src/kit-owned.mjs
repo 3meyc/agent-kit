@@ -4,17 +4,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, delimiter, dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readJson } from "../lib/hook-utils.mjs";
 import { loadedRecord, readPluginState } from "./update-check.mjs";
 
 export const CORE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
 
 /** The plugin's name: its manifest's, else the install id's, else the folder's. */
 function pluginName(root, id = null) {

@@ -24,9 +24,8 @@
  * Runs in-process from the dispatcher `shell-pre.mjs`, which prints the returned output.
  */
 import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
-import { SHELL_TOOLS } from "../lib/hook-utils.mjs";
+import { SHELL_TOOLS, realOrSame } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff } from "../lib/kit-config.mjs";
 import { commandName, shellCommandWords, shellWriteTargets } from "../lib/shell-edits.mjs";
 
@@ -140,15 +139,6 @@ export function askReasons(command, powershell, depth = 0) {
     }
   }
   return asks;
-}
-
-/** The real path, as `checkoutRoot` gives the root, else `path`. @param {string} path */
-function realOrSame(path) {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return path;
-  }
 }
 
 /**

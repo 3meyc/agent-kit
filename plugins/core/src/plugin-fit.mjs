@@ -13,8 +13,9 @@
 // for a repo it does not fit still loads its skills, and core cannot unload them, so the session
 // start names it with the settings line that switches it off there. File reads only: no git, no
 // network.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { readJson } from "../lib/hook-utils.mjs";
 import { pluginDependencies, pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
 import { claudeDir, loadedRecord, readPluginState } from "./update-check.mjs";
 
@@ -22,14 +23,6 @@ export const FIT_FILE = "repo-fit.json";
 
 /** Plugins the warning names one line each; the rest share one line. */
 export const FIT_ROWS = 5;
-
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The plugins enabled for a project, by id, with the settings file that decides each: user, then

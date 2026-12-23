@@ -20,27 +20,19 @@
 // a worktree nested in another checkout's `.claude/worktrees/` whose `.claude/` differs from that
 // checkout's, since sessions there read the outer one.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CORE_ROOT, enabledForProject, findKitCopies, ownMarketplace, pluginDependencies, pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
 import { KIT_FILE } from "../lib/kit-config.mjs";
 import { osProofConfig } from "../lib/os-proof.mjs";
 import { claudeDirDiffs, outerCheckout } from "../lib/worktree-settings.mjs";
+import { readJsonFile as readJson } from "./json-text.mjs";
 import { enabledPlugins } from "./plugin-fit.mjs";
 import { validate } from "./schema-check.mjs";
 import { surveyInstalls, tilde } from "./installs.mjs";
 import { checkUpdates, claudeDir, defaultCacheFile, readPluginState, recordApplies, repoRoot, samePath, sourceRef, splitId, updateCommands } from "./update-check.mjs";
 
 export const BASE_MARKETPLACE = "agent-kit";
-
-function readJson(file) {
-  if (!existsSync(file)) return { missing: true };
-  try {
-    return { value: JSON.parse(readFileSync(file, "utf8")) };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
-  }
-}
 
 export function loadSchema() {
   return JSON.parse(readFileSync(join(CORE_ROOT, "schema", "kit.schema.json"), "utf8"));
