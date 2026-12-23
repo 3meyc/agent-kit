@@ -13,14 +13,15 @@
  * **staged** blob, not the working copy — the index is what the commit will push — and fails with
  * the path and kind of each match, never the match itself, so the log does not leak it either.
  */
-import { gitRaw, runGit } from "../lib/git.mjs";
+import { LARGE_OUTPUT, gitRaw, runGit } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { findSecrets } from "./ledger-text.mjs";
 
 /** The staged copy; "" when it is deleted or not staged: nothing of it will be committed. @param {string} root @param {string} path */
 function stagedText(root, path) {
-  const shown = runGit(["show", `:${path.replace(/\\/g, "/")}`], { cwd: root });
+  // The default buffer ends at 1 MiB, and a longer record would pass unread.
+  const shown = runGit(["show", `:${path.replace(/\\/g, "/")}`], { cwd: root, ...LARGE_OUTPUT });
   // `error` too: output cut off at the buffer limit may still come with exit 0.
   return !shown.error && shown.status === 0 ? shown.stdout : "";
 }
