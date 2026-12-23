@@ -17,6 +17,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - core, session: the small helpers copied beside it are shared too: `readJson` (6 copies), `realOrSame` (3) and `existingDir` (2) live in `shared/hook-utils.mjs`, and `readJsonFile` (2), which says why a file could not be read, in core's `json-text.mjs`. No behaviour change.
 - repo, all plugins: `python`, `styles`, `svelte` and `web-ext` have no scripts, so they no longer carry a `lib/hook-utils.mjs` none of them imported; three exports nothing used are gone, and 149 names used only inside their own file are no longer exported. No behaviour change.
 - core, sdlc, session: the 19 launchers in the plugins' `bin/` folders are one node launcher instead of three styles; it runs its script as if node had been given that file. No behaviour change, but for one crash message: `node …/src/kit-cli.mjs`, which the core skills call, now reports an unexpected error as one `kit: …` line, as `kit` itself always did, instead of a stack trace.
+- session: `worktree-flow.mjs` (about 2,000 lines) is split along its commands into `worktree-*.mjs` modules beside it: facts, install, adopt, land, remove, origin, child, integrate. The command, its flags and its output are the same. No behaviour change.
 
 ## 2026-12-22 — thirty-sixth `stable`
 

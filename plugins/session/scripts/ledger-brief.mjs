@@ -30,7 +30,7 @@ import { UNCOMMITTED_RECORD_DAYS, latestEdits, openPaths } from "./ledger-claims
 import { filePaths, frontMatterString, listRecords, parseFileLines, parseNextItems } from "./ledger-record.mjs";
 import { clip } from "./ledger-text.mjs";
 import { noteHost, readCommitFacts, worktreeHost } from "./ledger-utils.mjs";
-import { mergedCleanWorktrees } from "./worktree-flow.mjs";
+import { mergedCleanWorktrees } from "./worktree-facts.mjs";
 
 /** This plugin's hook id, as `kit.json` `hooks.off` names it. */
 const HOOK_ID = "ledger-brief";
