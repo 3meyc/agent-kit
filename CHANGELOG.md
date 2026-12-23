@@ -20,6 +20,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - session: `worktree-flow.mjs` (about 2,000 lines) is split along its commands into `worktree-*.mjs` modules beside it: facts, install, adopt, land, remove, origin, child, integrate. The command, its flags and its output are the same. No behaviour change.
 - session: `session-ledger.mjs` (about 1,700 lines) is split the same way into `ledger-*.mjs` modules: state, transcript, write, index, files, conflicts, items. No behaviour change.
 - core, session: the shell-command parser (`shared/shell-edits.mjs`, about 1,100 lines) is split into `shell-words.mjs`, which reads a command line into words, and the write targets built on it; a hook that only needs to know which command runs loads the words alone. No behaviour change.
+- core, session: `git-commit-session.mjs`, `kit tools` (`tools.mjs`) and `evolution.mjs` are split into `commit-*.mjs`, `tools-*.mjs` and `evolution-*.mjs` modules beside them, so no script is over 800 lines. No behaviour change.
 
 ## 2026-12-22 — thirty-sixth `stable`
 
