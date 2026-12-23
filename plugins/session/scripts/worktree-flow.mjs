@@ -796,10 +796,52 @@ function cmdLand({ flags, cwd }) {
   // The checkout holding the base keeps the node_modules of its old commit (#126): say so, never install there.
   if (holder) {
     const changed = (gitOut(["diff", "--name-only", before, "HEAD"], cwd) ?? "").split("\n").filter(Boolean);
-    const hint = landInstallHint({ changed, base: me.base, holderPath: holder.path, install: readKit(holder.path).commands.install });
+    const install = readKit(holder.path).commands.install;
+    const hint = landInstallHint({ changed, base: me.base, holderPath: holder.path, install });
     if (hint) console.log(hint);
+    // A checkout already behind before this landing (F27): what npm installed there against its lockfile.
+    else {
+      const drift = npmInstallDrift(holder.path);
+      if (drift) console.log(staleInstallLine({ drift, base: me.base, holderPath: holder.path, install }));
+    }
   }
   return undefined;
+}
+
+/**
+ * How the dependencies npm installed in `dir` differ from its `package-lock.json`, read from npm's
+ * own record of the install (`node_modules/.package-lock.json`, npm 7 and later); "" when they
+ * match, or when the checkout is no npm one (no `package-lock.json`). pnpm and yarn keep their
+ * records in other forms, which are not read: a checkout on them is never named.
+ * @param {string} dir
+ */
+export function npmInstallDrift(dir) {
+  const read = (file) => {
+    try {
+      return JSON.parse(readFileSync(join(dir, file), "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  const lock = read("package-lock.json");
+  if (!lock?.packages) return "";
+  const pinned = Object.entries(lock.packages).filter(([path, entry]) => path.startsWith("node_modules/") && !entry?.optional && !entry?.link);
+  if (pinned.length === 0) return "";
+  if (!existsSync(join(dir, "node_modules"))) return "node_modules is missing";
+  const installed = read("node_modules/.package-lock.json")?.packages;
+  if (!installed) return "npm's record of the install (node_modules/.package-lock.json) is missing";
+  const off = pinned.filter(([path, entry]) => installed[path]?.version !== entry?.version);
+  if (off.length === 0) return "";
+  const [path, entry] = off[0];
+  const name = path.slice(path.lastIndexOf("node_modules/") + "node_modules/".length);
+  const has = installed[path]?.version;
+  return `${off.length} package(s) differ from package-lock.json, e.g. ${name} ${has ? `${has} installed` : "not installed"}, ${entry?.version} pinned`;
+}
+
+/** The line for a base checkout whose install was stale before this landing. Pure. */
+export function staleInstallLine({ drift, base, holderPath, install }) {
+  const how = install ? `run \`${install}\` there` : "run the project's install there (kit.json sets no commands.install)";
+  return `worktree-flow: ${holderPath} (on ${base}) was behind its own lockfile before this landing: ${drift}; scripts run from there use those packages until you ${how}. Not run here: that checkout is shared.`;
 }
 
 /**

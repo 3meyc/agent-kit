@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from "./session/vitest-comp
 import {
   adoptInstallPlan,
   landInstallHint,
+  npmInstallDrift,
+  staleInstallLine,
   adoptPlan,
   adoptVerdict,
   closeCommand,
@@ -1830,6 +1832,26 @@ describe("land and the base checkout's dependencies (#126)", () => {
     expect(hint).toMatch(/^worktree-flow: pnpm-lock\.yaml, packages\/x\/package\.json changed in what landed, so \/work\/my-app \(on dev\) still has the dependencies of the old dev/);
     expect(hint).toContain("run `pnpm install --frozen-lockfile` there");
     expect(landInstallHint({ ...facts, changed: ["uv.lock"], install: undefined })).toContain("kit.json sets no commands.install");
+  });
+
+  it("names a base checkout whose npm install was already behind its lockfile before the landing (F27)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "worktree-flow-drift-"));
+    try {
+      const lock = (version) => JSON.stringify({ packages: { "": {}, "node_modules/ajv": { version }, "node_modules/fsevents": { version: "2.3.3", optional: true } } });
+      expect(npmInstallDrift(dir)).toBe("");
+      writeFileSync(join(dir, "package-lock.json"), lock("8.20.0"));
+      expect(npmInstallDrift(dir)).toBe("node_modules is missing");
+      mkdirSync(join(dir, "node_modules"));
+      expect(npmInstallDrift(dir)).toMatch(/node_modules\/\.package-lock\.json\) is missing/);
+      writeFileSync(join(dir, "node_modules", ".package-lock.json"), lock("8.20.0").replace(/,"node_modules\/fsevents"[^}]*}/, ""));
+      expect(npmInstallDrift(dir)).toBe("");
+      writeFileSync(join(dir, "package-lock.json"), lock("8.17.1"));
+      const drift = npmInstallDrift(dir);
+      expect(drift).toBe("1 package(s) differ from package-lock.json, e.g. ajv 8.20.0 installed, 8.17.1 pinned");
+      expect(staleInstallLine({ drift, base: "dev", holderPath: "/work/my-app", install: "npm ci" })).toMatch(/^worktree-flow: \/work\/my-app \(on dev\) was behind its own lockfile before this landing: 1 package\(s\) differ.*run `npm ci` there\. Not run here/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("prints the hint after a real landing that changed the lockfile, and installs nothing", () => {
