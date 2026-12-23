@@ -20,6 +20,11 @@ resolution, ownership, authorization, recipes and glossary, project bindings, ex
 compatibility). Then run `sdlc-kit` for this project's paths and commands. If the shell cannot find
 `sdlc-kit`, run `node "${CLAUDE_PLUGIN_ROOT}/bin/sdlc-kit"` with the same arguments.
 
+Every commit this stage makes (preflight fixes, a slice's Review, the archive) goes by the
+commit flow (Project bindings): with the `session` plugin (`session:git` in the skill list) its
+`/git commit` with the paths, never a plain `git add` or `git commit` of your own; without it,
+plain git by explicit path. A refused commit is reported, never retried another way.
+
 ## Ready
 
 Read the committed item and comparison base. Require an approved plan, completed
