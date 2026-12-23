@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-23 — thirty-eighth `stable`
+
+`stable` points at the commit that adds this entry. The ledger secret scan refuses what it cannot read, kit proof --run exits on the check it ran, and tools.mjs exports every tools-probe helper
+
 What a project that updates should know first (each is told in full below):
 
 1. **The ledger secret scan now refuses three cases it used to pass in silence**: a staged ledger record over 64 MiB (too large to scan, with or without a secret in it), a path given to it that is on disk but not staged under that name, and a git that cannot list the staged ledger files. A commit that went through before may now stop, by name; split the record or take it out of the commit.
