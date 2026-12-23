@@ -315,7 +315,7 @@ export function cmdCheck(root, kit, args, print = console.log) {
 }
 
 /** @param {string[]} argv @param {string} [cwd] */
-export function main(argv, cwd = process.cwd()) {
+function main(argv, cwd = process.cwd()) {
   const [command = "status", ...args] = argv;
   if (command === "--help" || command === "-h" || command === "help") {
     console.log(USAGE);

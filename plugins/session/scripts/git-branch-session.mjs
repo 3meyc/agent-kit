@@ -110,7 +110,7 @@ function rename(name) {
 }
 
 /** @param {string[]} args @returns {number} the exit code */
-export function main(args) {
+function main(args) {
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
     console.log(USAGE);
     return 0;

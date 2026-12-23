@@ -119,7 +119,7 @@ const UPDATE_BUDGET_MS = 8000;
  * @param {{ source?: string } | null} input
  * @param {{ budgetMs?: number; part?: "rules" | "checks" | "all" }} [options]
  */
-export async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } = {}) {
+async function main(input, { budgetMs = UPDATE_BUDGET_MS, part = "all" } = {}) {
   const root = projectRoot();
   const config = readKit(root);
   const rules = part !== "checks";

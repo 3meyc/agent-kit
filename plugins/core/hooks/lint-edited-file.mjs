@@ -138,7 +138,7 @@ function betweenEditsText(failures) {
 }
 
 /** PostToolUse: lint the edited file, note what fails and clear what passes. @param {Record<string, any>} input */
-export async function main(input, { dir = notesDir(input) } = {}) {
+async function main(input, { dir = notesDir(input) } = {}) {
   let failures;
   let notes;
   try {
