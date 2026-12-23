@@ -32,7 +32,7 @@ import { ensureBacklogMerge } from "./backlog-merge.mjs";
 import { codegraphStatus, planSetup, readFacts } from "./worktree-setup.mjs";
 
 /** This plugin's hook id, as `kit.json` `hooks.off` names it. */
-export const HOOK_ID = "worktree-setup";
+const HOOK_ID = "worktree-setup";
 const SETUP_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "worktree-setup.mjs");
 
 // Under the hook's own timeout in hooks/hooks.json, so a slow install reports here instead
@@ -42,7 +42,7 @@ const TAIL_LINES = 5;
 // Session-start output over Claude Code's cap is cut to a short preview (docs/spikes.md S10); a
 // failing install can print very long lines, so the tail is clipped by length as well.
 const MAX_TAIL_CHARS = 1500;
-export const RUN_LOG_NAME = "worktree-setup-hook.log";
+const RUN_LOG_NAME = "worktree-setup-hook.log";
 
 /**
  * Where the session runs, and which source said so.

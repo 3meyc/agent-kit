@@ -13,7 +13,7 @@ import { readJsonFile as readJson } from "./json-text.mjs";
 import { pluginDependencies } from "./kit-owned.mjs";
 import { tilde } from "./installs.mjs";
 
-export const CHECKOUTS_FILE = "checkouts.json";
+const CHECKOUTS_FILE = "checkouts.json";
 
 const expandHome = (path, home = homedir()) => (path === "~" || path.startsWith("~/") ? join(home, path.slice(1)) : path);
 
@@ -119,7 +119,7 @@ export function loadCheckouts({ file = join(configDir(), CHECKOUTS_FILE), flags 
  * @param {string} checkout
  * @returns {{ name: string | null, plugins: Map<string, string> } | null}
  */
-export function checkoutPlugins(checkout) {
+function checkoutPlugins(checkout) {
   const manifest = readJson(join(checkout, ".claude-plugin", "marketplace.json")).value;
   if (!manifest || !Array.isArray(manifest.plugins)) return null;
   const plugins = new Map();

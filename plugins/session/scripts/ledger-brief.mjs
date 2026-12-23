@@ -33,7 +33,7 @@ import { noteHost, readCommitFacts, worktreeHost } from "./ledger-utils.mjs";
 import { mergedCleanWorktrees } from "./worktree-flow.mjs";
 
 /** This plugin's hook id, as `kit.json` `hooks.off` names it. */
-export const HOOK_ID = "ledger-brief";
+const HOOK_ID = "ledger-brief";
 
 // The checkout and its ledger, set by `main` from the payload before anything reads them.
 let ROOT = "";
@@ -223,7 +223,7 @@ export function owedCountLine(items, records) {
  * rather than counted forever. Empty at zero.
  * @param {number} items
  */
-export function autoClosedLine(items) {
+function autoClosedLine(items) {
   if (items === 0) return "";
   const what = items === 1 ? "1 Next item" : `${items} Next items`;
   return `${what} auto-closed (expired, past its until date, or its branch or PR landed) — session-ledger --owed lists them, --sweep marks them done`;

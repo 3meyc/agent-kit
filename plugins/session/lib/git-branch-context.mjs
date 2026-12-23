@@ -29,7 +29,7 @@ const git = (...args) => gitOut(args);
 const refExists = (ref) => git("rev-parse", "--verify", "--quiet", ref) !== null;
 
 /** The branch facts of the checkout the process runs in, or null outside a repository. */
-export function branchContext() {
+function branchContext() {
   const branch = git("rev-parse", "--abbrev-ref", "HEAD");
   if (!branch) return null;
   const kit = readKit(rootFor(process.cwd()));

@@ -14,7 +14,7 @@ export const KIT_FILE = "kit.json";
 export const KIT_COMMANDS = Object.freeze(["install", "dev", "check", "lint", "test", "build", "commit", "land", "commitAudit", "commitMessage", "evolutionRender"]);
 
 /** The efforts a started session may get (`closeOut.sessionEffort`), as the desktop app's start call takes them. */
-export const SESSION_EFFORTS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
+const SESSION_EFFORTS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
 
 /** Defaults for the fields the plugins read; they match `schema/kit.schema.json`. */
 export const KIT_DEFAULTS = Object.freeze({
@@ -95,7 +95,7 @@ function strings(list) {
  * written: an invalid one is reported by name where it is used, never dropped quietly. Pure.
  * @param {unknown} value @returns {Record<string, string>}
  */
-export function ciProofLines(value) {
+function ciProofLines(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).filter(([job, pattern]) => job !== "" && typeof pattern === "string" && pattern !== ""));
 }

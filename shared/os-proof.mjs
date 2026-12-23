@@ -10,7 +10,7 @@ import { gitOut, gitRaw } from "./git.mjs";
 import { kitWritten } from "./kit-config.mjs";
 
 /** The OS names `osProof` takes, as projects and CI matrices call them. */
-export const OS_NAMES = Object.freeze(["linux", "macos", "windows"]);
+const OS_NAMES = Object.freeze(["linux", "macos", "windows"]);
 
 /** The OS name for a Node `process.platform`. Pure. @param {string} platform */
 export function osName(platform = process.platform) {

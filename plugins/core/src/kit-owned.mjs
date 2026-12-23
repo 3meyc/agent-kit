@@ -52,7 +52,7 @@ export function pluginDirArgs(tokens, cwd, isPlugin = isPluginDir) {
  * on Windows or when `ps` is missing.
  * @returns {Array<{ exe: string, command: string }>}
  */
-export function ancestorProcesses(max = 12, pid = process.ppid) {
+function ancestorProcesses(max = 12, pid = process.ppid) {
   if (process.platform === "win32") return [];
   // Two `ps` calls for the whole table, then the walk in memory: cheap enough for session start
   // (one call per field and level was not). `comm` and `command` apart, since either holds spaces.
@@ -254,7 +254,7 @@ function stem(path) {
 }
 
 /** Test files of the project, repo-relative: git's tracked and untracked-but-not-ignored files. */
-export function projectTestFiles(projectDir) {
+function projectTestFiles(projectDir) {
   const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
     cwd: projectDir,
     encoding: "utf8",
@@ -317,7 +317,7 @@ export function testsOfOwned(owned, tests, read) {
  * Keys are dot-separated; a key with a dot in its name cannot be named.
  * @param {string} projectDir @param {string} path
  */
-export function ownedPresent(projectDir, path) {
+function ownedPresent(projectDir, path) {
   const hash = path.indexOf("#");
   if (hash === -1) return existsSync(join(projectDir, path));
   let node = readJson(join(projectDir, path.slice(0, hash)));

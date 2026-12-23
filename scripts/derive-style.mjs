@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The derived styles: `[source, overlay, target]`, repo-relative. */
-export const DERIVED_STYLES = [
+const DERIVED_STYLES = [
   ["plugins/styles/output-styles/partner.md", "scripts/styles/discussion.overlay.md", "plugins/styles/output-styles/discussion.md"],
 ];
 

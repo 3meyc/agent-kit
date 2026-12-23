@@ -50,7 +50,7 @@ export function missingDeclarations(root, file, generated, exists = existsSync) 
 }
 
 /** POSIX-shell single quoting for one argument. */
-export function shellQuote(value) {
+function shellQuote(value) {
   return /^[A-Za-z0-9_./:@%+=-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
@@ -58,7 +58,7 @@ export function shellQuote(value) {
  * cmd.exe double quoting for one argument (a Windows file name cannot hold `"`). Bare only when it
  * holds none of the characters cmd or a `.cmd` shim treats specially (`%`, `=`, `,`, `;`, space…).
  */
-export function cmdQuote(value) {
+function cmdQuote(value) {
   return /^[A-Za-z0-9_./:\\@+-]+$/.test(value) ? value : `"${value}"`;
 }
 

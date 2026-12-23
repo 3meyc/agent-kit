@@ -9,14 +9,14 @@ import { dirname, join } from "node:path";
 import { outerCheckout } from "../lib/worktree-settings.mjs";
 import { pluginSwitches } from "./plugin-fit.mjs";
 
-export const PLUGIN_USAGE = `Usage: kit plugin on|off <plugin@marketplace> [--local]
+const PLUGIN_USAGE = `Usage: kit plugin on|off <plugin@marketplace> [--local]
 
 Writes "<plugin@marketplace>": true (on) or false (off) into enabledPlugins of the project's
 .claude/settings.json, or .claude/settings.local.json with --local, and says what it wrote.
 It takes effect from the next session. Exit 0 written or already so, 1 refused, 2 usage.`;
 
 /** @param {string[]} args */
-export function parsePluginArgs(args) {
+function parsePluginArgs(args) {
   const [mode, id, ...rest] = args;
   const local = rest.includes("--local");
   const extra = rest.filter((arg) => arg !== "--local");

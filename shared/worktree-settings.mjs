@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 
 /** The `.claude/` folders whose entries a nested worktree's sessions take from the outer checkout. */
-export const CLAUDE_FOLDERS = ["skills", "agents", "commands", "rules"];
+const CLAUDE_FOLDERS = ["skills", "agents", "commands", "rules"];
 
 const NESTED = /^(.*?)[\\/]\.claude[\\/]worktrees[\\/]([^\\/]+)/;
 
@@ -38,7 +38,7 @@ export function nestedWorktree(path) {
 }
 
 /** JSON with sorted keys, so two files that differ only in key order compare equal. @param {unknown} value */
-export function canonical(value) {
+function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") {
     return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(/** @type {any} */ (value)[key])}`).join(",")}}`;
@@ -47,7 +47,7 @@ export function canonical(value) {
 }
 
 /** A checkout's `.claude/settings.json`: `{ value }`, `{ missing: true }` or `{ error }`. @param {string} dir */
-export function readSettings(dir) {
+function readSettings(dir) {
   const file = join(dir, ".claude", "settings.json");
   if (!existsSync(file)) return { missing: true };
   try {
@@ -120,7 +120,7 @@ export function describeSettingsDiff(diff) {
  * other lacks: `[{ folder, changed: ["+new", "-gone"] }]`, `+` for the branch's own.
  * @param {string} outer @param {string} inner
  */
-export function folderDiffs(outer, inner) {
+function folderDiffs(outer, inner) {
   const diffs = [];
   for (const folder of CLAUDE_FOLDERS) {
     const names = (dir) => {
@@ -156,7 +156,7 @@ export function tildePath(path, home = homedir()) {
 }
 
 /** The most characters of difference the SessionStart note names before it cuts. */
-export const NOTE_DIFF_CHARS = 400;
+const NOTE_DIFF_CHARS = 400;
 
 /**
  * The SessionStart note for a session in a nested worktree whose `.claude/` differs from the outer

@@ -26,7 +26,7 @@ import { SHELL_TOOLS, isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit, rootFor } from "../lib/kit-config.mjs";
 import { stripHeredocs } from "../lib/shell-edits.mjs";
 
-export const HOOK_ID = "codegraph-sync";
+const HOOK_ID = "codegraph-sync";
 const isWindows = process.platform === "win32";
 const SYNC_TIMEOUT_MS = 40_000;
 const LOCK_RETRIES = 10;

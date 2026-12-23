@@ -18,8 +18,8 @@ import { formatKitRepo, kitRepo } from "../lib/kit-repo.mjs";
 // The schema defaults and command names, from the shared kit.json reader. The stages never set up
 // a checkout or start a dev server, so `install` and `dev` are not listed.
 export const DEFAULT_PATHS = KIT_DEFAULTS.paths;
-export const COMMANDS = KIT_COMMANDS.filter((name) => name !== "install" && name !== "dev");
-export const ARCHIVE_DIR = "archive";
+const COMMANDS = KIT_COMMANDS.filter((name) => name !== "install" && name !== "dev");
+const ARCHIVE_DIR = "archive";
 const LIFECYCLE_DOCS = ["intent.md", "spec.md", "plan.md"];
 
 /** kit.json at the root: `{ found, data, error }`. A missing file is not an error. */
@@ -203,7 +203,7 @@ function fmtState(name, s) {
   return out;
 }
 
-export function formatConfig(c) {
+function formatConfig(c) {
   const lines = [`root: ${c.root}`];
   lines.push(
     c.kitJson === "found"
@@ -265,7 +265,7 @@ export function show(name, pluginRoot = PLUGIN_ROOT) {
 }
 
 /** Product paths when `kit.json` `stats.productPaths` is not set. */
-export const DEFAULT_PRODUCT_PATHS = Object.freeze(["src/"]);
+const DEFAULT_PRODUCT_PATHS = Object.freeze(["src/"]);
 
 /** Whether a repo-relative path is one of `roots` (a folder, written with or without `/`, or a file). */
 function underAny(path, roots) {
@@ -304,7 +304,7 @@ export function commitKind({ subject, files }, roots) {
  * Non-merge commits reachable from HEAD, oldest last, as `{ month, subject, files }`; `since` is
  * passed to `git log --since`. @param {string} root @param {string | null} since
  */
-export function readCommits(root, since, run = git) {
+function readCommits(root, since, run = git) {
   const args = ["log", "--no-merges", "--format=%x1e%aI%x1f%s", "--name-only"];
   if (since) args.push(`--since=${since}`);
   const out = run(root, args);

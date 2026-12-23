@@ -50,7 +50,7 @@ export function countsFile(root) {
 /** @typedef {Record<string, { skipped: number, lastRun: string | null }>} Counts */
 
 /** The stored counts, or none. Never throws. @param {string | null} file @returns {Counts} */
-export function readCounts(file) {
+function readCounts(file) {
   if (!file || !existsSync(file)) return {};
   try {
     const steps = JSON.parse(readFileSync(file, "utf8"))?.steps;
@@ -61,7 +61,7 @@ export function readCounts(file) {
 }
 
 /** @param {string | null} file @param {Counts} counts */
-export function writeCounts(file, counts) {
+function writeCounts(file, counts) {
   if (!file) return;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify({ steps: counts }, null, 2)}\n`);
@@ -152,7 +152,7 @@ export function statusLines(kit, counts, scope = null) {
 }
 
 /** Clear the counts of `ids`, stamping the time. Pure. @param {Counts} counts @param {string[]} ids @param {string} now */
-export function clearCounts(counts, ids, now) {
+function clearCounts(counts, ids, now) {
   const next = { ...counts };
   for (const id of ids) next[id] = { skipped: 0, lastRun: now };
   return next;

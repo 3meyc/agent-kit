@@ -7,7 +7,7 @@
  * a separator (`## [Unreleased] - 2026-11-13`). `## Unreleased changes` and `### Unreleased` are
  * not it.
  */
-export const UNRELEASED_HEADING = /^##[ \t]+(?:\[unreleased\]|unreleased)(?:\([^)]*\)|\[[^\]]*\])?(?:[ \t]+[-–—:(\d].*)?\s*$/i;
+const UNRELEASED_HEADING = /^##[ \t]+(?:\[unreleased\]|unreleased)(?:\([^)]*\)|\[[^\]]*\])?(?:[ \t]+[-–—:(\d].*)?\s*$/i;
 
 /** Whether one changelog line is the unreleased heading. @param {string} line */
 export function isUnreleasedHeading(line) {

@@ -52,7 +52,7 @@ const USAGE = `Usage: evolution [status [--since-release [<tag>] | --base <ref>]
   <page> is process, features, a file name in the folder, or a repo-relative path.`;
 
 /** The two pages a project keeps, by kind. */
-export const PAGES = Object.freeze({ process: "process-evolution.md", features: "features-evolution.md" });
+const PAGES = Object.freeze({ process: "process-evolution.md", features: "features-evolution.md" });
 
 /** Paths outside `PROCESS_PATHS` that also change the way of working. */
 const EXTRA_PROCESS_PATHS = [".github/workflows", ".githooks", "lefthook.yml", ".husky"];
@@ -65,7 +65,7 @@ const MIRROR = /^(.+)\.([a-z]{2}(?:-[A-Z]{2})?)\.md$/;
 // Reading a page
 
 /** `YYYY-MM-DD` in local time. @param {Date} [date] */
-export function today(date = new Date()) {
+function today(date = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -368,7 +368,7 @@ function commitsIn(root, { range, after }) {
  * else the newest tag reachable from HEAD; null without any.
  * @param {string} root @param {ReturnType<typeof readKit>} kit
  */
-export function releaseTag(root, kit) {
+function releaseTag(root, kit) {
   const named = typeof kit.raw?.release?.tag === "string" && kit.raw.release.tag.trim() ? kit.raw.release.tag.trim() : "stable";
   if (git(["rev-parse", "--verify", "-q", `refs/tags/${named}^{commit}`], root) !== null) return named;
   return git(["describe", "--tags", "--abbrev=0"], root)?.trim() || null;
@@ -422,7 +422,7 @@ function folderOf(root, kit) {
 }
 
 /** Mirrors of `name` in `dir`: `<stem>.<lang>.md`. @param {string} dir @param {string} name */
-export function mirrorsOf(dir, name) {
+function mirrorsOf(dir, name) {
   if (!existsSync(dir)) return [];
   const stem = name.replace(/\.md$/, "");
   return readdirSync(dir)

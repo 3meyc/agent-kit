@@ -31,7 +31,7 @@ const WINDOW_SLACK_MS = 1500;
  * reads as closed (`sinceSec` stands in for its last commit): a settled record that old is history,
  * and calling it `uncommitted` because the file is dirty again would be the stale claim item 1 fixed.
  */
-export const COMMIT_FACTS_DAYS = 90;
+const COMMIT_FACTS_DAYS = 90;
 
 /**
  * Two `git log` passes: each path's newest commit time on HEAD within the window, and each
@@ -67,7 +67,7 @@ export function readCommitFacts(root = projectRoot()) {
  * How long before a side session's first line the session hosting it may have written its last
  * one: the parent writes its start-session call just before the side session starts.
  */
-export const HOST_SLACK_MS = 5 * 60_000;
+const HOST_SLACK_MS = 5 * 60_000;
 
 /** Whether `root` is a linked worktree: its git dir is not the common one. */
 function isLinkedWorktree(root) {
@@ -133,7 +133,7 @@ function branchAt(root) {
  * against sharing. Pure. @param {Array<string | null>} branches the branches of the lines in the window
  * @param {string | null} branch
  */
-export function sameBranch(branches, branch) {
+function sameBranch(branches, branch) {
   const noted = branches.filter(Boolean);
   return !branch || noted.length === 0 || noted.includes(branch);
 }

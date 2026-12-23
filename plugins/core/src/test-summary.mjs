@@ -16,8 +16,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
-export const JUNIT_CANDIDATES = ["coverage/junit.xml", "junit.xml", "test-results/junit.xml", "reports/junit.xml"];
-export const COVERAGE_CANDIDATES = ["coverage/coverage-summary.json", "coverage/cobertura-coverage.xml", "coverage/lcov.info"];
+const JUNIT_CANDIDATES = ["coverage/junit.xml", "junit.xml", "test-results/junit.xml", "reports/junit.xml"];
+const COVERAGE_CANDIDATES = ["coverage/coverage-summary.json", "coverage/cobertura-coverage.xml", "coverage/lcov.info"];
 const DEFAULT_FAILURES = 10;
 const STALE_MS = 60 * 60_000;
 
@@ -119,7 +119,7 @@ function age(ms) {
  * The summary lines. Pure.
  * @param {ReturnType<typeof parseJunit>} junit @param {{ junitPath: string, ageMs: number, coverage?: { path: string, rows: ReturnType<typeof parseCoverage> } | null, maxFailures?: number }} facts
  */
-export function summaryLines(junit, { junitPath, ageMs, coverage = null, maxFailures = DEFAULT_FAILURES }) {
+function summaryLines(junit, { junitPath, ageMs, coverage = null, maxFailures = DEFAULT_FAILURES }) {
   const counts = [`${junit.passed} passed`];
   if (junit.failed) counts.push(`${junit.failed} failed`);
   if (junit.errored) counts.push(`${junit.errored} errored`);

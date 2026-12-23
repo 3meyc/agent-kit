@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 /** @param {string} filePath */
-export async function countLines(filePath) {
+async function countLines(filePath) {
   let count = 0;
   const lines = createInterface({ input: createReadStream(filePath, { encoding: "utf8" }), crlfDelay: Infinity });
   lines.on("line", () => {

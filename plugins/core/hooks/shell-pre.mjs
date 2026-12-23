@@ -29,7 +29,7 @@ import { run as runSecretScan } from "./secret-scan.mjs";
 import { run as runDeletions } from "./shell-deletions.mjs";
 
 /** The duties, in the order they run; each is `[hook id, async (input, config) => output | void]`. */
-export const DUTIES = [
+const DUTIES = [
   ["shell-deletions", runDeletions],
   ["shell-guard", runGuard],
   ["secret-scan", runSecretScan],

@@ -107,7 +107,7 @@ const DEBUG = Boolean(process.env.LEDGER_DEBUG) || process.argv.includes("--debu
  * mostly tool traffic, and feeding it whole would cost more than the summary is worth.
  * @param {string} transcriptPath
  */
-export function distillTranscript(transcriptPath) {
+function distillTranscript(transcriptPath) {
   /** @type {{ role: string, text: string }[]} */
   const turns = [];
   for (const line of readFileSync(transcriptPath, "utf8").split("\n")) {
@@ -399,7 +399,7 @@ export function summarizeRecord(recordPath, transcriptPath, model = runModel) {
  * @param {string} recordPath @param {{ title?: string, sections: Map<string, string> }} summary
  * @returns {boolean} whether the record was written
  */
-export function writeSummary(recordPath, summary) {
+function writeSummary(recordPath, summary) {
   const current = readFileSync(recordPath, "utf8").replace(/\r\n/g, "\n");
   if (!needsSummary(current)) return false;
   const updated = applySummary(current, summary);

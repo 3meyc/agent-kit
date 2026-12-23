@@ -17,7 +17,7 @@ import { join, relative, resolve } from "node:path";
 import { ownedBy, pluginRoots } from "./kit-owned.mjs";
 
 /** Folders walked recursively, except `scripts`, whose top level only is read. */
-export const DEFAULT_ROOTS = [
+const DEFAULT_ROOTS = [
   ".claude/rules",
   ".claude/skills",
   ".claude/agents",
@@ -26,7 +26,7 @@ export const DEFAULT_ROOTS = [
   "scripts/hooks",
   "scripts",
 ];
-export const DEFAULT_FILES = [
+const DEFAULT_FILES = [
   "AGENTS.md",
   "CLAUDE.md",
   "kit.json",
@@ -49,7 +49,7 @@ const expandHome = (path) => (path === "~" || path.startsWith("~/") ? join(homed
  * @param {string | null} file
  * @returns {{ repos: Record<string, string>, reference: string, roots: string[], files: string[] } | { error: string }}
  */
-export function loadInventoryConfig(file = null) {
+function loadInventoryConfig(file = null) {
   const path = file ?? join(configDir(), "inventory.json");
   if (!existsSync(path)) {
     return {

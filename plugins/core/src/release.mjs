@@ -43,7 +43,7 @@ export function ordinalNumber(text) {
 }
 
 /** Today in the local time zone, as YYYY-MM-DD. @param {Date} [now] */
-export function localDate(now = new Date()) {
+function localDate(now = new Date()) {
   const pad = (value) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
@@ -57,7 +57,7 @@ const FORMATS = new Set(["changelog", "table"]);
  * `from` and `branch` differ, the release commit lands on `from` and `branch` is fast-forwarded to it.
  * @param {ReturnType<typeof readKit>} kit
  */
-export function releaseConfig(kit) {
+function releaseConfig(kit) {
   const raw = kit.raw?.release && typeof kit.raw.release === "object" ? kit.raw.release : {};
   const errors = [];
   const text = (value, fallback) => (typeof value === "string" && value.trim() !== "" ? value.trim() : fallback);
@@ -205,7 +205,7 @@ function remoteCommit(cwd, remote, ref) {
  * @param {{ repo: string, needs: string, tag: string }} base
  * @returns {{ ok: boolean, detail: string }}
  */
-export function baseContains(base) {
+function baseContains(base) {
   const dir = mkdtempSync(join(tmpdir(), "kit-release-base-"));
   try {
     git(dir, ["init", "--bare", "-q"]);
@@ -239,7 +239,7 @@ const EVOLUTION_PAGES = ["process-evolution.md", "features-evolution.md"];
  * @param {string | null} since The commit the tag names now; null on a first release.
  * @param {string} tag
  */
-export function evolutionLine(root, folder, since, tag) {
+function evolutionLine(root, folder, since, tag) {
   const pages = EVOLUTION_PAGES.map((name) => `${folder}/${name}`).filter((path) => existsSync(join(root, ...path.split("/"))));
   if (pages.length === 0) return null;
   const todo = "bring them up to date first: `evolution status --since-release` and the `evolution` skill (session plugin)";
@@ -256,7 +256,7 @@ export function evolutionLine(root, folder, since, tag) {
  * Pure. @param {string} content @param {string} today `YYYY-MM-DD`
  * @returns {{ source: string, what: string, until: string, due: boolean }[]}
  */
-export function backlogRows(content, today) {
+function backlogRows(content, today) {
   const { lines } = splitLines(content);
   const sep = lines.findIndex((line) => /^\|\s*:?-{3,}/.test(line));
   if (sep < 1) return [];
@@ -280,7 +280,7 @@ export function backlogRows(content, today) {
  * @param {string} root @param {string} sdlc `kit.json` `paths.sdlc` @param {string} today
  * @returns {string[] | null}
  */
-export function rideAlongLines(root, sdlc, today) {
+function rideAlongLines(root, sdlc, today) {
   const path = `${sdlc.replace(/^\.\//, "").replace(/\/+$/, "")}/backlog.md`;
   let content;
   try {

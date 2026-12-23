@@ -48,7 +48,7 @@ import { EDIT_TOOLS, isDirectRun, readHookInput, realOrSame, repoRelativePath } 
 import { KIT_FILE, checkoutRoot, hookOff, kitBrokenHookLine, lintOnEdit, readKit, rootFor } from "../lib/kit-config.mjs";
 import { matchesAny, missingDeclarations, withFile } from "../src/lint-match.mjs";
 
-export const HOOK_ID = "lint-edited-file";
+const HOOK_ID = "lint-edited-file";
 const MAX_OUTPUT = 4000;
 
 /**
@@ -68,7 +68,7 @@ function editedAbsolutePath(input) {
 }
 
 /** Whether this edit changed the `kit.json` at the root of `root`. @param {Record<string, any>} input @param {string} root */
-export function editedKitFile(input, root) {
+function editedKitFile(input, root) {
   if (!EDIT_TOOLS.has(input?.tool_name ?? "")) return false;
   const edited = editedAbsolutePath(input);
   return edited !== null && realOrSame(edited) === realOrSame(join(root, KIT_FILE));
@@ -98,7 +98,7 @@ export function lintCommandsFor(input, config, root) {
  * The failure text again, as a note that a declaration the build writes is still missing, so the
  * failure may be only that (#97). Pure. @param {string} failure @param {string[]} missing
  */
-export function awaitingBuildText(failure, missing) {
+function awaitingBuildText(failure, missing) {
   const named = missing.slice(0, 3).map((path) => `\`${path}\``).join(", ");
   return `${failure}\n\n${HOOK_ID}: ${named}${missing.length > 3 ? ` and ${missing.length - 3} more` : ""} not generated yet (a build writes it), so this failure may be only that. It does not stop the turn while that file is missing; once a build writes it, the rule runs again when the turn ends.`;
 }
@@ -120,7 +120,7 @@ const BLOCKED = ".blocked";
  * The folder of this session's noted failures. @param {Record<string, any>} input
  * @param {string} [base] the plugin's data folder, else the system temp folder
  */
-export function notesDir(input, base = process.env.CLAUDE_PLUGIN_DATA || join(tmpdir(), "agent-kit")) {
+function notesDir(input, base = process.env.CLAUDE_PLUGIN_DATA || join(tmpdir(), "agent-kit")) {
   const session = String(input?.session_id || "no-session").replace(/[^\w.-]/g, "_");
   return join(base, "lint-on-edit", session);
 }
@@ -129,7 +129,7 @@ export function notesDir(input, base = process.env.CLAUDE_PLUGIN_DATA || join(tm
 const noteName = (root, command) => `${createHash("sha1").update(`${root}\n${command}`).digest("hex").slice(0, 16)}.json`;
 
 /** The context a failure after an edit adds next to the tool result. Pure. @param {string[]} failures */
-export function betweenEditsText(failures) {
+function betweenEditsText(failures) {
   return [
     ...failures,
     "",

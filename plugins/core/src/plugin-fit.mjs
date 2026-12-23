@@ -19,10 +19,10 @@ import { readJson } from "../lib/hook-utils.mjs";
 import { pluginDependencies, pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
 import { claudeDir, loadedRecord, readPluginState } from "./update-check.mjs";
 
-export const FIT_FILE = "repo-fit.json";
+const FIT_FILE = "repo-fit.json";
 
 /** Plugins the warning names one line each; the rest share one line. */
-export const FIT_ROWS = 5;
+const FIT_ROWS = 5;
 
 /**
  * The plugins enabled for a project, by id, with the settings file that decides each: user, then
@@ -68,7 +68,7 @@ const MANAGED = "managed settings";
  * (read 2026-12-23). `KIT_MANAGED_SETTINGS_DIR` names another (empty: none), so tests do not read
  * the machine's own. @param {string} [platform] @returns {string | null}
  */
-export function managedSettingsDir(platform = process.platform, env = process.env) {
+function managedSettingsDir(platform = process.platform, env = process.env) {
   if (env.KIT_MANAGED_SETTINGS_DIR !== undefined) return env.KIT_MANAGED_SETTINGS_DIR || null;
   if (platform === "darwin") return "/Library/Application Support/ClaudeCode";
   if (platform === "win32") return "C:\\Program Files\\ClaudeCode";
@@ -100,7 +100,7 @@ export function switchFix(mode, id, where) {
 }
 
 /** Rows the dependency note lists one by one; the rest share one line. */
-export const DEPS_ROWS = 3;
+const DEPS_ROWS = 3;
 
 /** `name` of `name@marketplace`. @param {string} id */
 const nameOf = (id) => (id.lastIndexOf("@") > 0 ? id.slice(0, id.lastIndexOf("@")) : id);
@@ -182,7 +182,7 @@ export function pluginDepsNote({ projectDir, repo = projectDir, userDir = claude
 }
 
 /** The checkout holding `path`: the nearest folder at or above it with a `.git`, or null. @param {string} path */
-export function checkoutOf(path) {
+function checkoutOf(path) {
   let dir = resolve(path);
   for (;;) {
     if (existsSync(join(dir, ".git"))) return dir;

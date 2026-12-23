@@ -17,7 +17,7 @@ import { localProofs, osName, osProofConfig, osProofLines } from "../lib/os-proo
 /** Exit codes, so a background `wait` tells its result by its exit alone. */
 export const EXIT = { success: 0, failed: 1, cancelled: 2, unseen: 3, timeout: 4, other: 5, none: 6, gateMissing: 7, gateUnchecked: 8, usage: 64 };
 /** A finished run's exit code: skipped and manual (a GitLab pipeline blocked on a manual job) are neither. */
-export const END_CODE = { success: EXIT.success, failed: EXIT.failed, cancelled: EXIT.cancelled, skipped: EXIT.other, manual: EXIT.other };
+const END_CODE = { success: EXIT.success, failed: EXIT.failed, cancelled: EXIT.cancelled, skipped: EXIT.other, manual: EXIT.other };
 /** Failed reads in a row `wait` takes before it gives up: one blip must not end a long wait. */
 const MAX_READ_FAILURES = 3;
 
@@ -104,7 +104,7 @@ export function parseArgs(argv) {
 }
 
 /** One line for a run. Pure. @param {import("../lib/forge.mjs").Run} run */
-export function runLine(run) {
+function runLine(run) {
   return `${run.id} ${run.state} ${run.name}${run.url ? ` — ${run.url}` : ""}`;
 }
 
@@ -130,7 +130,7 @@ function checkout(cwd) {
  * @param {{ error?: string | null, raw: Record<string, any> | null }} kit
  * @returns {Array<{ key: string | null, text: string }>}
  */
-export function ciProofProblems(kit) {
+function ciProofProblems(kit) {
   // `kitFile`: the file itself would not parse, for a project with or without a ciProof (Z6).
   if (kit.error) return [{ key: null, text: kit.error, kitFile: true }];
   const value = kit.raw?.ciProof;
@@ -146,7 +146,7 @@ export function ciProofProblems(kit) {
  * Whether job `name` is one `ciProof` names under `key`: the same name, or a leg of the matrix the
  * key names (`check` for `check (ubuntu-latest)`). Pure. @param {string} key @param {string} name
  */
-export function proofMatches(key, name) {
+function proofMatches(key, name) {
   return name === key || name.startsWith(`${key} (`);
 }
 
@@ -207,7 +207,7 @@ function checkProofLines(at, proofs, runs) {
 }
 
 /** One line for a ciProof result. Pure. @param {ReturnType<typeof checkProofLines>[number]} result */
-export function proofLine({ key, job, status, text }) {
+function proofLine({ key, job, status, text }) {
   const where = job ? `${key} in ${job}` : key === "" ? '""' : (key ?? "ciProof");
   if (status === "proven") return `  ✓ proof: ${where} — "${text}"`;
   if (status === "missing") return `  ✗ proof: ${where} — green, but no line matches ${text}`;
@@ -300,7 +300,7 @@ async function cmdWait({ positional, values }, at, out) {
  * Every job that did not succeed, one block each: `✗ <name> — <state>, <where>`, the forge's reason,
  * the end of its log. Pure. @param {ReturnType<typeof failedJobs>["jobs"]} jobs @param {(line: string) => void} out
  */
-export function printFailed(jobs, out) {
+function printFailed(jobs, out) {
   for (const job of jobs) {
     out(`✗ ${job.name} — ${jobState(job)}`);
     if (job.reason) out(`  reason: ${job.reason}`);
@@ -390,17 +390,17 @@ function cmdNewest({ positional, values, flags }, at, out) {
 }
 
 /** Hand-overs `proof` follows from a run a newer push cancelled, as the CI wait always did. */
-export const MAX_HANDOVERS = 2;
+const MAX_HANDOVERS = 2;
 /** Worst first: the code `proof` exits with when its runs ended differently. */
 const SEVERITY = [EXIT.unseen, EXIT.failed, EXIT.gateMissing, EXIT.gateUnchecked, EXIT.timeout, EXIT.cancelled, EXIT.other, EXIT.success];
 
 /** The worst of several exit codes (SEVERITY). Pure. @param {number[]} codes */
-export function worstCode(codes) {
+function worstCode(codes) {
   return codes.reduce((worst, code) => (SEVERITY.indexOf(code) < SEVERITY.indexOf(worst) ? code : worst), EXIT.success);
 }
 
 /** One job line in a proof: `✓ unit`, `✗ lint — failed, step Run lint`, `- deploy — skipped`. Pure. @param {import("../lib/forge.mjs").Job} job */
-export function proofJobLine(job) {
+function proofJobLine(job) {
   if (job.state === "success") return `  ✓ ${job.name}`;
   if (!notSucceeded(job)) return `  - ${job.name} — ${job.state}`;
   return `  ${job.allowFailure ? "⚠︎" : "✗"} ${job.name} — ${jobState(job)}`;

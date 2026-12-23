@@ -488,7 +488,7 @@ function mergeMessagePath() {
  * the subject git wrote stays, the reasoning goes under it. Pure.
  * @param {string} mergeMessage `MERGE_MSG` as git wrote it @param {string} body
  */
-export function mergeMessageWithBody(mergeMessage, body) {
+function mergeMessageWithBody(mergeMessage, body) {
   const kept = mergeMessage
     .split("\n")
     .filter((line) => !line.startsWith("#"))

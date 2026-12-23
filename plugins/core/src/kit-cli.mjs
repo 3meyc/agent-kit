@@ -99,7 +99,7 @@ export function printCommands(root, print = console.log) {
   return 0;
 }
 
-export function printDev(root, print = console.log) {
+function printDev(root, print = console.log) {
   const kit = readKit(root);
   if (kit.error) {
     // Exit 0: /core:dev preloads this, and a non-zero exit drops the whole command.

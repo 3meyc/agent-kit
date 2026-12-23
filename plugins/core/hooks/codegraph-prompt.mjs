@@ -27,13 +27,13 @@ import { hookOff, kitBrokenHookLine, readKit, rootFor } from "../lib/kit-config.
 import { sameWorktree, shapeAnswer } from "./codegraph-answer.mjs";
 import { ownHookPresent, settingsFiles } from "./own-hooks.mjs";
 
-export const HOOK_ID = "codegraph-prompt";
+const HOOK_ID = "codegraph-prompt";
 export const OWN_HOOK = /(?:^|[\s"'/\\])codegraph(?:\.cmd)?["']?\s+prompt-hook\b/;
 const isWindows = process.platform === "win32";
 const TIMEOUT_MS = 15_000;
 
 /** Tags of blocks the host (CLI, desktop app, IDE) adds to a prompt; never the user's own words. */
-export const HOST_BLOCKS = [
+const HOST_BLOCKS = [
   "system-reminder",
   "ide_selection",
   "ide_opened_file",

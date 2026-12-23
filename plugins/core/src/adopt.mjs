@@ -20,11 +20,11 @@ import { readJson } from "../lib/hook-utils.mjs";
 import { KIT_FILE } from "../lib/kit-config.mjs";
 import { findKitCopies } from "./kit-owned.mjs";
 
-export const SCHEMA_URL = "https://raw.githubusercontent.com/3meyc/agent-kit/stable/schema/kit.schema.json";
-export const BASE_SOURCE = "3meyc/agent-kit#stable";
+const SCHEMA_URL = "https://raw.githubusercontent.com/3meyc/agent-kit/stable/schema/kit.schema.json";
+const BASE_SOURCE = "3meyc/agent-kit#stable";
 
 /** `owner/repo#ref` → a GitHub marketplace source. */
-export function githubSource(spec) {
+function githubSource(spec) {
   const [repo, ref] = spec.split("#");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`not an owner/repo: ${spec}`);
   return ref ? { source: "github", repo, ref } : { source: "github", repo };
@@ -38,7 +38,7 @@ function packageRunner(projectDir) {
 }
 
 /** Branch names a repo integrates on before its default branch, in the order they are tried. */
-export const INTEGRATION_BRANCHES = ["dev", "develop", "development"];
+const INTEGRATION_BRANCHES = ["dev", "develop", "development"];
 
 /**
  * The branch work lands on: an integration branch (`dev`, `develop`, `development`) the repo has

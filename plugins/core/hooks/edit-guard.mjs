@@ -27,7 +27,7 @@ import { matchesAny } from "../lib/globs.mjs";
 import { enabledForProject, ownMarketplace, ownedBy, pluginRoots } from "../src/kit-owned.mjs";
 import { readPluginState } from "../src/update-check.mjs";
 
-export const HOOK_ID = "edit-guard";
+const HOOK_ID = "edit-guard";
 
 /** The edited file as an absolute path, or null. @param {Record<string, any>} input */
 export function editedPath(input) {
@@ -41,7 +41,7 @@ export function editedPath(input) {
  * sit in folders that do not exist yet), so it compares with git's `--show-toplevel`.
  * @param {string} path
  */
-export function realish(path) {
+function realish(path) {
   let dir = dirname(path);
   const rest = [basename(path)];
   while (!existsSync(dir) && dirname(dir) !== dir) {
@@ -79,7 +79,7 @@ export function ownerOf(rel, plugins) {
  * The refusal for an edit inside Claude Code's plugin folders, or null when `file` is not there.
  * @param {string} file @param {string} dir Claude Code's config folder
  */
-export function pluginFolderRefusal(file, dir) {
+function pluginFolderRefusal(file, dir) {
   let real = dir;
   try {
     real = realpathSync.native(dir);

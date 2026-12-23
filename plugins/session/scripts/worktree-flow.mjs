@@ -832,7 +832,7 @@ export function installDrift(dir) {
  * The `packages:` keys of a pnpm lockfile (`ajv@8.20.0`), as pnpm 9 and 10 write it. Pure.
  * @param {string} text
  */
-export function pnpmPackageKeys(text) {
+function pnpmPackageKeys(text) {
   const keys = new Set();
   let inPackages = false;
   for (const line of text.split(/\r?\n/)) {
@@ -853,7 +853,7 @@ const packageName = (key) => key.slice(0, key.indexOf("@", 1) > 0 ? key.indexOf(
  * (`node_modules/.pnpm/lock.yaml`); what it skipped on purpose (`.modules.yaml` `skipped`, the
  * optional packages for another OS) is no drift. @param {string} dir
  */
-export function pnpmInstallDrift(dir) {
+function pnpmInstallDrift(dir) {
   const pinned = pnpmPackageKeys(readText(dir, "pnpm-lock.yaml") ?? "");
   if (pinned.size === 0) return "";
   if (!existsSync(join(dir, "node_modules"))) return "node_modules is missing";
@@ -881,7 +881,7 @@ export function pnpmInstallDrift(dir) {
  * The entries of a yarn 1 lockfile: each pattern (`ajv@^8.0.0`) and the URL it resolved to. Null
  * for a yarn 2+ lockfile. Pure. @param {string} text
  */
-export function yarnLockEntries(text) {
+function yarnLockEntries(text) {
   if (/^__metadata:/m.test(text)) return null;
   const entries = new Map();
   let patterns = [];
@@ -900,7 +900,7 @@ export function yarnLockEntries(text) {
  * yarn 1: `yarn.lock` against yarn's record of the install (`node_modules/.yarn-integrity`
  * `lockfileEntries`, each pattern and the URL it installed). @param {string} dir
  */
-export function yarnInstallDrift(dir) {
+function yarnInstallDrift(dir) {
   const pinned = yarnLockEntries(readText(dir, "yarn.lock") ?? "");
   if (!pinned || pinned.size === 0) return "";
   if (!existsSync(join(dir, "node_modules"))) return "node_modules is missing";
@@ -1550,7 +1550,7 @@ const INTEGRATE_MARK = "agent-kit-integrate";
  * @param {{ branch: string }} me @param {Array<{ self: boolean, main: boolean, branch: string | null, base: string | null, ahead: number | null }>} all
  * @param {string[]} named
  */
-export function integrateBranches(me, all, named) {
+function integrateBranches(me, all, named) {
   if (named.length) return named;
   return all.filter((t) => !t.self && !t.main && t.branch && t.base === me.branch && (t.ahead ?? 0) > 0).map((t) => t.branch);
 }
@@ -1701,7 +1701,7 @@ function regenerateLedgerIndex(top, path, dryRun, gitOptions = []) {
  * index would carry its conflict markers into a row (J10). Pure.
  * @param {string[]} conflicted @param {{ paths: { ledger: string } }} kit
  */
-export function conflictedRecords(conflicted, kit) {
+function conflictedRecords(conflicted, kit) {
   return conflicted.filter((path) => path !== `${kit.paths.ledger}/INDEX.md` && inLedger(path, kit));
 }
 

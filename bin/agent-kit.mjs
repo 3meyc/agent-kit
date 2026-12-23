@@ -59,7 +59,7 @@ const USAGE = `Usage: agent-kit <command>
         Without paths: the staged files in kit.json paths.ledger.`;
 
 /** @type {Record<string, (args: string[]) => number | Promise<number>>} */
-export const COMMANDS = {
+const COMMANDS = {
   doctor: (args) => doctorCommand(args),
   release: (args) => releaseCommand(args),
   proof: (args) => runProof(rootFor() ?? process.cwd(), args),

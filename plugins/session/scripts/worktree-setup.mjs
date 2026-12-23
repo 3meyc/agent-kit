@@ -111,7 +111,7 @@ function holdsNoFilters(path) {
 }
 
 /** @param {string} top */
-export function readRtkFilterState(top) {
+function readRtkFilterState(top) {
   const filePath = join(top, ".rtk", "filters.toml");
   if (!existsSync(filePath) || !onPath("rtk")) return "none";
   const fileSha = createHash("sha256").update(readFileSync(filePath)).digest("hex");

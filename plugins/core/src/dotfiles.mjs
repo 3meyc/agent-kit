@@ -16,9 +16,9 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DOTFILES_FILE = fileURLToPath(new URL("../dotfiles.json", import.meta.url));
+const DOTFILES_FILE = fileURLToPath(new URL("../dotfiles.json", import.meta.url));
 
-export const DOTFILES_USAGE = `Usage: kit dotfiles <init | apply | collect | check> [--dir <folder>] [--dry-run] [--copy]
+const DOTFILES_USAGE = `Usage: kit dotfiles <init | apply | collect | check> [--dir <folder>] [--dry-run] [--copy]
 
 Keep ~/.claude settings, CLAUDE.md, your skills, agents, commands and output styles in a private
 folder you push as your own git repo, and link it onto each machine.
@@ -71,10 +71,10 @@ export function folderProblems(manifest, dir) {
 }
 
 /** How messages name the commands, for a caller that wraps these under its own. */
-export const KIT_NAMES = { init: "kit dotfiles init", apply: "kit dotfiles apply", collect: "kit dotfiles collect", check: "kit dotfiles check", repo: "claude-dotfiles" };
+const KIT_NAMES = { init: "kit dotfiles init", apply: "kit dotfiles apply", collect: "kit dotfiles collect", check: "kit dotfiles check", repo: "claude-dotfiles" };
 
 /** Files an OS drops into folders; never copied, compared or committed. */
-export const OS_JUNK = [".DS_Store", "Thumbs.db", "desktop.ini"];
+const OS_JUNK = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
 /** Each portable folder's excluded entries as folder-relative paths (`skills/synced`). @param {DotfilesManifest} manifest */
 function excludedPaths(manifest) {
@@ -163,7 +163,7 @@ export function ownPathProblems(base, own) {
 }
 
 /** `~` or `~/…` under `home`. @param {string} path @param {string} home */
-export function underHome(path, home) {
+function underHome(path, home) {
   if (path === "~") return home;
   return path.startsWith("~/") ? join(home, ...path.slice(2).split("/")) : path;
 }
@@ -225,7 +225,7 @@ export function scanText(text) {
  * out the folder-relative paths in `skip` (excluded entries, which git ignores).
  * @param {string} dir @param {string[]} [skip]
  */
-export function scanDir(dir, skip = []) {
+function scanDir(dir, skip = []) {
   /** @type {Finding[]} */
   const findings = [];
   /** @param {string} folder */

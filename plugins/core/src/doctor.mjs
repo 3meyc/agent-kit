@@ -34,7 +34,7 @@ import { checkUpdates, claudeDir, defaultCacheFile, readPluginState, recordAppli
 
 export const BASE_MARKETPLACE = "agent-kit";
 
-export function loadSchema() {
+function loadSchema() {
   return JSON.parse(readFileSync(join(CORE_ROOT, "schema", "kit.schema.json"), "utf8"));
 }
 
@@ -60,7 +60,7 @@ export function checkKitJson(projectDir, schema = loadSchema()) {
 }
 
 /** The plugins this project needs from the base kit, with the reason. */
-export function neededPlugins(config) {
+function neededPlugins(config) {
   const needed = [{ id: `core@${BASE_MARKETPLACE}`, why: "always" }];
   if (config?.ledger === true) needed.push({ id: `session@${BASE_MARKETPLACE}`, why: "kit.json ledger: true" });
   return needed;
@@ -215,7 +215,7 @@ function projectEnabled(projectDir) {
  * marketplace it declares. A project whose settings name neither cares about every plugin.
  * @param {string} projectDir @returns {(plugin: string, marketplace: string) => boolean}
  */
-export function projectPluginFilter(projectDir) {
+function projectPluginFilter(projectDir) {
   const enabled = projectEnabled(projectDir);
   const declared = new Set(Object.keys(readJson(join(projectDir, ".claude", "settings.json")).value?.extraKnownMarketplaces ?? {}));
   if (enabled.size === 0 && declared.size === 0) return () => true;
@@ -281,7 +281,7 @@ export function checkNestedWorktree(projectDir, cwd = process.cwd()) {
  * reads only the shared settings for which plugins the project enables.
  * @param {string} projectDir @param {{ strict?: boolean }} [options]
  */
-export function checkCopies(projectDir, plugins = pluginRoots(projectDir), { strict = false } = {}) {
+function checkCopies(projectDir, plugins = pluginRoots(projectDir), { strict = false } = {}) {
   const copies = findKitCopies(projectDir, enabledForProject(projectDir, plugins, { local: !strict }));
   if (copies.length === 0) return [{ level: "ok", text: "no copies of kit-owned files" }];
   return copies.map((copy) => ({

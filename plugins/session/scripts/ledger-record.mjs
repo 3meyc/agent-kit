@@ -9,7 +9,7 @@ import { clip, sentenceTitle } from "./ledger-text.mjs";
  */
 
 /** The body sections a session writes itself; the hook renders them but never overwrites them. */
-export const AUTHORED_SECTIONS = [
+const AUTHORED_SECTIONS = [
   ["Intent", "What this session was for, and what it found. One or two lines."],
   ["Decisions", "Choices worth not re-litigating, with the reason inline — including what was rejected and why."],
   ["Next", "Imperative call to action for whoever picks this up. `None.` when nothing is owed."],
@@ -22,7 +22,7 @@ export const AUTHORED_SECTIONS = [
  * `references/closing.md`), one item per point, each opening with who raised it (`Claude:` or `User:`);
  * the brief shows the newest so a repeat is seen.
  */
-export const OPTIONAL_SECTIONS = ["Working together"];
+const OPTIONAL_SECTIONS = ["Working together"];
 
 const VIA_SUFFIX = { edit: "", shell: " (shell)", mtime: " (shell, by mtime)" };
 const FIRMNESS = { mtime: 0, shell: 1, edit: 2 };

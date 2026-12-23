@@ -23,7 +23,7 @@ export function readJsonFile(file) {
  * member keeps the offset of its key. Throws on text that is not JSON.
  * @param {string} text
  */
-export function parseTree(text) {
+function parseTree(text) {
   let i = 0;
   const ws = () => {
     while (i < text.length && " \t\n\r".includes(text[i])) i += 1;

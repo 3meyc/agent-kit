@@ -92,7 +92,7 @@ export function dropWorktreeNotice(text) {
  * linked worktree), or null outside git.
  * @param {string} dir @param {(path: string) => boolean} exists
  */
-export function worktreeRoot(dir, exists) {
+function worktreeRoot(dir, exists) {
   for (let current = resolve(dir); ; current = dirname(current)) {
     if (exists(join(current, ".git"))) return current;
     if (dirname(current) === current) return null;

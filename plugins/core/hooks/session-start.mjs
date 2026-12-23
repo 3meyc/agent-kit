@@ -89,7 +89,7 @@ export function updateText(lagging) {
 }
 
 /** Plugins the new-plugin note names one by one; the install line after them names every one. */
-export const NEW_PLUGIN_ROWS = 3;
+const NEW_PLUGIN_ROWS = 3;
 
 /**
  * The note naming plugins a kit marketplace gained that this machine has not installed, with the
@@ -112,7 +112,7 @@ export function newPluginsText(found) {
  * All remote reads of the update check together stay under this, well inside the hook's 15 s
  * timeout in hooks.json, so a run of slow remotes cannot get the hook killed.
  */
-export const UPDATE_BUDGET_MS = 8000;
+const UPDATE_BUDGET_MS = 8000;
 
 /**
  * @param {{ source?: string } | null} input

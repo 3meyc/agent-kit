@@ -90,7 +90,7 @@ export function parentOwned(paths, kit) {
  * it matched only a path equal to `shared/`, which no file is, so it protected nothing (K4.3). Pure.
  * @param {string[]} globs
  */
-export function folderGlobs(globs) {
+function folderGlobs(globs) {
   return globs.map((glob) => (glob.endsWith("/") ? `${glob}**` : glob));
 }
 
@@ -100,7 +100,7 @@ export function folderGlobs(globs) {
  * the `parent-files:` line still wrote the backlog. Pure.
  * @param {string[]} paths @param {{ paths: { sdlc: string } }} kit
  */
-export function topLevelSdlc(paths, kit) {
+function topLevelSdlc(paths, kit) {
   const sdlc = `${kit.paths.sdlc}/`;
   return paths.filter((path) => path.startsWith(sdlc) && path.endsWith(".md") && !path.slice(sdlc.length).includes("/"));
 }

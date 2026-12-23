@@ -15,7 +15,7 @@ import { join } from "node:path";
  */
 
 /** The forges `kit.json` `forge` may name. */
-export const FORGE_KINDS = /** @type {const} */ (["github", "gitlab"]);
+const FORGE_KINDS = /** @type {const} */ (["github", "gitlab"]);
 
 const CLI = { github: "gh", gitlab: "glab" };
 const KNOWN_HOSTS = { "github.com": "github", "gitlab.com": "gitlab" };
@@ -79,7 +79,7 @@ const glabRepo = (forge, repo = forge.repo) => ["-R", `https://${forge.host}/${r
  * the manager installed for the whole machine, which runs the same from any folder.
  * @type {Array<{ manager: string, fails: RegExp, declares: string, binary: (cli: string, env?: NodeJS.ProcessEnv) => string }>}
  */
-export const SHIMS = [
+const SHIMS = [
   {
     manager: "proto",
     fails: /\bproto::tool::\w+/,
@@ -89,7 +89,7 @@ export const SHIMS = [
 ];
 
 /** The shim whose resolve error `stderr` holds, or null. Pure. @param {string | null | undefined} stderr */
-export function shimOf(stderr) {
+function shimOf(stderr) {
   return SHIMS.find((shim) => shim.fails.test(stderr ?? "")) ?? null;
 }
 
@@ -98,7 +98,7 @@ export function shimOf(stderr) {
  * the binary, when it has one. Pure. @param {(typeof SHIMS)[number]} shim @param {string} name
  * @param {string} stderr @param {string} binary @param {string | null} binVar
  */
-export function shimMessage(shim, name, stderr, binary, binVar) {
+function shimMessage(shim, name, stderr, binary, binVar) {
   const code = shim.fails.exec(stderr)?.[0] ?? "";
   const point = binVar ? `set ${binVar} to the ${name} binary` : `put the ${name} binary ahead of ${shim.manager}'s shims on PATH`;
   return `${name} on PATH is ${shim.manager}'s shim and cannot resolve ${name} in this folder (${code}), and ${binary} does not exist: declare ${name} in a ${shim.declares} here, or ${point}`;
@@ -126,7 +126,7 @@ function spawnCli(cli, args, cwd, timeout) {
  * @param {{ cwd?: string, timeout?: number, override?: string | null, binVar?: string | null }} [options]
  * @returns {{ ok: true, stdout: string } | { ok: false, missing: boolean, error: string }}
  */
-export function runForge(forge, args, { cwd, timeout = 15000, override = null, binVar = null } = {}) {
+function runForge(forge, args, { cwd, timeout = 15000, override = null, binVar = null } = {}) {
   const cli = override || forge.cli;
   if (!cli) return { ok: false, missing: true, error: "no GitHub or GitLab remote" };
   const name = forge.cli ?? cli;
@@ -474,7 +474,7 @@ const COLOUR = /(?:\u001b|\^\[)\[[0-9;]*[A-Za-z]/g;
  * @param {ForgeKind | null} kind @param {string} text
  * @returns {string[]}
  */
-export function logLines(kind, text) {
+function logLines(kind, text) {
   const raw = text.replace(/\r\n/g, "\n").split("\n");
   if (kind === "gitlab") {
     return raw.map((line) =>

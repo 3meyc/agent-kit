@@ -28,8 +28,8 @@ import { runInstalls } from "./installs.mjs";
 import { launcherPlan, onPath, writeLauncher } from "./launcher.mjs";
 import { defaultCacheFile } from "./update-check.mjs";
 
-export const TOOLS_FILE = fileURLToPath(new URL("../tools.json", import.meta.url));
-export const TOOLS_COMMAND = "kit tools";
+const TOOLS_FILE = fileURLToPath(new URL("../tools.json", import.meta.url));
+const TOOLS_COMMAND = "kit tools";
 /** The name `--only` takes for the `kit` launcher (launcher.mjs), which is no pinned tool. */
 const LAUNCHER = "kit";
 
@@ -46,7 +46,7 @@ export function readTools(file = TOOLS_FILE) {
 }
 
 /** `~` or `~/…` to the home folder. @param {string} path */
-export function expandHome(path) {
+function expandHome(path) {
   if (path === "~") return homedir();
   return path.startsWith("~/") || path.startsWith(`~${sep}`) ? join(homedir(), path.slice(2)) : path;
 }
@@ -245,7 +245,7 @@ export function shadowedVerdict(name, spec, copies) {
 }
 
 /** The tool's version banner, or not found. `.cmd` shims need a shell on Windows. @param {string[]} command @returns {Probe} */
-export function probeVersion(command) {
+function probeVersion(command) {
   const [binary, ...args] = command;
   try {
     const raw =
@@ -358,7 +358,7 @@ export function toolsCacheFile(updateCacheFile) {
 
 /** @typedef {{ yes: boolean; check: boolean; dryRun: boolean; index: boolean | null; mergiraf: boolean | null; only: string[] | null; help?: boolean; error?: string }} ToolsOptions */
 
-export const TOOLS_USAGE = `Usage: kit tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index] [--mergiraf | --no-mergiraf]
+const TOOLS_USAGE = `Usage: kit tools [--yes] [--check] [--dry-run] [--only rtk,codegraph] [--index | --no-index] [--mergiraf | --no-mergiraf]
 
 Install rtk, CodeGraph, Fallow, ripgrep, gitleaks and mergiraf at the kit's pins, asking before each
 (Y by default; --yes for all), clear old copies of them and stale plugin copies, offer codegraph init
@@ -539,7 +539,7 @@ export async function runTools(args, deps = {}) {
 }
 
 /** The rtk setting that stops its "No hook installed" warning, under `[hooks]` in its config.toml. */
-export const RTK_HOOK_WARNING_LINE = "suppress_hook_warning = true";
+const RTK_HOOK_WARNING_LINE = "suppress_hook_warning = true";
 
 /**
  * rtk's config text with `[hooks] suppress_hook_warning = true`, or null when it already says so.
@@ -649,7 +649,7 @@ async function offerIndex(root, options, interactive, ask, print) {
 }
 
 /** The merge driver git runs for a path whose `merge` attribute is `mergiraf` (mergiraf's own docs). */
-export const MERGIRAF_DRIVER = "mergiraf merge --git %O %A %B -s %S -x %X -y %Y -p %P -l %L";
+const MERGIRAF_DRIVER = "mergiraf merge --git %O %A %B -s %S -x %X -y %Y -p %P -l %L";
 /** Lockfiles keep git's text merge: a conflict there is settled by rerunning the install. */
 export const LOCKFILES_TEXT_MERGE = ["pnpm-lock.yaml merge=text", "package-lock.json merge=text"];
 const MERGIRAF_BLOCK_START = "# >>> agent-kit: mergiraf (kit tools)";

@@ -58,7 +58,7 @@ export function proofAfter(before, platform = process.platform) {
     : `kit-step: recorded as this machine's ${os} proof for ${was.commit.slice(0, 7)} (tree ${was.tree.slice(0, 7)})`;
 }
 
-export const STEP_USAGE = `Usage: kit-step <<'KIT_STEP'
+const STEP_USAGE = `Usage: kit-step <<'KIT_STEP'
 <command>
 KIT_STEP
 

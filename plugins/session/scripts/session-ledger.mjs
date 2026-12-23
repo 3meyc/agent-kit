@@ -111,9 +111,9 @@ import { hookOff, inLedger, kitBrokenStop, kitWritten, ledgerDir, ledgerHookOn, 
  */
 
 /** This plugin's hook id for the Stop hook, as `kit.json` `hooks.off` names it. */
-export const HOOK_ID = "ledger-stop";
+const HOOK_ID = "ledger-stop";
 /** The detached summarizer this hook may spawn; a project lists it in `hooks.off` to spend no tokens. */
-export const SUMMARIZER_ID = "ledger-summarize";
+const SUMMARIZER_ID = "ledger-summarize";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 
 // The checkout this run works on and what its `kit.json` says, set once by `init` before anything

@@ -25,7 +25,7 @@ import { existingDir, isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit } from "../lib/kit-config.mjs";
 import { allowedParentGlobs, refusedParentFiles, sessionRole } from "./session-role.mjs";
 
-export const HOOK_ID = "parent-files-guard";
+const HOOK_ID = "parent-files-guard";
 
 /** Whether a `.git` file is a worktree's pointer, as git reads one: its first line opens with `gitdir:` (R3). @param {string} file */
 function gitdirFile(file) {

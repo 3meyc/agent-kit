@@ -1,6 +1,6 @@
 // Helpers shared by the agent-kit hook scripts. Edit this file only here, in `shared/`:
-// `scripts/vendor-shared.mjs` copies it into every plugin's `lib/`, so each plugin stays
-// self-contained once installed. Node built-ins only; no imports from other kit files.
+// `scripts/vendor-shared.mjs` copies it into the `lib/` of each plugin that has scripts, so each
+// stays self-contained once installed. Node built-ins only; no imports from other kit files.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -12,13 +12,7 @@ export const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]
 export const SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
 
 /** Where Claude Code puts the linked worktrees of a checkout, relative to its root. */
-export const WORKTREES_DIR = join(".claude", "worktrees");
-
-/**
- * Set on a hook process that another hook handed its payload to (`runWorktreeCopy`), so the
- * child does not hand off in turn.
- */
-export const HANDED_OFF_ENV = "AGENT_KIT_HANDED_OFF";
+const WORKTREES_DIR = join(".claude", "worktrees");
 
 let cachedRoot = null;
 
@@ -98,7 +92,7 @@ export function gitTopByWalk(dir) {
  * @param {string} top
  * @returns {{ gitDir: string, commonDir: string } | null}
  */
-export function gitDirsByRead(top) {
+function gitDirsByRead(top) {
   if (gitEnvSet()) return null;
   const entry = join(top, ".git");
   try {
@@ -284,27 +278,6 @@ export function linkedWorktreeScript(cwd, scriptRel, root = projectRoot(), exist
 }
 
 /**
- * Run a worktree's copy of a hook script on the same payload: synchronous, with the child's output
- * inherited, and `HANDED_OFF_ENV` set so the child does not hand off in turn. A failure is
- * reported on stderr under `label` and never thrown: a hook that cannot hand off still completes.
- * @param {{ dir: string, script: string }} target @param {object} payload
- * @param {string} label The calling hook's name. @param {number} timeoutMs
- */
-export function runWorktreeCopy(target, payload, label, timeoutMs) {
-  const result = spawnSync(process.execPath, [target.script], {
-    cwd: target.dir,
-    input: JSON.stringify(payload),
-    stdio: ["pipe", "inherit", "inherit"],
-    timeout: timeoutMs,
-    env: { ...process.env, [HANDED_OFF_ENV]: "1" },
-  });
-  if (result.status !== 0) {
-    const reason = result.error ? result.error.message : `exit ${result.status}`;
-    console.error(`${label}: hand-off to ${target.script} failed (${reason})`);
-  }
-}
-
-/**
  * Append one line to a diagnostic log in the git common dir — the main checkout's `.git/`, shared
  * by every worktree and never tracked. Diagnostic only: a failure is reported on stderr and never
  * stops the hook.
@@ -377,17 +350,12 @@ export async function readHookInput() {
   }
 }
 
-/** Repo-relative POSIX path of the file an Edit/Write tool targeted, or null when outside the repo. */
-export function editedFilePath(input) {
-  return repoRelativePath(input?.tool_input?.file_path, input?.cwd ?? process.cwd());
-}
-
 /**
  * Files that define *how work is done* in a project — the agent layer, settings, MCP servers and
  * the kit manifest — as opposed to the product code. A session that edits one is a process
  * change. Directories match recursively. A project adds its own through `extra`.
  */
-export const PROCESS_PATHS = [
+const PROCESS_PATHS = [
   "AGENTS.md",
   "CLAUDE.md",
   "kit.json",

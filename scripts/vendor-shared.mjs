@@ -15,12 +15,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const check = process.argv.includes("--check");
 
 /** Which plugins get which shared file. A plugin that needs one more adds itself here. */
-export const SHARED_TARGETS = {
+const SHARED_TARGETS = {
   "changelog.mjs": ["core", "session"],
   "forge.mjs": ["core", "session"],
   "git-branch-context.mjs": ["core", "session"],
   "git.mjs": ["core", "sdlc", "session"],
   "globs.mjs": ["core", "session"],
+  "hook-utils.mjs": ["core", "sdlc", "session"],
   "kit-config.mjs": ["core", "sdlc", "session"],
   "kit-repo.mjs": ["core", "sdlc", "session"],
   "os-proof.mjs": ["core", "session"],

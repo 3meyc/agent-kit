@@ -19,7 +19,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { gitOut } from "../lib/git.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 
-export const SMOKE_USAGE = `Usage: kit smoke-dist [--no-build] [<folder>]
+const SMOKE_USAGE = `Usage: kit smoke-dist [--no-build] [<folder>]
 
 Build this checkout (kit.json commands.build) and copy its build (paths.dist, default dist/) into
 the one folder Chrome loads unpacked: <folder>, else paths.smokeDist (default smoke-dist/) in the

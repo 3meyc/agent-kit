@@ -25,7 +25,7 @@ import { SHELL_TOOLS } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff } from "../lib/kit-config.mjs";
 import { commandName, shellCommandWords } from "../lib/shell-edits.mjs";
 
-export const HOOK_ID = "secret-scan";
+const HOOK_ID = "secret-scan";
 const TIMEOUT_MS = 20_000;
 const MAX_NAMED = 5;
 const GIT_VALUE_OPTIONS = /^(-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--config-env)$/;
@@ -58,7 +58,7 @@ export function gitleaksArgs(action) {
  * @param {string} report
  * @returns {string[]}
  */
-export function findingLines(report) {
+function findingLines(report) {
   let findings;
   try {
     findings = JSON.parse(report);

@@ -24,7 +24,7 @@ function stagedText(root, path) {
 }
 
 /** The staged (added, copied, modified, renamed) files in the ledger folder. @param {string} root */
-export function stagedLedgerFiles(root) {
+function stagedLedgerFiles(root) {
   try {
     const ledger = readKit(root).paths.ledger;
     return (gitRaw(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", "--", ledger], root) ?? "").split("\0").filter(Boolean);
@@ -38,7 +38,7 @@ export function stagedLedgerFiles(root) {
  * the staged files in the ledger folder (`kit.json` `paths.ledger`).
  * @param {string} root @param {string[]} paths
  */
-export function scanStaged(root, paths) {
+function scanStaged(root, paths) {
   const hits = [];
   for (const path of paths.length > 0 ? paths : stagedLedgerFiles(root)) {
     for (const { kind } of findSecrets(stagedText(root, path))) hits.push(`${path}: ${kind}`);

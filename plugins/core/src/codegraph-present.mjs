@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isDirectRun, projectRoot } from "../lib/hook-utils.mjs";
 
-export function codegraphState(root = projectRoot()) {
+function codegraphState(root = projectRoot()) {
   const index = existsSync(join(root, ".codegraph"));
   const cli = spawnSync("codegraph", ["--version"], { encoding: "utf8", shell: process.platform === "win32", timeout: 5000 });
   return { index, cli: cli.status === 0 };

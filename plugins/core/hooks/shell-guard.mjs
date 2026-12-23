@@ -29,7 +29,7 @@ import { SHELL_TOOLS, realOrSame } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff } from "../lib/kit-config.mjs";
 import { commandName, shellCommandWords, shellWriteTargets } from "../lib/shell-edits.mjs";
 
-export const HOOK_ID = "shell-guard";
+const HOOK_ID = "shell-guard";
 
 const KILL_BY_NAME = new Set(["pkill", "killall"]);
 const PS_STOP = new Set(["stop-process", "spps"]);

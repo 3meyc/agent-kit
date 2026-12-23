@@ -38,7 +38,7 @@ export function readPluginState(dir = claudeDir()) {
 }
 
 /** Clone URL and ref of a marketplace source, or null when it is not a git source. */
-export function marketplaceRemote(source) {
+function marketplaceRemote(source) {
   if (!source || typeof source !== "object") return null;
   const ref = sourceRef(source);
   if (source.source === "github" && typeof source.repo === "string") {
@@ -56,7 +56,7 @@ export function marketplaceRemote(source) {
  * @param {string | null} root
  * @returns {Record<string, any>}
  */
-export function declaredMarketplaces(root) {
+function declaredMarketplaces(root) {
   if (!root) return {};
   const declared = readJson(join(root, ".claude", "settings.json"))?.extraKnownMarketplaces;
   if (!declared || typeof declared !== "object") return {};
@@ -68,7 +68,7 @@ export function declaredMarketplaces(root) {
  * (`<installLocation>/.claude-plugin/marketplace.json`), or null when the catalog is not on disk.
  * @param {ReturnType<typeof readPluginState>} state @param {string} marketplace @param {string} plugin
  */
-export function catalogEntry(state, marketplace, plugin) {
+function catalogEntry(state, marketplace, plugin) {
   const location = state.marketplaces[marketplace]?.installLocation;
   if (typeof location !== "string") return null;
   const plugins = readJson(join(location, ".claude-plugin", "marketplace.json"))?.plugins;
@@ -82,7 +82,7 @@ export function catalogEntry(state, marketplace, plugin) {
  * so the plugin follows its marketplace's ref.
  * @param {any} source
  */
-export function pluginRemote(source) {
+function pluginRemote(source) {
   if (!source || typeof source !== "object") return null;
   let url = null;
   if (source.source === "github" && typeof source.repo === "string") url = `https://github.com/${source.repo}.git`;
@@ -127,7 +127,7 @@ function lsRemote(remote, timeoutMs) {
  * The native call also expands Windows 8.3 short names (`C:\Users\RUNNER~1`), which git never
  * prints, so a path from the payload or the temp folder compares equal to git's.
  */
-export function realPath(path) {
+function realPath(path) {
   try {
     return realpathSync.native(resolve(path));
   } catch {

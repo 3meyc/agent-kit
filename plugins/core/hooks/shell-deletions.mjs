@@ -34,12 +34,12 @@ import { checkoutRoot, hookOff, ledgerHookOn, readKit, rootFor } from "../lib/ki
 import { shellWriteTargets } from "../lib/shell-edits.mjs";
 
 export { shellDeletionsLog };
-export const HOOK_ID = "shell-deletions";
+const HOOK_ID = "shell-deletions";
 /**
  * The id the session plugin's copy of this hook had; it was removed because both copies ran and
  * logged every snapshot twice. Listing it in `hooks.off` still switches this one off.
  */
-export const OLD_SESSION_HOOK_ID = "ledger-shell-deletions";
+const OLD_SESSION_HOOK_ID = "ledger-shell-deletions";
 const PHASES = { PreToolUse: "pre", PostToolUse: "post" };
 
 /**

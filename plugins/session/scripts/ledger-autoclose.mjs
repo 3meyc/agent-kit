@@ -33,8 +33,6 @@ import { readKit } from "../lib/kit-config.mjs";
  *    what the local branch held at the end of the record's day.
  */
 
-/** Days an `Open question at Stop` item stays open; `kit.json` `ledgerAutoClose.questionDays`. */
-export const QUESTION_DAYS = 7;
 const DAY_MS = 86_400_000;
 /** How long a "not merged" answer from `gh` is trusted before asking again. */
 const PR_RECHECK_MS = 6 * 3_600_000;
@@ -276,7 +274,7 @@ function readCache(path) {
  * forge a change reference meant before the kit knew another.
  * @param {string} root @returns {import("../lib/forge.mjs").Forge}
  */
-export function checkoutForge(root) {
+function checkoutForge(root) {
   return orGitHub(forgeOf(git(["remote", "get-url", "origin"], root)?.trim(), readKit(root).forge));
 }
 
