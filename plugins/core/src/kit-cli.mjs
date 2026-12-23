@@ -60,11 +60,13 @@ const USAGE = `Usage: kit <command>
                        Cut a release of a kit repo: notes, CI green on the forge, check, commit, push,
                        move the stable tag (dry run unless --yes; --no-ci releases a commit CI did not
                        prove; kit.json release says where the notes live)
-  proof [<ref>] [--run]
+  proof [<ref>] [--run [--all]]
                        Which OSes the commit is proven on, one line per OS in kit.json osProof.want:
                        hosted CI, a passing local check recorded for its tree, or unproven (the machine
-                       a developer works on is the runner for its own OS); --run runs the check here and
-                       records it when it passes on a clean tree
+                       a developer works on is the runner for its own OS); exit 1 while one is
+                       unproven. --run runs the check here and records it when it passes on a clean
+                       tree; its exit is the check's (an OS still waiting for its proof is only named);
+                       --all also fails it while a wanted OS is unproven
   smoke-dist [--no-build] [<folder>]
                        Build this browser extension and copy it into the one folder Chrome loads unpacked,
                        shared by every worktree (paths.smokeDist in the main checkout), its card stamped

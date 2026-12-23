@@ -146,18 +146,38 @@ describe("kit-step records the local proof", () => {
 });
 
 describe("kit proof", () => {
-  it("--run records, and a wanted OS with no source reads as unproven with exit 1", () => {
+  // The check runs in a child process with its output on the terminal, so --run goes through one too.
+  const runIn = (dir, args, env = {}) =>
+    spawnSync(process.execPath, ["-e", `import(${JSON.stringify(new URL("../plugins/core/src/proof.mjs", import.meta.url).href)}).then((m) => process.exit(m.runProof(process.cwd(), ${JSON.stringify(args)})))`], { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } });
+
+  it("--run records, exits on the check it ran, and still names a wanted OS with no source (#130)", () => {
     const here = osName();
     const other = ["linux", "macos", "windows"].find((os) => os !== here);
     const dir = repo("kitproof", { osProof: { want: [here, other], ci: [] } });
     const before = proof(dir, [], { platform: process.platform });
     assert.equal(before.code, 1);
     assert.match(before.out, new RegExp(`✗ unproven on ${here}: .*run the project's check here`));
-    const ran = spawnSync(process.execPath, ["-e", `import(${JSON.stringify(new URL("../plugins/core/src/proof.mjs", import.meta.url).href)}).then((m) => process.exit(m.runProof(process.cwd(), ["--run"])))`], { cwd: dir, encoding: "utf8" });
-    assert.equal(ran.status, 1, ran.stdout + ran.stderr);
+    const ran = runIn(dir, ["--run"]);
+    // The check passed: exit 0, though another OS waits for its proof.
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
     assert.match(ran.stdout, new RegExp(`kit proof --run: recorded as this machine's ${here} proof`));
     assert.match(ran.stdout, new RegExp(`✓ ${here}: local check on this machine`));
     assert.match(ran.stdout, new RegExp(`✗ unproven on ${other}: .*on a ${other} machine`));
+    assert.match(ran.stdout, new RegExp(`kit proof --run: the check passed; not proven yet on ${other} \\(--all fails on that\\)`));
+    // Plain `kit proof` and --run --all ask for every OS, and fail while one is unproven.
+    assert.equal(proof(dir, [], { platform: process.platform }).code, 1);
+    assert.equal(runIn(dir, ["--run", "--all"]).status, 1);
+    assert.equal(proof(dir, ["--all"], { platform: process.platform }).code, 1);
+    // A failing check fails --run, whatever the other OSes say.
+    assert.equal(runIn(dir, ["--run"], { FAIL: "1" }).status, 1);
     assert.equal(proof(dir, ["--bogus"]).code, 2);
+  });
+
+  it("--run --all exits 0 once every wanted OS is proven", () => {
+    const here = osName();
+    const dir = repo("kitproof-all", { osProof: { want: [here], ci: [] } });
+    const ran = runIn(dir, ["--run", "--all"]);
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    assert.doesNotMatch(ran.stdout, /not proven yet/);
   });
 });

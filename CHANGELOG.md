@@ -5,6 +5,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 ## Unreleased
 
 - session: **behaviour change**: `scan-ledger-secrets` refuses the commit when a staged ledger record is over 64 MiB, the most it reads whole, and names it as too large to scan, with or without a secret in it; before, such a record passed unread. Split the record or take it out of the commit (#129).
+- core: **behaviour change**: `kit proof --run` exits on the check it ran: 0 when it passed, 1 when it failed. An OS still waiting for its proof, such as Linux and Windows before the push starts their hosted run, stays in the lines and a closing `not proven yet on <os>` line instead of turning a passing check into exit 1. New `--all` (with `--run`) fails while a wanted OS is unproven, as plain `kit proof` does; `kit release` still refuses an unproven OS. The core README lists each exit code (#130).
 
 ## 2026-12-23 — thirty-seventh `stable`
 

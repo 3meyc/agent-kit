@@ -28,11 +28,13 @@ const USAGE = `Usage: agent-kit <command>
         chore(release): <nth> stable release, pushes, moves the stable tag and reads the remote
         back. A dry run unless --yes. kit.json release sets the notes, the check and an overlay's
         base-kit release (docs/changing.md, Releasing).
-  proof [<ref>] [--run]
+  proof [<ref>] [--run [--all]]
         The core plugin's \`kit proof\`: which OSes the commit is proven on, one line per OS in
         kit.json osProof.want (hosted CI, a passing local check recorded for its tree, or
-        unproven). --run runs the project's check on this machine and records it when it passes
-        on a clean tree: the machine a developer works on is the runner for its own OS.
+        unproven); exit 1 while one is unproven. --run runs the project's check on this machine
+        and records it when it passes on a clean tree: the machine a developer works on is the
+        runner for its own OS. Its exit is the check's; an OS still waiting for its proof is only
+        named, and --all fails on it too.
   dev [--checkout <marketplace>=<path>]... [--config <file>] [--run] [-- <claude args>]
         The core plugin's \`kit dev\` for the project at the current git top level: prints the
         \`claude --plugin-dir …\` command that loads its enabled kit plugins, and their

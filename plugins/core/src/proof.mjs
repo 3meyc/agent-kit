@@ -1,9 +1,13 @@
-// `kit proof [<ref>] [--run]`: which OSes `<ref>`'s commit (default HEAD) is proven on, one line
-// per OS in kit.json `osProof.want`: hosted CI, a passing local check recorded for its tree on this
-// checkout, or unproven. The machine a developer works on is the runner for its own OS (F24);
+// `kit proof [<ref>] [--run] [--all]`: which OSes `<ref>`'s commit (default HEAD) is proven on, one
+// line per OS in kit.json `osProof.want`: hosted CI, a passing local check recorded for its tree on
+// this checkout, or unproven. The machine a developer works on is the runner for its own OS (F24);
 // `--run` runs the project's check here and records it when it passes on a clean tree, as the check
-// runner's `kit-step` does. Exit 0 when every wanted OS is proven, 1 when one is not, 2 on a usage
-// error.
+// runner's `kit-step` does.
+// Exit codes: plain `kit proof` asks for every wanted OS: 0 when each is proven, 1 when one is not.
+// `--run` answers for the check it ran: 0 when it passed, 1 when it failed; an OS still waiting for
+// its proof (another OS's CI starts on the push) stays in the lines and does not fail it (#130).
+// `--run --all` asks for both: 1 also while a wanted OS is unproven. 2 on a usage or config error.
+// `kit release` reads the OS lines itself and still refuses an unproven OS.
 import { spawnSync } from "node:child_process";
 import { forgeOf, listRuns, orGitHub } from "../lib/forge.mjs";
 import { readKit } from "../lib/kit-config.mjs";
@@ -18,10 +22,12 @@ import { proofAfter, proofBefore } from "./kit-step.mjs";
 export function runProof(root, args, options = {}) {
   const print = options.print ?? console.log;
   const run = args.includes("--run");
-  const rest = args.filter((arg) => arg !== "--run");
+  // Without --run, kit proof asks for every wanted OS already.
+  const all = !run || args.includes("--all");
+  const rest = args.filter((arg) => arg !== "--run" && arg !== "--all");
   const unknown = rest.filter((arg) => arg.startsWith("-"));
   if (unknown.length || rest.length > 1) {
-    print(`kit proof: unknown argument ${unknown[0] ?? rest[1]}; usage: kit proof [<ref>] [--run]`);
+    print(`kit proof: unknown argument ${unknown[0] ?? rest[1]}; usage: kit proof [<ref>] [--run [--all]]`);
     return 2;
   }
   const ref = rest[0] ?? "HEAD";
@@ -71,5 +77,8 @@ export function runProof(root, args, options = {}) {
   print(`Wanted: ${config.want.join(", ") || "none"}; hosted CI covers ${config.ci.join(", ") || "none"}; the machine a developer works on proves its own OS`);
   const lines = osProofLines(config, { here, ci: ciState(read), local });
   for (const { line } of lines) print(`   ${line}`);
-  return lines.every((entry) => entry.proven) ? 0 : 1;
+  if (all) return lines.every((entry) => entry.proven) ? 0 : 1;
+  const waiting = lines.filter((entry) => !entry.proven).map((entry) => entry.os);
+  if (waiting.length > 0) print(`kit proof --run: the check passed; not proven yet on ${waiting.join(", ")} (--all fails on that)`);
+  return 0;
 }
