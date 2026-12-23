@@ -27,8 +27,11 @@ import { offerIndex, offerMergiraf, silenceRtkHookWarning } from "./tools-setup.
 
 /** @typedef {import("./tools-probe.mjs").ToolSpec} ToolSpec */
 
-// The parts the tests read from this file; each lives in its module.
-export { compareVersions, findOnPath, leftoverFiles, meetsPin, npmBinOccupant, readTools, shadowedVerdict, staleCopies, uninstallCommand, uninstallHint } from "./tools-probe.mjs";
+// The parts the tests and overlay kits read from this file; each lives in its module. Every
+// tools-probe.mjs export is passed on (a test holds it), so a consumer needs no deep import of a
+// module that older releases lack; expandHome, resolveCopy, copiesOnPath, probeVersion and
+// npmGlobalPrefix are here since the thirty-eighth stable (#128).
+export { compareVersions, copiesOnPath, expandHome, findOnPath, leftoverFiles, meetsPin, npmBinOccupant, npmGlobalPrefix, probeVersion, readTools, resolveCopy, shadowedVerdict, staleCopies, uninstallCommand, uninstallHint } from "./tools-probe.mjs";
 export { download, parseChecksums, tarCommand } from "./tools-install.mjs";
 export { cachedToolsNote, planTools, releaseAsset, toolsCacheFile, toolsNote } from "./tools-plan.mjs";
 export { LOCKFILES_TEXT_MERGE, codegraphOfferNote, withHookWarningOff, withMergirafAttributes } from "./tools-setup.mjs";

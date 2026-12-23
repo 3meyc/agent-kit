@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { LAUNCHER_MARK, launcherFiles, launcherPlan, onPath, writeLauncher } from "../plugins/core/src/launcher.mjs";
@@ -558,5 +558,17 @@ describe("kit tools download", () => {
     };
     await assert.rejects(download("https://example.com/a", { fetcher: missing }), /HTTP 404/);
     assert.equal(calls, 1);
+  });
+});
+
+// An overlay imports the tool helpers from tools.mjs, which exists in every release; a deep import
+// of tools-probe.mjs (new in the thirty-seventh stable) would raise its minimum release (#128).
+describe("tools.mjs as the helpers' public face", () => {
+  it("re-exports every name tools-probe.mjs exports", async () => {
+    const probe = await import("../plugins/core/src/tools-probe.mjs");
+    const face = await import("../plugins/core/src/tools.mjs");
+    const missing = Object.keys(probe).filter((name) => face[name] !== probe[name]);
+    assert.deepEqual(missing, [], "add these to tools.mjs's export from ./tools-probe.mjs");
+    assert.equal(face.expandHome("~/x"), join(homedir(), "x"));
   });
 });
