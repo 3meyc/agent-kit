@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { depsText, enabledPlugins, fitText, pluginFitNote, repoFits, switchFix, unfitPlugins, unloadedPlugins } from "../plugins/core/src/plugin-fit.mjs";
+import { depsText, enabledPlugins, fitText, pluginDepsNote, pluginFitNote, repoFits, switchFix, unfitPlugins, unloadedPlugins } from "../plugins/core/src/plugin-fit.mjs";
+import { ancestorsFrom } from "../plugins/core/src/kit-owned.mjs";
 import { runPlugin } from "../plugins/core/src/plugin-switch.mjs";
 import { checkLoadedPlugins } from "../plugins/core/src/doctor.mjs";
 
@@ -117,8 +118,25 @@ describe("plugin fit", () => {
     ]);
     const lines = depsText(off).split("\n");
     assert.equal(lines[1], "⚠︎ my-rules@my-kit is enabled but does not load: it needs sdlc@agent-kit, which is off in .claude/settings.json; its rules, skills and hooks are missing. Fix: `kit plugin on sdlc@agent-kit` (into the repo's .claude/settings.json).");
-    assert.match(lines.at(-1), /^Tell the user this first/);
+    // F25: what it cannot see is said, not guessed.
+    assert.match(lines.at(-1), /^Predicted from settings files; a `--plugin-dir` or MDM\/server-policy load may be unseen: check `\/plugin`\. Tell the user first/);
     assert.deepEqual(unloadedPlugins({ projectDir: app, userDir: user, sessionNames: new Set(["sdlc"]) }), [], "a --plugin-dir copy meets it");
+    // The `claude` process's own --plugin-dir arguments count: the note goes quiet.
+    const sdlcDir = join(repo, "plugins", "sdlc");
+    const claudeProc = [{ exe: "claude", command: `claude --plugin-dir ${sdlcDir}` }];
+    assert.notEqual(pluginDepsNote({ projectDir: app, userDir: user, processes: [], managedDir: null }), "");
+    assert.equal(pluginDepsNote({ projectDir: app, userDir: user, processes: claudeProc, managedDir: null }), "");
+    // Managed settings files win over the project's, and no kit command fixes them.
+    const managed = join(scratch, "deps", "managed");
+    write(managed, "managed-settings.json", JSON.stringify({ enabledPlugins: { "sdlc@agent-kit": true } }));
+    assert.deepEqual(unloadedPlugins({ projectDir: app, userDir: user, managedDir: managed }), [], "managed true beats the project's false");
+    write(managed, "managed-settings.d/10-off.json", JSON.stringify({ enabledPlugins: { "sdlc@agent-kit": false } }));
+    const managedOff = unloadedPlugins({ projectDir: app, userDir: user, managedDir: managed }).find(({ id }) => id === "my-rules@my-kit");
+    assert.deepEqual([managedOff.why, managedOff.fix], ["which is off in managed settings", ""]);
+    assert.deepEqual(ancestorsFrom(new Map([[30, "20"], [20, "1"]]), new Map([[30, "zsh"], [20, "claude"]]), new Map([[30, "zsh"], [20, "claude --plugin-dir x"]]), 30), [
+      { exe: "zsh", command: "zsh" },
+      { exe: "claude", command: "claude --plugin-dir x" },
+    ]);
     write(app, ".claude/settings.json", "{}");
     write(user, "settings.json", JSON.stringify({ enabledPlugins: { "core@agent-kit": true, "my-rules@my-kit": true } }));
     assert.deepEqual(unloadedPlugins({ projectDir: app, userDir: user }).map(({ why }) => why), ["which no settings file enables"]);

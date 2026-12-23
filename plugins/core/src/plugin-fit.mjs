@@ -45,17 +45,19 @@ export function enabledPlugins(projectDir, userDir = claudeDir()) {
 
 /**
  * Every plugin a settings file switches on or off for a project, by id, with the last word and the
- * file that said it: user, then project, then local settings. Managed settings and `--settings`
- * are not read.
- * @param {string} projectDir @param {string} [userDir]
+ * file that said it: user, then project, then local settings, then the managed settings files
+ * (`managed-settings.json`, then `managed-settings.d/*.json` by name), which nothing overrides.
+ * Managed policy from MDM, the Windows registry or a server, and `--settings`, are not read.
+ * @param {string} projectDir @param {string} [userDir] @param {string | null} [managedDir]
  * @returns {Map<string, { on: boolean, where: string }>}
  */
-export function pluginSwitches(projectDir, userDir = claudeDir()) {
+export function pluginSwitches(projectDir, userDir = claudeDir(), managedDir = managedSettingsDir()) {
   const switches = new Map();
   const files = [
     [join(userDir, "settings.json"), "your user settings"],
     [join(projectDir, ".claude", "settings.json"), ".claude/settings.json"],
     [join(projectDir, ".claude", "settings.local.json"), ".claude/settings.local.json"],
+    ...managedFiles(managedDir).map((file) => [file, MANAGED]),
   ];
   for (const [file, label] of files) {
     for (const [id, on] of Object.entries(readJson(file)?.enabledPlugins ?? {})) {
@@ -66,6 +68,30 @@ export function pluginSwitches(projectDir, userDir = claudeDir()) {
 }
 
 const LOCAL = ".claude/settings.local.json";
+const MANAGED = "managed settings";
+
+/**
+ * The folder of this OS's managed settings files, as Claude Code's managed-settings docs give it
+ * (read 2026-12-23). Pure. @param {string} [platform]
+ */
+export function managedSettingsDir(platform = process.platform) {
+  if (platform === "darwin") return "/Library/Application Support/ClaudeCode";
+  if (platform === "win32") return "C:\\Program Files\\ClaudeCode";
+  return "/etc/claude-code";
+}
+
+/** `managed-settings.json`, then each `managed-settings.d/*.json` by name, that exist. @param {string | null} dir */
+function managedFiles(dir) {
+  if (!dir) return [];
+  const files = [join(dir, "managed-settings.json")];
+  const dropIns = join(dir, "managed-settings.d");
+  try {
+    files.push(...readdirSync(dropIns).filter((name) => name.endsWith(".json") && !name.startsWith(".")).sort().map((name) => join(dropIns, name)));
+  } catch {
+    // No drop-in folder.
+  }
+  return files.filter((file) => existsSync(file));
+}
 
 /**
  * The `kit plugin` command that fixes an entry, and the file it writes: the local file when that is
@@ -73,6 +99,8 @@ const LOCAL = ".claude/settings.local.json";
  * @param {"on" | "off"} mode @param {string} id @param {string | undefined} where
  */
 export function switchFix(mode, id, where) {
+  // Nothing in the user's or the project's files overrides a managed key: no command fixes it.
+  if (where === MANAGED) return "";
   return where === LOCAL ? `kit plugin ${mode} ${id} --local` : `kit plugin ${mode} ${id}`;
 }
 
@@ -92,12 +120,13 @@ const nameOf = (id) => (id.lastIndexOf("@") > 0 ? id.slice(0, id.lastIndexOf("@"
  * takes the ones depending on it along, so this runs to a fixed point. A dependency enabled but
  * without an install record is not named: Claude Code 2.1.353 loaded one from its marketplace's
  * folder all the same, and `kit doctor` names a missing install. A plugin loaded with
- * `--plugin-dir` (`sessionNames`) counts as loaded under any marketplace. File reads only; managed
- * settings and version ranges are not read. Returns `{ id, dep, why, fix }` per plugin, by id.
- * @param {{ projectDir: string, userDir?: string, state?: ReturnType<typeof readPluginState>, sessionNames?: Set<string> }} options
+ * `--plugin-dir` (`sessionNames`) counts as loaded under any marketplace. File reads only; the
+ * managed settings files are read (`managedDir`), MDM, registry and server policy and version
+ * ranges are not. Returns `{ id, dep, why, fix }` per plugin, by id.
+ * @param {{ projectDir: string, userDir?: string, state?: ReturnType<typeof readPluginState>, sessionNames?: Set<string>, managedDir?: string | null }} options
  */
-export function unloadedPlugins({ projectDir, userDir = claudeDir(), state = readPluginState(userDir), sessionNames = new Set() }) {
-  const switches = pluginSwitches(projectDir, userDir);
+export function unloadedPlugins({ projectDir, userDir = claudeDir(), state = readPluginState(userDir), sessionNames = new Set(), managedDir = managedSettingsDir() }) {
+  const switches = pluginSwitches(projectDir, userDir, managedDir);
   const keys = new Map();
   /** @param {string} id */
   const rootOf = (id) => {
@@ -140,17 +169,23 @@ export function depsText(unloaded) {
     return `⚠︎ ${id} is enabled but does not load: it needs ${dep}, ${why}; its rules, skills and hooks are missing.${how}`;
   });
   if (unloaded.length > DEPS_ROWS) lines.push(`⚠︎ and ${unloaded.length - DEPS_ROWS} more enabled plugins with a dependency that is not met; \`kit doctor\` lists them.`);
-  lines.push("Tell the user this first, before any other work; run a fix only on their yes, and the plugin loads from the next session.");
+  // What the kit cannot see (F25): no hook input lists the loaded plugins, `--plugin-dir` is read
+  // from the process list only where `ps` exists, and MDM, registry or server policy is no file.
+  lines.push("Predicted from settings files; a `--plugin-dir` or MDM/server-policy load may be unseen: check `/plugin`. Tell the user first; fix only on their yes, for next session.");
   return lines.join("\n");
 }
 
 /**
- * The SessionStart note for this session's unmet plugin dependencies, "" when there are none.
- * @param {{ projectDir: string, repo?: string, userDir?: string }} options
+ * The SessionStart note for this session's unmet plugin dependencies, "" when there are none. The
+ * `claude` process's `--plugin-dir` arguments count as loaded (one `ps` table, not on Windows).
+ * @param {{ projectDir: string, repo?: string, userDir?: string, processes?: Array<{ exe: string, command: string }>, managedDir?: string | null }} options
  */
-export function pluginDepsNote({ projectDir, repo = projectDir, userDir = claudeDir() }) {
-  const sessionNames = new Set(pluginRoots(projectDir, { marketplaces: {}, installed: {} }, sessionPluginDirs({ cwd: repo, processes: [] })).filter((p) => p.source === "session").map((p) => p.name));
-  return depsText(unloadedPlugins({ projectDir, userDir, sessionNames }));
+export function pluginDepsNote({ projectDir, repo = projectDir, userDir = claudeDir(), processes, managedDir }) {
+  // Only when the files predict a problem is the process list worth reading.
+  const managed = managedDir === undefined ? {} : { managedDir };
+  if (unloadedPlugins({ projectDir, userDir, ...managed }).length === 0) return "";
+  const sessionNames = new Set(pluginRoots(projectDir, { marketplaces: {}, installed: {} }, sessionPluginDirs({ cwd: repo, processes })).filter((p) => p.source === "session").map((p) => p.name));
+  return depsText(unloadedPlugins({ projectDir, userDir, sessionNames, ...managed }));
 }
 
 /** The checkout holding `path`: the nearest folder at or above it with a `.git`, or null. @param {string} path */
@@ -238,7 +273,9 @@ export function fitText(unfit) {
   // It shares the checks hook's output budget (docs/spikes.md S10).
   const lines = unfit.slice(0, FIT_ROWS).map(({ id, where, signals }) => {
     const shows = signals.slice(0, 3).map(signalLabel).join(", ");
-    return `⚠︎ ${id} is enabled (${where}) but this repo shows none of its signs (${shows}${signals.length > 3 ? ", …" : ""}); its skills still load here. Fix: \`${switchFix("off", id, where)}\` (into the repo's ${fixFile(switchFix("off", id, where))}).`;
+    const fix = switchFix("off", id, where);
+    const how = fix ? `Fix: \`${fix}\` (into the repo's ${fixFile(fix)}).` : "Managed settings enable it, which only whoever manages this machine can change.";
+    return `⚠︎ ${id} is enabled (${where}) but this repo shows none of its signs (${shows}${signals.length > 3 ? ", …" : ""}); its skills still load here. ${how}`;
   });
   if (unfit.length > FIT_ROWS) lines.push(`⚠︎ and ${unfit.length - FIT_ROWS} more enabled plugins this repo shows no sign of; switch each off the same way.`);
   lines.push("Tell the user this first, before any other work; run a fix only on their yes, and it holds from the next session.");

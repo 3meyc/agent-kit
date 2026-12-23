@@ -61,13 +61,30 @@ export function pluginDirArgs(tokens, cwd, isPlugin = isPluginDir) {
  */
 export function ancestorProcesses(max = 12, pid = process.ppid) {
   if (process.platform === "win32") return [];
-  const ps = (field) => spawnSync("ps", ["-ww", "-o", `${field}=`, "-p", String(pid)], { encoding: "utf8" });
+  // Two `ps` calls for the whole table, then the walk in memory: cheap enough for session start
+  // (one call per field and level was not). `comm` and `command` apart, since either holds spaces.
+  const table = (field) => {
+    const ran = spawnSync("ps", ["-A", "-ww", "-o", `pid=,${field}=`], { encoding: "utf8", timeout: 5000 });
+    const rows = new Map();
+    if (ran.status !== 0) return rows;
+    for (const line of (ran.stdout ?? "").split("\n")) {
+      const match = line.match(/^\s*(\d+)\s(.*)$/);
+      if (match) rows.set(Number(match[1]), match[2].trim());
+    }
+    return rows;
+  };
+  return ancestorsFrom(table("ppid"), table("comm"), table("command"), pid, max);
+}
+
+/**
+ * The ancestor walk over `ps` tables (pid to ppid, comm, command), from `pid` up. Pure.
+ * @param {Map<number, string>} ppids @param {Map<number, string>} comms @param {Map<number, string>} commands
+ */
+export function ancestorsFrom(ppids, comms, commands, pid, max = 12) {
   const found = [];
-  for (let level = 0; level < max && pid > 1; level += 1) {
-    const parent = ps("ppid");
-    if (parent.status !== 0 || !parent.stdout.trim()) break;
-    found.push({ exe: ps("comm").stdout.trim(), command: ps("command").stdout.trim() });
-    pid = Number(parent.stdout.trim());
+  for (let level = 0; level < max && pid > 1 && ppids.has(pid); level += 1) {
+    found.push({ exe: comms.get(pid) ?? "", command: commands.get(pid) ?? "" });
+    pid = Number(ppids.get(pid));
   }
   return found;
 }
