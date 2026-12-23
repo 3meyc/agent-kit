@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { relativeImports } from "../plugins/core/src/kit-owned.mjs";
 import { globMatcher } from "../shared/globs.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -21,11 +22,11 @@ const START = "plugins/core/src/tools.mjs";
 // Watched files that are no import: the entry, the pins, the package npx installs, the workflow.
 const NOT_IMPORTS = ["bin/agent-kit.mjs", "plugins/core/tools.json", "package.json", WORKFLOW];
 
-// `import … from "./x"`, `export … from "./x"`, `import "./x"` and `import("./x")` with a literal
-// relative path; a computed `import(url)` names no file and is left out.
-const IMPORT = /^\s*(?:import|export)\s+(?:[\w$*{}\s,]+?\s+from\s+)?["'](\.{1,2}\/[^"']+)["']|\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/gm;
-
-/** Repo-relative POSIX paths of the files `start` imports, itself included, transitively. */
+/**
+ * Repo-relative POSIX paths of the files `start` imports, itself included, transitively. Imports
+ * are read by core's own reader (`relativeImports`), which keys on `from "./x"`, so a comment
+ * inside a multi-line import list hides nothing; a computed `import(url)` names no file.
+ */
 function importGraph(start, root = ROOT) {
   const seen = new Set();
   const queue = [start];
@@ -34,10 +35,7 @@ function importGraph(start, root = ROOT) {
     if (seen.has(file)) continue;
     seen.add(file);
     const text = readFileSync(join(root, file), "utf8");
-    for (const match of text.matchAll(IMPORT)) {
-      const target = relative(root, resolve(root, dirname(file), match[1] ?? match[2])).replace(/\\/g, "/");
-      queue.push(target);
-    }
+    for (const specifier of relativeImports(text)) queue.push(relative(root, resolve(root, dirname(file), specifier)).replace(/\\/g, "/"));
   }
   return [...seen].sort();
 }
@@ -96,4 +94,6 @@ test("the gap check names a newly imported file and a stale pattern", () => {
   assert.deepEqual(stale, ["plugins/core/src/gone.mjs"]);
   const parsed = workflowPathLists("on:\n  push:\n    paths:\n      - a.mjs\n      - 'b/*.mjs'\n  pull_request:\n    paths:\n      - a.mjs\njobs:\n");
   assert.deepEqual(parsed, [["a.mjs", "b/*.mjs"], ["a.mjs"]]);
+  // A comment inside a multi-line import list does not hide the file it imports.
+  assert.deepEqual(relativeImports(`import {\n  a, // note\n  b,\n} from "./tools-new.mjs";\n`), ["./tools-new.mjs"]);
 });
