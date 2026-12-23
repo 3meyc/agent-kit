@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { isUnreleasedHeading } from "../lib/changelog.mjs";
 import { forgeOf, listRuns, orGitHub } from "../lib/forge.mjs";
 import { kitWritten, readKit } from "../lib/kit-config.mjs";
+import { ciState, commitTree, localProofs, osName, osProofConfig, osProofLines, recordLocalProof, treeState } from "../lib/os-proof.mjs";
 
 const ONES = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"];
 const TEENS = ["tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"];
@@ -499,13 +500,36 @@ export function runRelease(root, args, options = {}) {
   }
 
   // 5b. CI on the forge for the commit released: the local check runs on this machine's system
-  // only, and the forge's run is the proof on the others (Windows, a clean Linux).
+  // only, and the forge's run is the proof on the others (Windows, a clean Linux). With kit.json
+  // osProof, one line per OS it wants says where that OS's proof comes from: hosted CI, a passing
+  // local check recorded for this tree, or this machine's own check in step 6 (the machine is the
+  // runner for its own OS); an OS with none of them refuses.
+  const osConfig = osProofConfig(kit);
   if (head) {
     const forge = orGitHub(forgeOf(git(root, ["remote", "get-url", remote]).out, kit.forge));
-    const ci = ciVerdict(options.ciRuns ? options.ciRuns(head) : listRuns(forge, { sha: head }, { cwd: root }), parsed.noCi);
+    const read = options.ciRuns ? options.ciRuns(head) : listRuns(forge, { sha: head }, { cwd: root });
+    const ci = ciVerdict(read, parsed.noCi);
     say(ci.line);
     if (ci.refusal) refuse(ci.refusal);
+    if (osConfig) {
+      const lines = osProofLines(osConfig, { here: osName(options.platform), ci: ciState(read), local: localProofs(root, "HEAD"), checkNow: Boolean(config.check) });
+      say(`OS proof (kit.json osProof): ${osConfig.want.join(", ") || "none wanted"}; hosted CI covers ${osConfig.ci.join(", ") || "none"}`);
+      for (const { line } of lines) print(`   ${line}`);
+      for (const problem of osConfig.problems) refuse(`kit.json ${problem}`);
+      const unproven = lines.filter((entry) => !entry.proven && !entry.pending && !osConfig.ci.includes(entry.os)).map((entry) => entry.os);
+      if (unproven.length) {
+        const text = `unproven on ${unproven.join(", ")}: no hosted CI and no passing local check recorded for this tree`;
+        if (parsed.noCi) print(`   ${text}; --no-ci releases it unproven`);
+        else refuse(`${text}; run the check on such a machine, or pass --no-ci to release it unproven`);
+      }
+    }
   }
+  /** After a passing check on this machine: record it as this OS's proof for `state`'s tree. */
+  const recordHere = (state) => {
+    if (!state) return;
+    const written = recordLocalProof(root, state, { command: config.check, platform: options.platform });
+    if (osConfig) print(`   ${"error" in written ? `not recorded as this machine's ${osName(options.platform)} proof: ${written.error}` : `recorded as this machine's ${osName(options.platform)} proof for ${state.commit.slice(0, 12)}`}`);
+  };
 
   if (!config.check) {
     say("Check: none set");
@@ -524,6 +548,10 @@ export function runRelease(root, args, options = {}) {
         const passed = runCheck();
         say(`Check \`${config.check}\` on the current tree: ${passed ? "passed" : "failed"}`);
         if (!passed) refuse("the check fails");
+        else {
+          const state = treeState(root, kit);
+          if (state && state.dirty.length === 0 && state.commit === head) recordHere(state);
+        }
       }
     }
     for (const cut of cuts) say(`Would write ${cut.path}: ${cut.format === "table" ? `add row ${cut.next}` : `move ${cut.moved} line(s) from \`## Unreleased\` under \`## ${today} — ${word} \`${tag}\`\``}`);
@@ -561,6 +589,8 @@ export function runRelease(root, args, options = {}) {
   }
   const release = git(root, ["rev-parse", "HEAD"]).out;
   say(`Committed ${release.slice(0, 12)} \`${subject}\``);
+  // The check above ran on exactly the files this commit holds.
+  recordHere(commitTree(root, release));
 
   // 6. Push the branch released from (never forced), fast-forward the release branch to it (never
   // forced), then move and push the tag (the one forced ref).

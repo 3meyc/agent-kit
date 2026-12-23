@@ -14,11 +14,47 @@
 // runs the step as written. Output passes through untouched, and kit-step exits with the step's own
 // code, so the Bash tool marks a failing step as it would without the wrapper. Its last line, on
 // stderr, is `kit-step: exit <code>, <seconds> s`, the wall-clock time measured the same way on
-// every OS. Node built-ins only.
+// every OS.
+//
+// When the step is the project's own check (kit.json `commands.check` or `release.check`), exits 0,
+// and the tree was clean and unchanged around it, kit-step records the run as this machine's proof
+// for its OS (shared/os-proof.mjs): the machine a developer works on is the runner for its own OS.
+// The line saying so comes just before the closing line.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { constants } from "node:os";
 import { performance } from "node:perf_hooks";
+import { readKit, rootFor } from "../lib/kit-config.mjs";
+import { isProjectCheck, osName, recordLocalProof, treeState } from "../lib/os-proof.mjs";
+
+/**
+ * Before the step: whether it is the project's check, and the tree it runs on. Null when it is not
+ * the check (or there is no checkout), so nothing is recorded. @param {string} command @param {string} cwd
+ */
+export function proofBefore(command, cwd = process.cwd()) {
+  const root = rootFor(cwd);
+  if (!root) return null;
+  const kit = readKit(root);
+  if (kit.error || !isProjectCheck(command, kit)) return null;
+  return { root, kit, command, state: treeState(root, kit) };
+}
+
+/**
+ * After a passing step: record it, or say why not. The line to print. @param {NonNullable<ReturnType<typeof proofBefore>>} before
+ */
+export function proofAfter(before, platform = process.platform) {
+  const os = osName(platform);
+  const after = treeState(before.root, before.kit);
+  const was = before.state;
+  if (!was || !after) return `kit-step: not recorded as this machine's ${os} proof: the tree could not be read`;
+  const dirty = [...new Set([...was.dirty, ...after.dirty])];
+  if (dirty.length) return `kit-step: not recorded as this machine's ${os} proof: ${dirty.length} uncommitted or untracked file(s); commit, then run the check again`;
+  if (was.tree !== after.tree || was.commit !== after.commit) return `kit-step: not recorded as this machine's ${os} proof: HEAD moved while the check ran`;
+  const written = recordLocalProof(before.root, was, { command: before.command, platform });
+  return "error" in written
+    ? `kit-step: not recorded as this machine's ${os} proof: ${written.error}`
+    : `kit-step: recorded as this machine's ${os} proof for ${was.commit.slice(0, 7)} (tree ${was.tree.slice(0, 7)})`;
+}
 
 export const STEP_USAGE = `Usage: kit-step <<'KIT_STEP'
 <command>
@@ -67,13 +103,16 @@ export function main(args, { stderr = process.stderr, stdin = () => readFileSync
     return Promise.resolve(2);
   }
   const command = rtkRewrite(given, env);
+  const proof = env.KIT_STEP_PROOF === "0" ? null : proofBefore(given);
   const started = performance.now();
   return new Promise((resolve) => {
     let done = false;
     const finish = (code, note = "") => {
       if (done) return;
       done = true;
-      stderr.write(`kit-step: exit ${code}, ${seconds(performance.now() - started)} s${note}\n`);
+      const elapsed = performance.now() - started;
+      if (proof && code === 0) stderr.write(`${proofAfter(proof)}\n`);
+      stderr.write(`kit-step: exit ${code}, ${seconds(elapsed)} s${note}\n`);
       resolve(code);
     };
     const run = (child, fallback) => {

@@ -148,6 +148,28 @@
       "additionalProperties": { "type": "string", "minLength": 1 },
       "examples": [{ "quality_gate": "^Quality gate passed$", "check": "^# fail 0$" }]
     },
+    "osProof": {
+      "type": "object",
+      "description": "The operating systems a commit must be proven on, and which of them hosted CI covers. The machine a developer works on is the runner for its own OS: when the project's own check (`commands.check`, or `release.check`) passes there on a clean tree, run through the check runner's `kit-step`, `kit proof --run` or `kit release`, that run is recorded for the commit's tree in the git common dir (never tracked). `kit release` (step 5b), `kit proof` and `forge-ci proof` print one line per OS in `want`: hosted CI (for an OS `ci` names), the recorded local check, or `unproven on <os>`. `kit release` refuses an OS with neither (its own check counts for the OS it runs on; `--no-ci` releases unproven, named); `forge-ci proof` only says it, apart from its CI verdict and exit code, so an OS hosted CI leaves out never reads as red CI. Without `osProof`, no OS is required.",
+      "additionalProperties": false,
+      "required": ["want"],
+      "properties": {
+        "want": {
+          "type": "array",
+          "description": "Every OS a commit must be proven on.",
+          "items": { "enum": ["linux", "macos", "windows"] },
+          "uniqueItems": true
+        },
+        "ci": {
+          "type": "array",
+          "description": "The OSes in `want` that hosted CI runs the check on; the rest are proven by the check on a developer's machine of that OS.",
+          "items": { "enum": ["linux", "macos", "windows"] },
+          "uniqueItems": true,
+          "default": []
+        }
+      },
+      "examples": [{ "want": ["linux", "macos", "windows"], "ci": ["linux", "windows"] }]
+    },
     "stats": {
       "type": "object",
       "description": "What `sdlc-kit stats` counts as product work.",

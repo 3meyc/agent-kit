@@ -115,7 +115,8 @@ npx --yes npm@11 exec --yes -- github:3meyc/agent-kit#stable tools
 
 The command runs npm 11 for the fetch: npm 10, which Node 20 and 22 ship, fails on a GitHub spec
 with `GitFetcher requires an Arborist constructor`. The `tools` CI workflow runs this command on
-clean Linux, macOS and Windows runners.
+clean Linux and Windows runners, and on macOS in a run started by hand; the developer's Mac, where
+it runs too, is the macOS runner.
 
 It installs the pins in [tools.json](../plugins/core/tools.json) on Windows, macOS and Linux (rtk,
 ripgrep and gitleaks from their GitHub releases, sha256-checked; CodeGraph and Fallow with `npm

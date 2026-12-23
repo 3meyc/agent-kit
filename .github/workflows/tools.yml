@@ -37,7 +37,8 @@ jobs:
       fail-fast: false
       matrix:
         # macOS only in a run started by hand: each OS downloads its own release assets, so a Darwin
-        # one can break on its own, but hosted macOS jobs here sat queued until GitHub gave up.
+        # one can break on its own, but hosted macOS jobs here sat queued until GitHub gave up. As
+        # kit.json osProof says, the developer's Mac is the macOS runner: `kit tools` there is its proof.
         os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     defaults:
       run:

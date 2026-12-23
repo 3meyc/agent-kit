@@ -80,7 +80,10 @@ Stop; `land` and `remove` name it, with the way out.
    (`/close-siblings`), and the report names them as deferred to the parent. A failure the session
    introduced is fixed and committed first; one it did not (the base already fails) is named in the
    report. Either stops the landing until fixed or the user says land anyway; a step not run is
-   reported as such.
+   reported as such. This machine is the runner for its own OS: a pass of `commands.check` on a
+   committed, clean tree is recorded as its OS proof (`kit-step` says so), which `kit release` and
+   `forge-ci proof` read for an OS `kit.json` `osProof` leaves out of hosted CI; so run the checks
+   after the last commit, and rerun them when a fix adds one.
 5. **CI on the branch**, only when `kit.json` `closeOut.branchCi` is `true`, for a session that
    owns its landing as a sub-session (Child or top-level, item 3) onto a base that is no session's
    branch (not `claude/*`), in a repository with CI: the branch's own run comes first, so the base
@@ -135,7 +138,10 @@ its work too. No push, no CI, or a child session: skip it.
    gate. Red: the jobs it named are a Not done item, and the archive waits for the user's word;
    when a run's summary says no runner took its jobs, report a runner outage, not a failed check.
    Cancelled or timed out: the runs it named as not waited for, with their links, and the user
-   decides the archive.
+   decides the archive. With `kit.json` `osProof`, the lines before the verdict say per OS where its
+   proof comes from (hosted CI, or the local check recorded on this machine); they never change the
+   exit. An OS hosted CI leaves out is not untested and its absence is not red CI: quote its line,
+   and an `unproven on <os>` one is a Not done item (run the check on a machine of that OS).
 
 ## Close list
 

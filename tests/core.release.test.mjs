@@ -452,4 +452,35 @@ describe("kit release: CI on the forge for the released commit", () => {
     assert.equal(skipped.code, 0, skipped.out);
     assert.match(skipped.out, /CI: ci failed; --no-ci releases it unproven/);
   });
+
+  it("with osProof, says per OS where the proof comes from, counts its own check for this machine, and refuses an OS with none", () => {
+    const osKit = (want, ci) => {
+      const files = changelogKit();
+      files["kit.json"] = { ...files["kit.json"], osProof: { want, ci } };
+      return files;
+    };
+    const unreleased = { "CHANGELOG.md": CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n- core: a fix.\n") };
+    // This machine (macos) is the runner for macos: the release's own check proves it, and is recorded.
+    const mac = kitRepo("os-mac", osKit(["linux", "macos", "windows"], ["linux", "windows"]));
+    land(mac.dir, unreleased);
+    const ok = release(mac.dir, ["--summary", "A fix."], { platform: "darwin" });
+    assert.equal(ok.code, 0, ok.out);
+    assert.match(ok.out, /OS proof \(kit\.json osProof\): linux, macos, windows; hosted CI covers linux, windows/);
+    assert.match(ok.out, /✓ linux: hosted CI \(green\)/);
+    assert.match(ok.out, /● macos: this machine is its runner; the check this command runs here is its proof/);
+    assert.match(ok.out, /recorded as this machine's macos proof for/);
+    // Run again: the recorded check now proves macos for this tree.
+    const again = release(mac.dir, ["--summary", "A fix."], { platform: "darwin" });
+    assert.match(again.out, /✓ macos: local check on this machine: `node -e 0` passed on [0-9a-f]{7}/);
+    // A Linux developer whose hosted CI lacks Windows: Windows has no source, so the release refuses.
+    const lin = kitRepo("os-lin", osKit(["linux", "windows"], []));
+    land(lin.dir, unreleased);
+    const refused = release(lin.dir, ["--summary", "A fix."], { platform: "linux" });
+    assert.equal(refused.code, 1);
+    assert.match(refused.out, /✗ unproven on windows: hosted CI does not cover it/);
+    assert.match(refused.out, /refused: unproven on windows: no hosted CI and no passing local check recorded for this tree; run the check on such a machine, or pass --no-ci/);
+    const forced = release(lin.dir, ["--summary", "A fix.", "--no-ci"], { platform: "linux" });
+    assert.equal(forced.code, 0, forced.out);
+    assert.match(forced.out, /unproven on windows: .*; --no-ci releases it unproven/);
+  });
 });

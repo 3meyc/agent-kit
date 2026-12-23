@@ -115,7 +115,8 @@ npx --yes npm@11 exec --yes -- github:3meyc/agent-kit#stable tools
 
 Команда бере npm 11 для завантаження: npm 10, який постачають Node 20 і 22, падає на специфікації
 GitHub з `GitFetcher requires an Arborist constructor`. CI-процес `tools` запускає цю команду на
-чистих раннерах Linux, macOS і Windows.
+чистих раннерах Linux і Windows, а на macOS — у запуску, запущеному вручну; Mac розробника, де вона
+теж працює, і є раннером macOS.
 
 Він ставить версії з [tools.json](../plugins/core/tools.json) на Windows, macOS і Linux (rtk,
 ripgrep і gitleaks — із релізів на GitHub зі звіркою sha256; CodeGraph і Fallow — через `npm install

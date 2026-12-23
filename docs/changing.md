@@ -84,9 +84,12 @@ sequenceDiagram
    as loaded with `--plugin-dir`.
 4. **Land** on `dev` by merge, not by pull request: merge `dev` into the branch, run the checks,
    then `worktree-flow land` (or `/close-out`) and push `dev`. CI and its naming check run on that
-   push and must pass (see below); `kit release` refuses a commit whose CI is not green. CI runs on
-   Linux and Windows only: macOS is checked as the kit is developed, since every landing's local
-   check runs on a Mac. A session branch starts no CI. `main` moves only at release. The commit
+   push and must pass (see below); `kit release` refuses a commit whose CI is not green. The
+   machine a developer works on is the runner for its own OS: `kit.json` `osProof` wants Linux,
+   macOS and Windows and names Linux and Windows as hosted CI's, and macOS is proven by the
+   landing's local check on a Mac, recorded for the commit's tree when it passes on a clean tree
+   (`kit proof` shows it). A CI run with no macOS job is complete, not red. A session branch starts
+   no CI. `main` moves only at release. The commit
    that fixes a reported gap says `Fixes #n`, and its CHANGELOG line cites `#n`.
 5. **Release** with `kit release` (next section): it moves the `## Unreleased` lines of
    [CHANGELOG.md](../CHANGELOG.md) under a dated entry, commits, and moves `stable` to that commit.
@@ -133,7 +136,7 @@ release …` runs the same command.
 | 4 | Evolution pages (when kept) | Never: it names a page in `paths.evolution` not changed since `stable`, to bring up to date first (`evolution status --since-release`, the `evolution` skill) |
 | 4b | Could ride along (dry run, when kept) | Never: it lists the open rows of `<paths.sdlc>/backlog.md` (Source, What, Until, the ones due for `/backlog review` marked), so you can land any of them before `--yes` |
 | 5 | Base kit (overlay only) | The base kit's `stable` does not contain `release.base.needs` |
-| 5b | CI on the forge | The newest run of a workflow for `HEAD` failed, was cancelled or still runs, or `HEAD` has no run, or the runs cannot be read (`gh`, or `glab` on GitLab): the local check proves this machine's system only, and the forge's run is the proof on the others. `--no-ci` releases anyway and the step says it is unproven |
+| 5b | CI on the forge | The newest run of a workflow for `HEAD` failed, was cancelled or still runs, or `HEAD` has no run, or the runs cannot be read (`gh`, or `glab` on GitLab): the local check proves this machine's system only, and the forge's run is the proof on the others. With `kit.json` `osProof`, one line per wanted OS says where its proof comes from: hosted CI, a passing local check recorded for this tree (the check runner's `kit-step`, `kit proof --run` or an earlier release run records it), or this machine's own check in step 6; an OS with none refuses (`unproven on <os>`). `--no-ci` releases anyway and the step says it is unproven |
 | 6 | Check | No check is set, or it fails. The dry run checks the tree as it is; `--yes` checks the written notes and puts them back on a failure |
 | 7 | Commit and push | Commits only the notes as `chore(release): <nth> stable release`, pushes `dev`, then fast-forwards `main` to that commit; neither push is forced |
 | 8 | Move the tag | `git tag -fa stable -m "<date>: <nth> release"`, then `git push origin +refs/tags/stable`: the one forced push |

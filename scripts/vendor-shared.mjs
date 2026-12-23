@@ -22,6 +22,7 @@ export const SHARED_TARGETS = {
   "globs.mjs": ["core", "session"],
   "kit-config.mjs": ["core", "sdlc", "session"],
   "kit-repo.mjs": ["core", "sdlc", "session"],
+  "os-proof.mjs": ["core", "session"],
   "shell-edits.mjs": ["core", "session"],
   "worktree-settings.mjs": ["core", "session"],
 };

@@ -7,6 +7,8 @@
 // ownership from the plugin folders in this package and from each `--plugin-root`.
 import { devCommand, doctorCommand, releaseCommand } from "../plugins/core/src/kit-cli.mjs";
 import { runDotfiles } from "../plugins/core/src/dotfiles.mjs";
+import { runProof } from "../plugins/core/src/proof.mjs";
+import { rootFor } from "../plugins/core/lib/kit-config.mjs";
 import { runSmokeDist } from "../plugins/core/src/smoke-dist.mjs";
 import { runTools } from "../plugins/core/src/tools.mjs";
 import { main as scanLedgerSecrets } from "../plugins/session/scripts/scan-ledger-secrets.mjs";
@@ -26,6 +28,11 @@ const USAGE = `Usage: agent-kit <command>
         chore(release): <nth> stable release, pushes, moves the stable tag and reads the remote
         back. A dry run unless --yes. kit.json release sets the notes, the check and an overlay's
         base-kit release (docs/changing.md, Releasing).
+  proof [<ref>] [--run]
+        The core plugin's \`kit proof\`: which OSes the commit is proven on, one line per OS in
+        kit.json osProof.want (hosted CI, a passing local check recorded for its tree, or
+        unproven). --run runs the project's check on this machine and records it when it passes
+        on a clean tree: the machine a developer works on is the runner for its own OS.
   dev [--checkout <marketplace>=<path>]... [--config <file>] [--run] [-- <claude args>]
         The core plugin's \`kit dev\` for the project at the current git top level: prints the
         \`claude --plugin-dir …\` command that loads its enabled kit plugins, and their
@@ -55,6 +62,7 @@ const USAGE = `Usage: agent-kit <command>
 export const COMMANDS = {
   doctor: (args) => doctorCommand(args),
   release: (args) => releaseCommand(args),
+  proof: (args) => runProof(rootFor() ?? process.cwd(), args),
   dev: (args) => devCommand(args),
   tools: (args) => runTools(args, { root: process.cwd() }),
   dotfiles: (args) => runDotfiles(args),

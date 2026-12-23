@@ -24,6 +24,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CORE_ROOT, enabledForProject, findKitCopies, ownMarketplace, pluginDependencies, pluginRoots, sessionPluginDirs } from "./kit-owned.mjs";
 import { KIT_FILE } from "../lib/kit-config.mjs";
+import { osProofConfig } from "../lib/os-proof.mjs";
 import { claudeDirDiffs, outerCheckout } from "../lib/worktree-settings.mjs";
 import { enabledPlugins } from "./plugin-fit.mjs";
 import { validate } from "./schema-check.mjs";
@@ -55,6 +56,14 @@ export function checkKitJson(projectDir, schema = loadSchema()) {
     findings.push({ level: "fail", text: `${KIT_FILE} ${error.path}: ${error.message}` });
   }
   if (findings.every((finding) => finding.level !== "fail")) findings.unshift({ level: "ok", text: `${KIT_FILE} matches the schema` });
+  // osProof: which OS is proven where, said once, so nobody reads an OS hosted CI leaves out as untested.
+  const os = osProofConfig({ raw: file.value });
+  if (os) {
+    for (const problem of os.problems) findings.push({ level: "fail", text: `${KIT_FILE} ${problem}` });
+    const local = os.want.filter((name) => !os.ci.includes(name));
+    const byMachine = local.length ? `; ${local.join(", ")} by the project's check on a developer's ${local.join(" or ")} machine, recorded when it passes (\`kit proof\` shows a commit's proof)` : "";
+    findings.push({ level: "ok", text: `osProof: wants ${os.want.join(", ") || "none"}; hosted CI proves ${os.ci.join(", ") || "none"}${byMachine}` });
+  }
   return { config: file.value, findings };
 }
 

@@ -11,6 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { failedJobs, forgeOf, jobDetails, jobLog, jobState, jobSummary, listRuns, notSucceeded, orGitHub, runJobs, runState } from "../lib/forge.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitDefaultsLine, readKit, rootFor } from "../lib/kit-config.mjs";
+import { localProofs, osName, osProofConfig, osProofLines } from "../lib/os-proof.mjs";
 
 /** Exit codes, so a background `wait` tells its result by its exit alone. */
 export const EXIT = { success: 0, failed: 1, cancelled: 2, unseen: 3, timeout: 4, other: 5, none: 6, gateMissing: 7, gateUnchecked: 8, usage: 64 };
@@ -39,7 +40,12 @@ Usage:
                                                With kit.json ciProof ({ "<job>": "<regex>" }),
                                                each green job a key names (a matrix key names
                                                every leg) must print a line the regex matches:
-                                               the line its gate prints when it PASSED
+                                               the line its gate prints when it PASSED.
+                                               With kit.json osProof, one line per wanted OS
+                                               says where its proof comes from: hosted CI, a
+                                               passing local check recorded for the commit's
+                                               tree on this machine, or "unproven on <os>";
+                                               said apart from the verdict and the exit code
   forge-ci runs <ref> [--retry <s>] [--json]   the runs of <ref>'s commit; looks once more after
                                                --retry seconds (default 5) when none shows yet
   forge-ci wait <id> [--interval <s>] [--timeout <min>]
@@ -117,7 +123,7 @@ function checkout(cwd) {
   // `proof` also calls it a gate it could not check; every subcommand names it (#119).
   if (kit.error) console.error(kitDefaultsLine("forge-ci", kit, `the forge is ${forge.kind}, read from the origin URL, not kit.json forge`));
   const binVar = forge.kind === "gitlab" ? "FORGE_CI_GLAB" : "FORGE_CI_GH";
-  return { forge, ciProof: kit.ciProof, ciProofProblems: ciProofProblems(kit), options: { cwd, override: process.env[binVar] || null, binVar } };
+  return { forge, ciProof: kit.ciProof, ciProofProblems: ciProofProblems(kit), osProof: osProofConfig(kit), options: { cwd, override: process.env[binVar] || null, binVar } };
 }
 
 /**
@@ -516,6 +522,15 @@ async function cmdProof({ positional, values }, at, out) {
     // A kit.json that does not parse is said as such: the project may have set no ciProof at all (Z6).
     [EXIT.gateUnchecked]: (at.ciProofProblems ?? []).some((problem) => problem.kitFile) ? "could not read kit.json" : "could not check a gate line",
   }[code];
+  // kit.json osProof: one line per wanted OS, where its proof comes from. Said, never counted in the
+  // exit or the verdict: an OS hosted CI does not cover is proven by the check on a machine of that
+  // OS, so its absence here never makes CI red (F24).
+  if (at.osProof) {
+    const ci = code === EXIT.success ? "green" : code === EXIT.timeout ? "running" : code === EXIT.unseen ? "unread" : "red";
+    out(`OS proof (kit.json osProof, apart from the CI verdict): hosted CI covers ${at.osProof.ci.join(", ") || "none"}; the machine a developer works on proves its own OS`);
+    for (const problem of at.osProof.problems) out(`  ⚠︎ kit.json ${problem}`);
+    for (const { line } of osProofLines(at.osProof, { here: osName(), ci, local: localProofs(cwd, sha) })) out(`  ${line}`);
+  }
   const gate = allowed.length ? `; allowed to fail and failed: ${allowed.join(", ")}` : "";
   // The verdict names what it covers: green means every workflow named here ended green, and no
   // more. Stood for by a newer commit, that is the runs the forge listed for it when read (K1).

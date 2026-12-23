@@ -19,8 +19,10 @@ permissions:
   contents: read
 
 jobs:
-  # Linux and Windows. macOS is proven by the local check every landing runs: the kit is developed
-  # on macOS, and hosted macOS jobs here sat queued until GitHub gave up on them.
+  # Linux and Windows. The rule (kit.json osProof): the machine a developer works on is the runner
+  # for its own OS. macOS is proven by the check on the developer's Mac, recorded when it passes
+  # (`kit proof` shows it; `kit release` refuses without it), not by a job here: hosted macOS jobs
+  # sat queued until GitHub gave up on them. A run with no macOS job is complete, not red.
   check:
     name: check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

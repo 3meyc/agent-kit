@@ -14,6 +14,7 @@ import { runUpdate } from "./plugin-update.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { runRelease } from "./release.mjs";
 import { runPlugin } from "./plugin-switch.mjs";
+import { runProof } from "./proof.mjs";
 import { runSmokeDist } from "./smoke-dist.mjs";
 import { runTools } from "./tools.mjs";
 import { checkUpdates, combinedUpdateCommand, defaultCacheFile } from "./update-check.mjs";
@@ -60,6 +61,11 @@ const USAGE = `Usage: kit <command>
                        Cut a release of a kit repo: notes, CI green on the forge, check, commit, push,
                        move the stable tag (dry run unless --yes; --no-ci releases a commit CI did not
                        prove; kit.json release says where the notes live)
+  proof [<ref>] [--run]
+                       Which OSes the commit is proven on, one line per OS in kit.json osProof.want:
+                       hosted CI, a passing local check recorded for its tree, or unproven (the machine
+                       a developer works on is the runner for its own OS); --run runs the check here and
+                       records it when it passes on a clean tree
   smoke-dist [--no-build] [<folder>]
                        Build this browser extension and copy it into the one folder Chrome loads unpacked,
                        shared by every worktree (paths.smokeDist in the main checkout), its card stamped
@@ -250,6 +256,8 @@ export function main(argv) {
       return printDev(root);
     case "release":
       return releaseCommand(args);
+    case "proof":
+      return runProof(rootFor() ?? root, args);
     case "tools":
       return runTools(args, { root });
     case "dotfiles":
