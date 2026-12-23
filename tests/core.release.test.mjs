@@ -478,7 +478,9 @@ describe("kit release: CI on the forge for the released commit", () => {
     const refused = release(lin.dir, ["--summary", "A fix."], { platform: "linux" });
     assert.equal(refused.code, 1);
     assert.match(refused.out, /✗ unproven on windows: hosted CI does not cover it/);
-    assert.match(refused.out, /refused: unproven on windows: no hosted CI and no passing local check recorded for this tree; run the check on such a machine, or pass --no-ci/);
+    // The refusal skips the check, so this machine's own OS is not promised a proof either.
+    assert.doesNotMatch(refused.out, /● linux: this machine is its runner/);
+    assert.match(refused.out, /refused: unproven on linux, windows: no hosted CI and no passing local check recorded for this tree; run the check on such a machine, or pass --no-ci/);
     const forced = release(lin.dir, ["--summary", "A fix.", "--no-ci"], { platform: "linux" });
     assert.equal(forced.code, 0, forced.out);
     assert.match(forced.out, /unproven on windows: .*; --no-ci releases it unproven/);

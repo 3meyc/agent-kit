@@ -512,9 +512,12 @@ export function runRelease(root, args, options = {}) {
     say(ci.line);
     if (ci.refusal) refuse(ci.refusal);
     if (osConfig) {
-      // This machine's own check counts only when it will run: a refusal above skips it (review F24.11).
-      const checkNow = Boolean(config.check) && refusals.length === 0;
-      const lines = osProofLines(osConfig, { here: osName(options.platform), ci: ciState(read), local: localProofs(root, "HEAD"), checkNow });
+      // This machine's own check counts only when it will run: any refusal skips it, those above and
+      // the ones this step makes (another OS unproven, an osProof problem) alike (review F24.11).
+      const facts = { here: osName(options.platform), ci: ciState(read), local: localProofs(root, "HEAD") };
+      let lines = osProofLines(osConfig, { ...facts, checkNow: Boolean(config.check) && refusals.length === 0 });
+      const refusesHere = osConfig.problems.length > 0 || (!parsed.noCi && lines.some((entry) => !entry.proven && !entry.pending && !osConfig.ci.includes(entry.os)));
+      if (refusesHere) lines = osProofLines(osConfig, { ...facts, checkNow: false });
       say(`OS proof (kit.json osProof): ${osConfig.want.join(", ") || "none wanted"}; hosted CI covers ${osConfig.ci.join(", ") || "none"}`);
       for (const { line } of lines) print(`   ${line}`);
       for (const problem of osConfig.problems) refuse(`kit.json ${problem}`);
