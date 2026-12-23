@@ -27,7 +27,8 @@ import { spawnSync } from "node:child_process";
 import { isAbsolute, relative, sep } from "node:path";
 import { SHELL_TOOLS, realOrSame } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff } from "../lib/kit-config.mjs";
-import { commandName, shellCommandWords, shellWriteTargets } from "../lib/shell-edits.mjs";
+import { shellWriteTargets } from "../lib/shell-edits.mjs";
+import { commandName, shellCommandWords } from "../lib/shell-words.mjs";
 
 const HOOK_ID = "shell-guard";
 

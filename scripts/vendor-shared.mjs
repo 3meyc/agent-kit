@@ -26,6 +26,7 @@ const SHARED_TARGETS = {
   "kit-repo.mjs": ["core", "sdlc", "session"],
   "os-proof.mjs": ["core", "session"],
   "shell-edits.mjs": ["core", "session"],
+  "shell-words.mjs": ["core", "session"],
   "worktree-settings.mjs": ["core", "session"],
 };
 

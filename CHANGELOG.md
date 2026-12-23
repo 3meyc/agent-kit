@@ -19,6 +19,7 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 - core, sdlc, session: the 19 launchers in the plugins' `bin/` folders are one node launcher instead of three styles; it runs its script as if node had been given that file. No behaviour change, but for one crash message: `node …/src/kit-cli.mjs`, which the core skills call, now reports an unexpected error as one `kit: …` line, as `kit` itself always did, instead of a stack trace.
 - session: `worktree-flow.mjs` (about 2,000 lines) is split along its commands into `worktree-*.mjs` modules beside it: facts, install, adopt, land, remove, origin, child, integrate. The command, its flags and its output are the same. No behaviour change.
 - session: `session-ledger.mjs` (about 1,700 lines) is split the same way into `ledger-*.mjs` modules: state, transcript, write, index, files, conflicts, items. No behaviour change.
+- core, session: the shell-command parser (`shared/shell-edits.mjs`, about 1,100 lines) is split into `shell-words.mjs`, which reads a command line into words, and the write targets built on it; a hook that only needs to know which command runs loads the words alone. No behaviour change.
 
 ## 2026-12-22 — thirty-sixth `stable`
 

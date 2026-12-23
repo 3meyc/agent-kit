@@ -24,7 +24,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { SHELL_TOOLS, isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { hookOff, readKit, rootFor } from "../lib/kit-config.mjs";
-import { stripHeredocs } from "../lib/shell-edits.mjs";
+import { stripHeredocs } from "../lib/shell-words.mjs";
 
 const HOOK_ID = "codegraph-sync";
 const isWindows = process.platform === "win32";

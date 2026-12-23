@@ -23,7 +23,7 @@
 import { spawnSync } from "node:child_process";
 import { SHELL_TOOLS } from "../lib/hook-utils.mjs";
 import { checkoutRoot, hookOff } from "../lib/kit-config.mjs";
-import { commandName, shellCommandWords } from "../lib/shell-edits.mjs";
+import { commandName, shellCommandWords } from "../lib/shell-words.mjs";
 
 const HOOK_ID = "secret-scan";
 const TIMEOUT_MS = 20_000;

@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import { sep } from "node:path";
 import { SHELL_TOOLS } from "../lib/hook-utils.mjs";
 import { hookOff, rootFor } from "../lib/kit-config.mjs";
-import { commandName, shellCommandWords } from "../lib/shell-edits.mjs";
+import { commandName, shellCommandWords } from "../lib/shell-words.mjs";
 import { ownHookPresent, settingsFiles } from "./own-hooks.mjs";
 
 export const HOOK_ID = "rtk-rewrite";
