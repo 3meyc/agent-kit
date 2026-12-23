@@ -1848,6 +1848,19 @@ describe("land and the base checkout's dependencies (#126)", () => {
       writeFileSync(join(dir, "package-lock.json"), lock("8.17.1"));
       const drift = npmInstallDrift(dir);
       expect(drift).toBe("1 package(s) differ from package-lock.json, e.g. ajv 8.20.0 installed, 8.17.1 pinned");
+      // What npm leaves out on purpose is no drift: dev-optional, another OS's, and dev after --omit=dev.
+      const other = process.platform === "linux" ? "darwin" : "linux";
+      const lockFull = JSON.stringify({ packages: {
+        "node_modules/ajv": { version: "8.20.0" },
+        "node_modules/fsevents": { version: "2.3.3", dev: true, devOptional: true },
+        "node_modules/@esbuild/x": { version: "0.25.0", os: [other] },
+        "node_modules/vitest": { version: "3.0.0", dev: true },
+      } });
+      writeFileSync(join(dir, "package-lock.json"), lockFull);
+      writeFileSync(join(dir, "node_modules", ".package-lock.json"), JSON.stringify({ packages: { "node_modules/ajv": { version: "8.20.0" } } }));
+      expect(npmInstallDrift(dir)).toBe("");
+      writeFileSync(join(dir, "package-lock.json"), lock("8.17.1"));
+      writeFileSync(join(dir, "node_modules", ".package-lock.json"), lock("8.20.0").replace(/,"node_modules\/fsevents"[^}]*}/, ""));
       expect(staleInstallLine({ drift, base: "dev", holderPath: "/work/my-app", install: "npm ci" })).toMatch(/^worktree-flow: \/work\/my-app \(on dev\) was behind its own lockfile before this landing: 1 package\(s\) differ.*run `npm ci` there\. Not run here/);
     } finally {
       rmSync(dir, { recursive: true, force: true });

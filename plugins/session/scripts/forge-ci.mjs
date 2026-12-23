@@ -443,7 +443,7 @@ async function cmdProof({ positional, values }, at, out) {
   let { runs, error } = await runsOf(at, sha, num(values["--retry"], 10));
   /** The newer commit whose runs stand for this one, when it has none of its own. */
   let stoodFor = null;
-  if (error) return (out(`cannot list the runs of ${short}: ${error}`), EXIT.unseen);
+  if (error) return (out(`cannot list the runs of ${short}: ${error}`), printOsProof(at, sha, "unread", out), EXIT.unseen);
   if (runs.length === 0 && base) {
     const held = headRunsHolding(at, base, sha);
     if (held) {
@@ -454,6 +454,7 @@ async function cmdProof({ positional, values }, at, out) {
   }
   if (runs.length === 0) {
     out(`no CI run for ${short} on ${at.forge.kind}: no CI proof for this push (on GitLab a pipeline may run for merge requests only)`);
+    printOsProof(at, sha, "none", out);
     return EXIT.none;
   }
   const ended = new Map();
@@ -522,15 +523,9 @@ async function cmdProof({ positional, values }, at, out) {
     // A kit.json that does not parse is said as such: the project may have set no ciProof at all (Z6).
     [EXIT.gateUnchecked]: (at.ciProofProblems ?? []).some((problem) => problem.kitFile) ? "could not read kit.json" : "could not check a gate line",
   }[code];
-  // kit.json osProof: one line per wanted OS, where its proof comes from. Said, never counted in the
-  // exit or the verdict: an OS hosted CI does not cover is proven by the check on a machine of that
-  // OS, so its absence here never makes CI red (F24).
-  if (at.osProof) {
-    const ci = code === EXIT.success ? "green" : code === EXIT.timeout ? "running" : code === EXIT.unseen ? "unread" : "red";
-    out(`OS proof (kit.json osProof, apart from the CI verdict): hosted CI covers ${at.osProof.ci.join(", ") || "none"}; the machine a developer works on proves its own OS`);
-    for (const problem of at.osProof.problems) out(`  ⚠︎ kit.json ${problem}`);
-    for (const { line } of osProofLines(at.osProof, { here: osName(), ci, local: localProofs(cwd, sha) })) out(`  ${line}`);
-  }
+  // The runs' own result, not the ciProof gates: a missing gate line is no OS's red run (review F24.1).
+  const runsCode = worstCode([...ended.values()].map((result) => result.code));
+  printOsProof(at, sha, runsCode === EXIT.success ? "green" : runsCode === EXIT.timeout ? "running" : runsCode === EXIT.unseen ? "unread" : "red", out);
   const gate = allowed.length ? `; allowed to fail and failed: ${allowed.join(", ")}` : "";
   // The verdict names what it covers: green means every workflow named here ended green, and no
   // more. Stood for by a newer commit, that is the runs the forge listed for it when read (K1).
@@ -540,6 +535,19 @@ async function cmdProof({ positional, values }, at, out) {
   const from = stoodFor ? `, ${stoodFor.slice(0, 7)}'s runs as listed when read` : "";
   out(`proof for ${short}: ${verdict} (${ended.size} run(s): ${covers}${from})${gate}`);
   return code;
+}
+
+/**
+ * kit.json osProof: one line per wanted OS, where its proof comes from. Said, never counted in the
+ * exit or the verdict: an OS hosted CI does not cover is proven by the check on a machine of that
+ * OS, so its absence here never makes CI red (F24). Nothing without osProof.
+ * @param {"green" | "red" | "running" | "none" | "unread"} ci
+ */
+function printOsProof(at, sha, ci, out) {
+  if (!at.osProof) return;
+  out(`OS proof (kit.json osProof, apart from the CI verdict): hosted CI covers ${at.osProof.ci.join(", ") || "none"}; the machine a developer works on proves its own OS`);
+  for (const problem of at.osProof.problems) out(`  ⚠︎ kit.json ${problem}`);
+  for (const { line } of osProofLines(at.osProof, { here: osName(), ci, local: localProofs(at.options.cwd, sha) })) out(`  ${line}`);
 }
 
 function usage(message, out) {

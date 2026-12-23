@@ -72,9 +72,11 @@ const MANAGED = "managed settings";
 
 /**
  * The folder of this OS's managed settings files, as Claude Code's managed-settings docs give it
- * (read 2026-12-23). Pure. @param {string} [platform]
+ * (read 2026-12-23). `KIT_MANAGED_SETTINGS_DIR` names another (empty: none), so tests do not read
+ * the machine's own. @param {string} [platform] @returns {string | null}
  */
-export function managedSettingsDir(platform = process.platform) {
+export function managedSettingsDir(platform = process.platform, env = process.env) {
+  if (env.KIT_MANAGED_SETTINGS_DIR !== undefined) return env.KIT_MANAGED_SETTINGS_DIR || null;
   if (platform === "darwin") return "/Library/Application Support/ClaudeCode";
   if (platform === "win32") return "C:\\Program Files\\ClaudeCode";
   return "/etc/claude-code";

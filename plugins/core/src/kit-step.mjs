@@ -47,8 +47,10 @@ export function proofAfter(before, platform = process.platform) {
   const after = treeState(before.root, before.kit);
   const was = before.state;
   if (!was || !after) return `kit-step: not recorded as this machine's ${os} proof: the tree could not be read`;
-  const dirty = [...new Set([...was.dirty, ...after.dirty])];
-  if (dirty.length) return `kit-step: not recorded as this machine's ${os} proof: ${dirty.length} uncommitted or untracked file(s); commit, then run the check again`;
+  if (was.dirty.length) return `kit-step: not recorded as this machine's ${os} proof: ${was.dirty.length} uncommitted or untracked file(s) before the check; commit, then run the check again`;
+  // Files the check itself wrote are its output, not work to commit: said apart (review F24.3).
+  const wrote = after.dirty.filter((path) => !was.dirty.includes(path));
+  if (wrote.length) return `kit-step: not recorded as this machine's ${os} proof: the check changed or wrote ${wrote.length} file(s) (${wrote.slice(0, 3).join(", ")}${wrote.length > 3 ? ", …" : ""}), so what passed is not the commit's tree`;
   if (was.tree !== after.tree || was.commit !== after.commit) return `kit-step: not recorded as this machine's ${os} proof: HEAD moved while the check ran`;
   const written = recordLocalProof(before.root, was, { command: before.command, platform });
   return "error" in written

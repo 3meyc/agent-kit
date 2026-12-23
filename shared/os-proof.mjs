@@ -5,7 +5,7 @@
 // `kit release`, `kit proof` and `forge-ci proof` print one line per OS in `osProof.want` saying
 // where its proof comes from, or that it is unproven. Node built-ins only.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { kitWritten } from "./kit-config.mjs";
 
@@ -125,13 +125,15 @@ export function recordLocalProof(root, state, run) {
 export function localProofs(root, ref) {
   const store = proofStore(root);
   const head = commitTree(root, ref);
-  if (!store || !head || !existsSync(store)) return {};
+  if (!store || !head) return {};
   const found = {};
-  for (const name of readdirSync(store)) {
-    if (!name.startsWith(`${head.tree}-`) || !name.endsWith(".json")) continue;
+  // Read by name: the store keeps one file per tree and OS, and only this tree's count.
+  for (const os of OS_NAMES) {
+    const file = join(store, `${head.tree}-${os}.json`);
+    if (!existsSync(file)) continue;
     try {
-      const record = JSON.parse(readFileSync(join(store, name), "utf8"));
-      if (record && record.tree === head.tree && typeof record.os === "string") found[record.os] = record;
+      const record = JSON.parse(readFileSync(file, "utf8"));
+      if (record && record.tree === head.tree && record.os === os) found[os] = record;
     } catch {
       // A broken record proves nothing; the OS reads as unproven.
     }
@@ -155,7 +157,7 @@ export function ciState(read) {
 }
 
 /** A record's time, `YYYY-MM-DD HH:MM` in local time. Pure. @param {string} iso */
-function when(iso) {
+export function when(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const pad = (n) => String(n).padStart(2, "0");
@@ -171,14 +173,16 @@ function when(iso) {
  * @returns {Array<{ os: string, proven: boolean, pending: boolean, line: string }>}
  */
 export function osProofLines(config, { here, ci, local, checkNow = false }) {
+  // The commit's CI runs as a whole: a red run may be another OS's leg, so the word says "run".
   const ciWord = { green: "green", red: "not green", running: "still running", none: "no run for this commit", unread: "not read" }[ci] ?? ci;
   return config.want.map((os) => {
     const record = local[os];
     const mine = os === here ? "this machine" : `a ${os} machine of this checkout`;
     const localText = record ? `local check on ${mine}: \`${record.command}\` passed on ${record.commit.slice(0, 7)} (${when(record.at)})` : null;
     if (config.ci.includes(os)) {
-      const hosted = `hosted CI (${ciWord})`;
-      const proven = ci === "green" || Boolean(record);
+      const hosted = `hosted CI, the commit's run ${ciWord}`;
+      // An OS hosted CI covers is proven by that run; a local pass beside it never hides a red run.
+      const proven = ci === "green";
       const pending = !proven && (ci === "running" || (os === here && checkNow));
       const mark = proven ? "✓" : pending ? "●" : "✗";
       return { os, proven, pending, line: `${mark} ${os}: ${hosted}${localText ? `; ${localText}` : ""}` };

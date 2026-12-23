@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { isUnreleasedHeading } from "../lib/changelog.mjs";
 import { forgeOf, listRuns, orGitHub } from "../lib/forge.mjs";
 import { kitWritten, readKit } from "../lib/kit-config.mjs";
-import { ciState, commitTree, localProofs, osName, osProofConfig, osProofLines, recordLocalProof, treeState } from "../lib/os-proof.mjs";
+import { ciState, localProofs, osName, osProofConfig, osProofLines, recordLocalProof, treeState } from "../lib/os-proof.mjs";
 
 const ONES = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"];
 const TEENS = ["tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"];
@@ -512,7 +512,9 @@ export function runRelease(root, args, options = {}) {
     say(ci.line);
     if (ci.refusal) refuse(ci.refusal);
     if (osConfig) {
-      const lines = osProofLines(osConfig, { here: osName(options.platform), ci: ciState(read), local: localProofs(root, "HEAD"), checkNow: Boolean(config.check) });
+      // This machine's own check counts only when it will run: a refusal above skips it (review F24.11).
+      const checkNow = Boolean(config.check) && refusals.length === 0;
+      const lines = osProofLines(osConfig, { here: osName(options.platform), ci: ciState(read), local: localProofs(root, "HEAD"), checkNow });
       say(`OS proof (kit.json osProof): ${osConfig.want.join(", ") || "none wanted"}; hosted CI covers ${osConfig.ci.join(", ") || "none"}`);
       for (const { line } of lines) print(`   ${line}`);
       for (const problem of osConfig.problems) refuse(`kit.json ${problem}`);
@@ -589,8 +591,11 @@ export function runRelease(root, args, options = {}) {
   }
   const release = git(root, ["rev-parse", "HEAD"]).out;
   say(`Committed ${release.slice(0, 12)} \`${subject}\``);
-  // The check above ran on exactly the files this commit holds.
-  recordHere(commitTree(root, release));
+  // The check above ran on the files this commit holds, unless it changed some itself: those show
+  // as dirty now, and then nothing is recorded (review F24.4).
+  const committedTree = treeState(root, kit);
+  if (committedTree && committedTree.commit === release && committedTree.dirty.length === 0) recordHere(committedTree);
+  else if (osConfig) print(`   not recorded as this machine's ${osName(options.platform)} proof: the check left changed files beside the release commit`);
 
   // 6. Push the branch released from (never forced), fast-forward the release branch to it (never
   // forced), then move and push the tag (the one forced ref).

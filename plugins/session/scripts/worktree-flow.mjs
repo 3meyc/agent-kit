@@ -825,12 +825,19 @@ export function npmInstallDrift(dir) {
   };
   const lock = read("package-lock.json");
   if (!lock?.packages) return "";
-  const pinned = Object.entries(lock.packages).filter(([path, entry]) => path.startsWith("node_modules/") && !entry?.optional && !entry?.link);
+  // What npm leaves out on purpose is not drift: optional and dev-optional packages (fsevents,
+  // a platform's esbuild), packages for another OS or CPU, links (review F27.5).
+  const fits = (list, value) => !Array.isArray(list) || list.length === 0 || (list.includes(value) || (list.some((item) => item.startsWith("!")) && !list.includes(`!${value}`)));
+  const pinned = Object.entries(lock.packages).filter(([path, entry]) =>
+    path.startsWith("node_modules/") && !entry?.optional && !entry?.devOptional && !entry?.link && fits(entry?.os, process.platform) && fits(entry?.cpu, process.arch),
+  );
   if (pinned.length === 0) return "";
   if (!existsSync(join(dir, "node_modules"))) return "node_modules is missing";
   const installed = read("node_modules/.package-lock.json")?.packages;
   if (!installed) return "npm's record of the install (node_modules/.package-lock.json) is missing";
-  const off = pinned.filter(([path, entry]) => installed[path]?.version !== entry?.version);
+  // An install without dev dependencies (`npm ci --omit=dev`) holds none of them: those are not drift either.
+  const devOmitted = !pinned.some(([path, entry]) => entry?.dev && installed[path]);
+  const off = pinned.filter(([path, entry]) => !(entry?.dev && devOmitted) && installed[path]?.version !== entry?.version);
   if (off.length === 0) return "";
   const [path, entry] = off[0];
   const name = path.slice(path.lastIndexOf("node_modules/") + "node_modules/".length);

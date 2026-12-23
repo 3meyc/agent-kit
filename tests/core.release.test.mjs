@@ -466,7 +466,7 @@ describe("kit release: CI on the forge for the released commit", () => {
     const ok = release(mac.dir, ["--summary", "A fix."], { platform: "darwin" });
     assert.equal(ok.code, 0, ok.out);
     assert.match(ok.out, /OS proof \(kit\.json osProof\): linux, macos, windows; hosted CI covers linux, windows/);
-    assert.match(ok.out, /✓ linux: hosted CI \(green\)/);
+    assert.match(ok.out, /✓ linux: hosted CI, the commit's run green/);
     assert.match(ok.out, /● macos: this machine is its runner; the check this command runs here is its proof/);
     assert.match(ok.out, /recorded as this machine's macos proof for/);
     // Run again: the recorded check now proves macos for this tree.

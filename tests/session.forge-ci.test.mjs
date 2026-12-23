@@ -636,6 +636,20 @@ describe("on GitHub", () => {
       assert.match(out, /green, but a gate line is missing/);
     });
 
+    test("osProof lines say per OS where the proof comes from, and change neither the exit nor the verdict (F24)", async () => {
+      const kit = JSON.stringify({ project: "k", ciProof: { check: "Tests \\d+ passed" }, osProof: { want: ["linux", "macos", "windows"], ci: ["linux", "windows"] } });
+      const { code, out } = await proof(kit, {
+        "run view 5 --json jobs": [{ jobs: [green(52, "check (ubuntu-latest)")] }],
+        "run view 5 --log --job 52": [logLine("check (ubuntu-latest)", "Quality gate skipped")],
+      });
+      // The gate line is missing: exit 7, as without osProof; the runs themselves were green.
+      assert.equal(code, EXIT.gateMissing);
+      assert.match(out, /^OS proof \(kit\.json osProof, apart from the CI verdict\): hosted CI covers linux, windows/m);
+      assert.match(out, /^  ✓ linux: hosted CI, the commit's run green$/m);
+      assert.match(out, /^  ✗ unproven on macos: hosted CI does not cover it/m);
+      assert.match(out.trimEnd().split("\n").at(-1), /^proof for [0-9a-f]{7}: green, but a gate line is missing/);
+    });
+
     test("a log that cannot be read, an invalid pattern, or a name no job has: could not check, exit 8", async () => {
       const unread = await proof({ gate: "passed" }, {
         "run view 5 --json jobs": [{ jobs: [green(51, "gate")] }],

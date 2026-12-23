@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { forgeOf, listRuns, orGitHub } from "../lib/forge.mjs";
 import { readKit } from "../lib/kit-config.mjs";
-import { ciState, commitTree, localProofs, osName, osProofConfig, osProofLines } from "../lib/os-proof.mjs";
+import { ciState, commitTree, localProofs, osName, osProofConfig, osProofLines, when } from "../lib/os-proof.mjs";
 import { proofAfter, proofBefore } from "./kit-step.mjs";
 
 /**
@@ -62,7 +62,7 @@ export function runProof(root, args, options = {}) {
     print("kit.json sets no osProof, so no OS is required; local checks recorded for this tree:");
     const found = Object.values(local);
     if (found.length === 0) print(`   none (a passing \`kit proof --run\`, or the check runner's run of the check, records this machine's ${here})`);
-    for (const record of found) print(`   ✓ ${record.os}: \`${record.command}\` passed on ${record.commit.slice(0, 7)} (${record.at})`);
+    for (const record of found) print(`   ✓ ${record.os}: \`${record.command}\` passed on ${record.commit.slice(0, 7)} (${when(record.at)})`);
     return 0;
   }
   for (const problem of config.problems) print(`⚠︎ kit.json ${problem}`);

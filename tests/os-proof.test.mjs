@@ -69,11 +69,16 @@ describe("osProofLines", () => {
 
   it("names hosted CI, the recorded local check, and an OS with neither as unproven", () => {
     const lines = osProofLines(config, { here: "macos", ci: "green", local: { macos: record } });
-    assert.match(lines[0].line, /^✓ linux: hosted CI \(green\)$/);
+    assert.match(lines[0].line, /^✓ linux: hosted CI, the commit's run green$/);
     assert.match(lines[1].line, /^✓ macos: local check on this machine: `npm run check` passed on abcdef1 \(.+\) \(hosted CI does not cover macos\)$/);
     const none = osProofLines(config, { here: "macos", ci: "red", local: {} });
     assert.match(none[1].line, /^✗ unproven on macos: hosted CI does not cover it and no passing local check of this tree is recorded; run the project's check here/);
-    assert.match(none[0].line, /^✗ linux: hosted CI \(not green\)$/);
+    assert.match(none[0].line, /^✗ linux: hosted CI, the commit's run not green$/);
+    // A local pass on an OS hosted CI covers never hides a red run (review F24.2).
+    const linuxRecord = { ...record, os: "linux" };
+    const red = osProofLines(config, { here: "linux", ci: "red", local: { linux: linuxRecord } });
+    assert.equal(red[0].proven, false);
+    assert.match(red[0].line, /^✗ linux: hosted CI, the commit's run not green; local check on this machine/);
   });
 
   it("reads the same for a Windows developer whose hosted CI lacks Windows", () => {
@@ -126,9 +131,14 @@ describe("kit-step records the local proof", () => {
     assert.equal(step(dir, CHECK, { FAIL: "1" }).status, 1);
     step(dir, `${CHECK} && true`);
     assert.equal(existsSync(proofStore(dir)) ? readdirSync(proofStore(dir)).length : 0, 0);
-    writeFileSync(join(dir, "b.txt"), "b\n");
-    const dirty = step(dir, CHECK);
-    assert.match(dirty.stderr, /not recorded as this machine's \w+ proof: 1 uncommitted or untracked file\(s\); commit, then run the check again/);
+    // A check that writes its own output: said as the check's, never as work to commit (review F24.3).
+    const writes = `${CHECK} && "${process.execPath.replace(/\\/g, "/")}" -e "require('fs').writeFileSync('coverage.txt','x')"`;
+    writeFileSync(join(dir, "kit.json"), `${JSON.stringify({ project: "my-app", commands: { check: writes } }, null, 2)}\n`);
+    git(dir, "commit", "-qam", "chore: a check that writes");
+    const wrote = step(dir, writes);
+    assert.match(wrote.stderr, /not recorded as this machine's \w+ proof: the check changed or wrote 1 file\(s\) \(coverage\.txt\), so what passed is not the commit's tree/);
+    const dirty = step(dir, writes);
+    assert.match(dirty.stderr, /not recorded as this machine's \w+ proof: 1 uncommitted or untracked file\(s\) before the check; commit, then run the check again/);
     assert.deepEqual(localProofs(dir, "HEAD"), {});
   });
 });

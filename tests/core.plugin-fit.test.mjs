@@ -13,6 +13,8 @@ import { runPlugin } from "../plugins/core/src/plugin-switch.mjs";
 import { checkLoadedPlugins } from "../plugins/core/src/doctor.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
+// The machine's own managed settings (an MDM-managed Mac) must not change what these tests see.
+process.env.KIT_MANAGED_SETTINGS_DIR = "";
 const hook = join(repo, "plugins", "core", "hooks", "session-start.mjs");
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "agent-kit-plugin-fit-")));
 after(() => rmSync(scratch, { recursive: true, force: true }));
