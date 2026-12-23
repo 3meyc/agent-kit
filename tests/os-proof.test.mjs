@@ -108,10 +108,12 @@ describe("osProofLines", () => {
 
 describe("kit-step records the local proof", () => {
   it("records a passing project check on a clean tree, for its tree, shared by a worktree", () => {
-    const dir = repo("record", { osProof: { want: ["linux", "macos", "windows"], ci: ["linux", "windows"] } });
+    // Hosted CI covers the other two OSes, whichever this machine runs: a local pass proves only an
+    // OS hosted CI leaves out (on a Linux runner a fixed ["linux", "windows"] made this red).
+    const os = osName();
+    const dir = repo("record", { osProof: { want: ["linux", "macos", "windows"], ci: ["linux", "macos", "windows"].filter((name) => name !== os) } });
     const run = step(dir, CHECK);
     assert.equal(run.status, 0, run.stderr);
-    const os = osName();
     assert.match(run.stderr, new RegExp(`kit-step: recorded as this machine's ${os} proof for [0-9a-f]{7} \\(tree [0-9a-f]{7}\\)\\nkit-step: exit 0, \\d+\\.\\d s\\n$`));
     assert.equal(localProofs(dir, "HEAD")[os].command, CHECK);
     // Never tracked: the store is in the git dir.
