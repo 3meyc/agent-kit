@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- session: **behaviour change**: `scan-ledger-secrets` refuses the commit when a staged ledger record is over 64 MiB, the most it reads whole, and names it as too large to scan, with or without a secret in it; before, such a record passed unread. Split the record or take it out of the commit (#129).
+
 ## 2026-12-23 — thirty-seventh `stable`
 
 `stable` points at the commit that adds this entry. Which OS a commit is proven on, and by what; kit release waits for green CI; the kit's scripts consolidated with no behaviour change

@@ -18,12 +18,26 @@ import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { findSecrets } from "./ledger-text.mjs";
 
-/** The staged copy; "" when it is deleted or not staged: nothing of it will be committed. @param {string} root @param {string} path */
-function stagedText(root, path) {
-  // The default buffer ends at 1 MiB, and a longer record would pass unread.
-  const shown = runGit(["show", `:${path.replace(/\\/g, "/")}`], { cwd: root, ...LARGE_OUTPUT });
+/** The largest staged record it reads whole: the kit's limit for large git reads (64 MiB). */
+export const SCAN_LIMIT = LARGE_OUTPUT.maxBuffer;
+
+/**
+ * The staged copy as `{ text }`; `{ text: "" }` when it is deleted or not staged, since nothing of
+ * it will be committed; `{ refuse }` when it is staged but cannot be read whole. A record it cannot
+ * read is never passed unread (#129): the commit stops and says why.
+ * @param {string} root @param {string} path @param {number} limit
+ * @returns {{ text: string } | { refuse: string }}
+ */
+function stagedText(root, path, limit) {
+  const spec = `:${path.replace(/\\/g, "/")}`;
+  const size = runGit(["cat-file", "-s", spec], { cwd: root });
+  if (size.status !== 0) return { text: "" };
+  const bytes = Number(size.stdout.trim());
+  if (bytes > limit) return { refuse: `too large to scan (${bytes} bytes, over the ${limit}-byte limit); split the record or take it out of the commit` };
+  const shown = runGit(["show", spec], { cwd: root, maxBuffer: bytes + 1024 });
   // `error` too: output cut off at the buffer limit may still come with exit 0.
-  return !shown.error && shown.status === 0 ? shown.stdout : "";
+  if (shown.error || shown.status !== 0) return { refuse: `staged copy could not be read (${shown.error?.message ?? `git exit ${shown.status}`})` };
+  return { text: shown.stdout };
 }
 
 /** The staged (added, copied, modified, renamed) files in the ledger folder. @param {string} root */
@@ -37,32 +51,46 @@ function stagedLedgerFiles(root) {
 }
 
 /**
- * `<path>: <kind>` for each secret-shaped match in the staged copy of each path; without paths,
- * the staged files in the ledger folder (`kit.json` `paths.ledger`).
- * @param {string} root @param {string[]} paths
+ * `<path>: <kind>` for each secret-shaped match in the staged copy of each path, and
+ * `<path>: <reason>` for each staged copy it could not read; without paths, the staged files in
+ * the ledger folder (`kit.json` `paths.ledger`).
+ * @param {string} root @param {string[]} paths @param {number} limit
  */
-function scanStaged(root, paths) {
+function scanStaged(root, paths, limit) {
   const hits = [];
+  const unread = [];
   for (const path of paths.length > 0 ? paths : stagedLedgerFiles(root)) {
-    for (const { kind } of findSecrets(stagedText(root, path))) hits.push(`${path}: ${kind}`);
+    const staged = stagedText(root, path, limit);
+    if ("refuse" in staged) unread.push(`${path}: ${staged.refuse}`);
+    else for (const { kind } of findSecrets(staged.text)) hits.push(`${path}: ${kind}`);
   }
-  return hits;
+  return { hits, unread };
 }
 
-/** Exit code 1 and the hits on stderr when anything matched. @param {string[]} paths */
-export function main(paths, root = rootFor(process.cwd())) {
+/**
+ * Exit code 1, and the hits and the records it could not read on stderr, when there are any.
+ * Tests lower `limit` and catch the lines with `warn`.
+ * @param {string[]} paths @param {string} [root]
+ * @param {{ limit?: number, warn?: (line: string) => void }} [options]
+ */
+export function main(paths, root = rootFor(process.cwd()), { limit = SCAN_LIMIT, warn = console.error } = {}) {
   // Without named paths it must know the ledger folder: a scan of the default one could pass a
   // secret in the project's own, so it refuses the commit instead (#119).
   const kit = readKit(root);
   if (paths.length === 0 && kit.error) {
-    console.error(kitBrokenStop("scan-ledger-secrets", kit));
+    warn(kitBrokenStop("scan-ledger-secrets", kit));
     return 1;
   }
-  const hits = scanStaged(root, paths);
-  if (hits.length === 0) return 0;
-  console.error("Secret-shaped text in staged ledger files — redact it before committing:");
-  for (const hit of hits) console.error(`  ${hit}`);
-  return 1;
+  const { hits, unread } = scanStaged(root, paths, limit);
+  if (hits.length > 0) {
+    warn("Secret-shaped text in staged ledger files — redact it before committing:");
+    for (const hit of hits) warn(`  ${hit}`);
+  }
+  if (unread.length > 0) {
+    warn("Staged ledger files the secret scan could not read, so the commit stops:");
+    for (const line of unread) warn(`  ${line}`);
+  }
+  return hits.length + unread.length > 0 ? 1 : 0;
 }
 
 if (isDirectRun(import.meta.url)) process.exitCode = main(process.argv.slice(2));
