@@ -188,7 +188,9 @@ archive drops it. The user settles the Next cells before anything is carried out
 
 1. **Rows.** Every follow-up becomes a row; leave out a `Resume:` item of a session still running
    and `mark done:` and `for the parent:` items (main-session steps, not work). A kit gap is a
-   To issue row (item 2.2). A check only the user can make (a live system behind
+   To issue row (item 2.2). A follow-up taken from another session's note is a lead, not a
+   finding: check it against the current base before it becomes a To issue row, since a release
+   in between may have settled part of it. A check only the user can make (a live system behind
    their sign-in, a fetch only their VPN reaches, hand testing in a built app) is never a new row:
    the recap says it once as not run (`/handoff`, `## Next`). One already open in the inbox from
    an earlier record is a row proposed Drop, Why `a check only the user can make; the recap said
@@ -457,8 +459,10 @@ carried would be gone from both the inbox and the backlog. A child session with 
    release that carries it (a read-only agent given the diff and the issues, not the authors'
    conclusions; an item's own `/sdlc:finish` verifier does not count), and one narrow re-check of
    what that review found. The user's word for a
-   push, a landing or another irreversible step is given in the session that does it, never passed
-   on by another (item 5.3).
+   push, a landing, another irreversible step, a wider charter or a change on the user's machine
+   is given in the session that does it, never passed on by another (item 5.3): the starter passes
+   on facts and answers to triage rows, never an approval, and its relay line says "it waits for
+   your word there".
 
 ## Working together
 

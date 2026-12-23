@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- session: the closing reference says two things a week of orchestration taught. A starter passes on facts and answers to triage rows, never an approval: a push, a landing, a wider charter or a change on the user's machine is approved in the session that does it, and the relay line says so. And a follow-up taken from another session's note is checked against the current base before it is filed, since a release in between may have settled part of it. Text only; no command changes.
+
 ## 2026-12-23 — thirty-eighth `stable`
 
 `stable` points at the commit that adds this entry. The ledger secret scan refuses what it cannot read, kit proof --run exits on the check it ran, and tools.mjs exports every tools-probe helper
