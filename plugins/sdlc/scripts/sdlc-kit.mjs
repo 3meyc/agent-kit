@@ -6,11 +6,11 @@
 //   sdlc-kit serve <dir>         serve a folder (a UI mock) on 127.0.0.1 until stopped
 //   sdlc-kit stats [--since <YYYY-MM[-DD]>] [--json]  per-month process stats from git and the archive
 // Called through bin/sdlc-kit (on the Bash PATH while the plugin is enabled). Node built-ins only.
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gitRaw } from "../lib/git.mjs";
 import { isProcessPath, projectRoot } from "../lib/hook-utils.mjs";
 import { KIT_COMMANDS, KIT_DEFAULTS, KIT_FILE } from "../lib/kit-config.mjs";
 import { formatKitRepo, kitRepo } from "../lib/kit-repo.mjs";
@@ -38,10 +38,8 @@ export function readKit(root) {
   }
 }
 
-function git(root, args) {
-  const res = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  return res.status === 0 ? res.stdout : null;
-}
+/** Root first, the shape `resolveBase` and the stats take as `run`. */
+const git = (root, args) => gitRaw(args, root);
 
 /** Base branch: kit.json, else a `dev` branch (local or on origin), else origin/HEAD, else a local main or master. */
 export function resolveBase(root, kit, run = git) {

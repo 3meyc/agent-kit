@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { gitOut } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitDefaultsLine, readKit } from "../lib/kit-config.mjs";
 
@@ -124,11 +125,6 @@ export function readRtkFilterState(top) {
   return rtkFilterState({ filePath, fileSha, trustList, globalFiltersQuiet });
 }
 
-function git(args, cwd) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return result.status === 0 ? result.stdout.trim() : null;
-}
-
 /**
  * pnpm, npm and codegraph are `.cmd` shims on Windows, which Node spawns only through a shell; an args
  * array with `shell: true` is deprecated (DEP0190), so Windows gets one joined string. Safe: every
@@ -169,12 +165,12 @@ function onPath(command) {
  * @param {string} cwd
  */
 export function readFacts(cwd) {
-  const top = git(["rev-parse", "--show-toplevel"], cwd);
+  const top = gitOut(["rev-parse", "--show-toplevel"], cwd);
   if (!top) return null;
-  const gitDir = resolve(top, git(["rev-parse", "--git-dir"], top) ?? ".git");
-  const commonDir = resolve(top, git(["rev-parse", "--git-common-dir"], top) ?? ".git");
+  const gitDir = resolve(top, gitOut(["rev-parse", "--git-dir"], top) ?? ".git");
+  const commonDir = resolve(top, gitOut(["rev-parse", "--git-common-dir"], top) ?? ".git");
   // The first entry of `git worktree list` is the main checkout, wherever its git dir lives.
-  const listed = git(["worktree", "list", "--porcelain"], top) ?? "";
+  const listed = gitOut(["worktree", "list", "--porcelain"], top) ?? "";
   const mainCheckout = listed.match(/^worktree (.+)$/m)?.[1] ?? dirname(commonDir);
   const pm = packageManagerFor(top);
   const modulesMarker = pm ? join(top, pm.marker) : join(top, "node_modules");

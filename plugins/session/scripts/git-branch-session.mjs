@@ -16,7 +16,7 @@
  * cut from), so the first `git-push-session` sets the branch's own upstream on `origin`.
  * Exit 0: done; 1: git failed; 2: refused.
  */
-import { spawnSync } from "node:child_process";
+import { gitOut, runGit } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 
 const USAGE = `git-branch-session — create or rename a branch, never forced
@@ -36,13 +36,10 @@ Never deletes, never forces, never switches. Exit codes:
 `;
 
 /** @param {string[]} args */
-const git = (args) => spawnSync("git", args, { encoding: "utf8" });
+const git = (args) => runGit(args);
 
 /** Trimmed stdout, or null when git fails or prints nothing. */
-function gitValue(args) {
-  const result = git(args);
-  return result.status === 0 && result.stdout.trim() ? result.stdout.trim() : null;
-}
+const gitValue = (args) => gitOut(args) || null;
 
 const refExists = (ref) => gitValue(["rev-parse", "--verify", "--quiet", ref]) !== null;
 

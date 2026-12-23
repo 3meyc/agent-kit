@@ -31,6 +31,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { isUnreleasedHeading } from "../lib/changelog.mjs";
+import { LARGE_OUTPUT, gitRaw } from "../lib/git.mjs";
 import { isDirectRun, isProcessPath } from "../lib/hook-utils.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 
@@ -344,10 +345,7 @@ export function parseLog(out) {
 }
 
 /** @param {string[]} args @param {string} cwd */
-function git(args, cwd) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  return result.status === 0 ? result.stdout : null;
-}
+const git = (args, cwd) => gitRaw(args, cwd, LARGE_OUTPUT);
 
 /**
  * Commits in a range (`a..b`) or after a day, oldest first.

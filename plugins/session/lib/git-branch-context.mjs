@@ -19,18 +19,12 @@
  *
  * Refs go to git as argv, so `@{upstream}` needs no quoting on any shell.
  */
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { gitOut } from "./git.mjs";
 import { kitDefaultsLine, readKit, rootFor } from "./kit-config.mjs";
 
 /** @param {string[]} args @returns {string | null} */
-function git(...args) {
-  try {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  } catch {
-    return null;
-  }
-}
+const git = (...args) => gitOut(args);
 
 const refExists = (ref) => git("rev-parse", "--verify", "--quiet", ref) !== null;
 

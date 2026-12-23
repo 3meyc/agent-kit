@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { failedJobs, forgeOf, jobDetails, jobLog, jobState, jobSummary, listRuns, notSucceeded, orGitHub, runJobs, runState } from "../lib/forge.mjs";
+import { gitOut as readGit } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitDefaultsLine, readKit, rootFor } from "../lib/kit-config.mjs";
 import { localProofs, osName, osProofConfig, osProofLines } from "../lib/os-proof.mjs";
@@ -85,11 +86,7 @@ Exit codes:
  * git, never prompting for credentials (a fetch in the background would hang on one), and given
  * at most a minute. @param {string[]} args @param {string} cwd
  */
-function gitOut(args, cwd) {
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", env, timeout: 60_000 });
-  return result.status === 0 ? result.stdout.trim() : null;
-}
+const gitOut = (args, cwd) => readGit(args, cwd, { env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 60_000 });
 
 /** Positionals, `--flag value` options and bare flags. Pure. @param {string[]} argv */
 export function parseArgs(argv) {

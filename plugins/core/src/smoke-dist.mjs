@@ -16,6 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { gitOut } from "../lib/git.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 
 export const SMOKE_USAGE = `Usage: kit smoke-dist [--no-build] [<folder>]
@@ -100,12 +101,6 @@ export function stampManifest(text, name, now) {
   return `${JSON.stringify(manifest, null, indent)}\n`;
 }
 
-/** @param {string[]} args @param {string} cwd */
-function git(args, cwd) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return result.status === 0 ? result.stdout.trim() : null;
-}
-
 /**
  * Keep the copy out of `git status` in the main checkout: when nothing ignores the folder yet, add
  * it to the clone's local exclude list (never a tracked `.gitignore`). Returns what it did, or "".
@@ -147,7 +142,7 @@ export function runSmokeDist(argv, options = {}) {
 
   const cwd = options.cwd ?? process.cwd();
   const checkout = rootFor(cwd);
-  const commonDir = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], checkout);
+  const commonDir = gitOut(["rev-parse", "--path-format=absolute", "--git-common-dir"], checkout);
   if (!commonDir) return fail(`${checkout} is not a git checkout`);
   const mainRoot = dirname(commonDir);
   const kit = readKit(checkout);

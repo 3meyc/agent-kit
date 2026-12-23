@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isUnreleasedHeading } from "../lib/changelog.mjs";
 import { forgeOf, listRuns, orGitHub } from "../lib/forge.mjs";
+import { gitResult } from "../lib/git.mjs";
 import { kitWritten, readKit } from "../lib/kit-config.mjs";
 import { ciState, localProofs, osName, osProofConfig, osProofLines, recordLocalProof, treeState } from "../lib/os-proof.mjs";
 
@@ -187,10 +188,7 @@ export function releaseDirt(porcelainZ, kit) {
 }
 
 /** Run git in `cwd`; trimmed output. @param {string} cwd @param {string[]} args */
-function git(cwd, args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return { ok: result.status === 0, out: (result.stdout ?? "").trim(), err: (result.stderr ?? "").trim() };
-}
+const git = (cwd, args) => gitResult(args, cwd);
 
 /** The commit a tag (or branch) on a remote names, peeled; null when it has none. */
 function remoteCommit(cwd, remote, ref) {

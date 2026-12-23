@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changeLabel, closeIssueCommand, closingPattern, forgeOf, issueFacts, mergedChanges, orGitHub } from "../lib/forge.mjs";
+import { gitOut, gitResult as git } from "../lib/git.mjs";
 import { isDirectRun, isProcessPath, parseWorktrees } from "../lib/hook-utils.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 import { describeSettingsDiff, outerCheckout, settingsDiff, tildePath } from "../lib/worktree-settings.mjs";
@@ -64,21 +65,6 @@ function kitOf(dir) {
     if (kit.error) console.error(`worktree-flow: ${dir}: ${kit.error}; read as the defaults there.`);
   }
   return kits.get(dir);
-}
-
-function git(args, cwd) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return {
-    ok: result.status === 0,
-    status: result.status,
-    out: (result.stdout ?? "").trim(),
-    err: (result.stderr ?? "").trim(),
-  };
-}
-
-function gitOut(args, cwd) {
-  const result = git(args, cwd);
-  return result.ok ? result.out : null;
 }
 
 /**

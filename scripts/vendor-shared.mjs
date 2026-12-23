@@ -19,6 +19,7 @@ export const SHARED_TARGETS = {
   "changelog.mjs": ["core", "session"],
   "forge.mjs": ["core", "session"],
   "git-branch-context.mjs": ["core", "session"],
+  "git.mjs": ["core", "sdlc", "session"],
   "globs.mjs": ["core", "session"],
   "kit-config.mjs": ["core", "sdlc", "session"],
   "kit-repo.mjs": ["core", "sdlc", "session"],

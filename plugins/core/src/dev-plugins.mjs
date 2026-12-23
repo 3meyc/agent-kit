@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { gitOut, gitRaw } from "../lib/git.mjs";
 import { configDir } from "./inventory.mjs";
 import { pluginDependencies } from "./kit-owned.mjs";
 import { tilde } from "./installs.mjs";
@@ -139,11 +140,6 @@ export function checkoutPlugins(checkout) {
   return { name: typeof manifest.name === "string" ? manifest.name : null, plugins };
 }
 
-function git(cwd, ...args) {
-  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
-  return result.status === 0 ? result.stdout : null;
-}
-
 /**
  * A checkout's git state: branch (null when detached), the branch it should be on (its kit.json
  * `baseBranch`, else `dev`, the schema default), and how many files are uncommitted or untracked. `repo: false` when
@@ -151,11 +147,10 @@ function git(cwd, ...args) {
  * @param {string} checkout
  */
 export function checkoutState(checkout) {
-  const top = git(checkout, "rev-parse", "--show-toplevel");
-  if (top === null) return { repo: false, branch: null, base: "dev", dirty: 0 };
-  const branch = git(checkout, "symbolic-ref", "--quiet", "--short", "HEAD")?.trim() || null;
+  if (gitRaw(["rev-parse", "--show-toplevel"], checkout) === null) return { repo: false, branch: null, base: "dev", dirty: 0 };
+  const branch = gitOut(["symbolic-ref", "--quiet", "--short", "HEAD"], checkout) || null;
   const base = readJson(join(checkout, "kit.json")).value?.baseBranch;
-  const status = git(checkout, "status", "--porcelain") ?? "";
+  const status = gitRaw(["status", "--porcelain"], checkout) ?? "";
   return { repo: true, branch, base: typeof base === "string" && base ? base : "dev", dirty: status.split("\n").filter(Boolean).length };
 }
 

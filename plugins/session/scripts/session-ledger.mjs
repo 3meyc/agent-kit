@@ -41,6 +41,7 @@ import {
 import { branchSessions, gitCloseFacts, lastActive, splitItems } from "./ledger-autoclose.mjs";
 import { clip, conversationText, findSecrets, redactSecrets } from "./ledger-text.mjs";
 import { SUMMARIZER_MARKER, pendingBackgroundTasks } from "./ledger-summarize.mjs";
+import { LARGE_OUTPUT, gitRaw } from "../lib/git.mjs";
 import {
   appendHookLog,
   gitDirs,
@@ -1095,10 +1096,7 @@ function continuedHere(ownRecords, records, transcripts, parse) {
 }
 
 /** Git output, or null when the command fails. */
-function gitText(args, cwd = ROOT) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  return result.status === 0 ? result.stdout : null;
-}
+const gitText = (args) => gitRaw(args, ROOT, LARGE_OUTPUT);
 
 /**
  * `landedElsewhere` with this checkout's git facts: its branch, the sessions with a commit outside

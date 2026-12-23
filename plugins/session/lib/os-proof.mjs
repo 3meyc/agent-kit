@@ -5,9 +5,9 @@
 // every worktree of the checkout sees it). Hosted CI proves the OSes kit.json `osProof.ci` names.
 // `kit release`, `kit proof` and `forge-ci proof` print one line per OS in `osProof.want` saying
 // where its proof comes from, or that it is unproven. Node built-ins only.
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
+import { gitOut, gitRaw } from "./git.mjs";
 import { kitWritten } from "./kit-config.mjs";
 
 /** The OS names `osProof` takes, as projects and CI matrices call them. */
@@ -44,23 +44,17 @@ export function osProofConfig(kit) {
   return { want, ci, problems };
 }
 
-/** git in `cwd`: trimmed stdout, or null on a failure. @param {string} cwd @param {string[]} args */
-function git(cwd, args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return result.status === 0 ? (result.stdout ?? "").trim() : null;
-}
-
 /** Where local proofs live: `<git common dir>/agent-kit/os-proof`, untracked, shared by worktrees. */
 export function proofStore(root) {
-  const common = git(root, ["rev-parse", "--git-common-dir"]);
+  const common = gitOut(["rev-parse", "--git-common-dir"], root);
   if (!common) return null;
   return join(isAbsolute(common) ? common : resolve(root, common), "agent-kit", "os-proof");
 }
 
 /** The tree id of `ref`'s commit, and the commit. @param {string} root @param {string} ref */
 export function commitTree(root, ref) {
-  const commit = git(root, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
-  const tree = commit ? git(root, ["rev-parse", `${commit}^{tree}`]) : null;
+  const commit = gitOut(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], root);
+  const tree = commit ? gitOut(["rev-parse", `${commit}^{tree}`], root) : null;
   return commit && tree ? { commit, tree } : null;
 }
 
@@ -85,9 +79,9 @@ export function dirtyPaths(porcelainZ, kit) {
 /** The working tree's state: HEAD's commit and tree, and what differs from them. */
 export function treeState(root, kit) {
   const head = commitTree(root, "HEAD");
-  const status = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd: root, encoding: "utf8" });
-  if (!head || status.status !== 0) return null;
-  return { ...head, dirty: dirtyPaths(status.stdout ?? "", kit) };
+  const status = gitRaw(["status", "--porcelain", "-z", "--untracked-files=all"], root);
+  if (!head || status === null) return null;
+  return { ...head, dirty: dirtyPaths(status, kit) };
 }
 
 /** Whether `command` is the project's own check (`commands.check`, or `release.check`). Pure. */

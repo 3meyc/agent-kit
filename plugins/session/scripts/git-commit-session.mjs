@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isatty } from "node:tty";
 import { fileURLToPath } from "node:url";
+import { runGit } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { escapeRegExp, kitBrokenStop, kitWritten, readKit } from "../lib/kit-config.mjs";
 import { doneMarks, placeholderSections } from "./ledger-record.mjs";
@@ -174,7 +175,7 @@ function setTop(dir) {
 
 /** @param {string[]} args @param {string} [input] */
 function git(args, input) {
-  return spawnSync("git", args, { cwd: top, encoding: "utf8", input });
+  return runGit(args, { cwd: top, input });
 }
 
 function fail(code, message) {
@@ -640,7 +641,7 @@ function checkUsage(options, reword) {
 
 /** Finds the repository root that every later git call runs in. */
 function enterRepository(options) {
-  const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" });
+  const root = runGit(["rev-parse", "--show-toplevel"]);
   if (root.status !== 0) fail(1, "not inside a git repository");
   setTop(resolve(root.stdout.trim()));
   // The main checkout is shared: "everything changed" there includes other sessions' work.
@@ -929,7 +930,7 @@ function ledgerRecordPattern(ledger) {
 
 /** The main checkout is the first entry of `git worktree list`, from any of its worktrees. */
 function enterMainCheckout() {
-  const listed = spawnSync("git", ["worktree", "list", "--porcelain"], { encoding: "utf8" });
+  const listed = runGit(["worktree", "list", "--porcelain"]);
   if (listed.status !== 0) fail(1, "not inside a git repository");
   const main = listed.stdout.match(/^worktree (.+)$/m)?.[1];
   if (!main) fail(1, "git worktree list names no main checkout");

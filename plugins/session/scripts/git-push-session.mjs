@@ -16,7 +16,7 @@
  * push; 2: refused (more than one argument, one that is not a local branch, a detached HEAD with
  * none, a mirror remote, an upstream of another name, no `origin` to set one on).
  */
-import { spawnSync } from "node:child_process";
+import { gitOut, runGit } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 
 const USAGE = `git-push-session — push a branch, never forced
@@ -34,15 +34,10 @@ Takes no other argument: no flags, no remote, no refspec. Exit codes:
 `;
 
 /** @param {string[]} args */
-function git(args) {
-  return spawnSync("git", args, { encoding: "utf8" });
-}
+const git = (args) => runGit(args);
 
 /** Trimmed stdout, or null when git fails or prints nothing. */
-function gitValue(args) {
-  const result = git(args);
-  return result.status === 0 && result.stdout.trim() ? result.stdout.trim() : null;
-}
+const gitValue = (args) => gitOut(args) || null;
 
 /** @returns {number} the exit code */
 function refuse(message) {

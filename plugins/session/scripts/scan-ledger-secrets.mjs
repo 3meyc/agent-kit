@@ -13,31 +13,21 @@
  * **staged** blob, not the working copy — the index is what the commit will push — and fails with
  * the path and kind of each match, never the match itself, so the log does not leak it either.
  */
-import { execFileSync } from "node:child_process";
+import { gitRaw } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { findSecrets } from "./ledger-text.mjs";
 
-/** @param {string} root @param {string[]} args */
-function git(root, args) {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-}
-
-/** @param {string} root @param {string} path */
+/** The staged copy; "" when it is deleted or not staged: nothing of it will be committed. @param {string} root @param {string} path */
 function stagedText(root, path) {
-  try {
-    return git(root, ["show", `:${path.replace(/\\/g, "/")}`]);
-  } catch {
-    // Deleted or not staged: nothing of it will be committed.
-    return "";
-  }
+  return gitRaw(["show", `:${path.replace(/\\/g, "/")}`], root) ?? "";
 }
 
 /** The staged (added, copied, modified, renamed) files in the ledger folder. @param {string} root */
 export function stagedLedgerFiles(root) {
   try {
     const ledger = readKit(root).paths.ledger;
-    return git(root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", "--", ledger]).split("\0").filter(Boolean);
+    return (gitRaw(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", "--", ledger], root) ?? "").split("\0").filter(Boolean);
   } catch {
     return [];
   }

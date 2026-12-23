@@ -10,7 +10,7 @@
  *
  * Main is the safe default: a step scoped to the main session then runs, as it did before scopes.
  */
-import { spawnSync } from "node:child_process";
+import { gitOut } from "../lib/git.mjs";
 import { matchesAny } from "../lib/globs.mjs";
 
 /** The git config key of a branch's recorded role. @param {string} branch */
@@ -32,11 +32,6 @@ export function roleOf({ recorded = null, base = null }) {
   if (recorded === "child" || recorded === "main") return { role: recorded, source: "recorded" };
   if (base && base.startsWith("claude/")) return { role: "child", source: "base" };
   return { role: "main", source: "default" };
-}
-
-function gitOut(args, cwd) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return result.status === 0 ? result.stdout.trim() : null;
 }
 
 /**

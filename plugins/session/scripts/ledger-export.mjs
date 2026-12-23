@@ -12,10 +12,10 @@
  * Default location is `~/handoffs/<repo>-<date>-<id8>.md`: outside the repo, so never committed,
  * and not the OS temp dir, which is cleared on reboot and gives paths too long to type.
  */
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { gitOut } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { rootFor } from "../lib/kit-config.mjs";
 import { readCommitFacts } from "./ledger-utils.mjs";
@@ -99,13 +99,7 @@ export function renderExport(facts, record) {
 }
 
 /** @param {string[]} args */
-function git(args) {
-  try {
-    return execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    return "";
-  }
-}
+const git = (args) => gitOut(args, REPO_ROOT) ?? "";
 
 /** @param {string[]} argv @param {string} name */
 function option(argv, name) {
