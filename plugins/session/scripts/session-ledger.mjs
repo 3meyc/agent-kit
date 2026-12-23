@@ -3,10 +3,7 @@ import { fileURLToPath } from "node:url";
 import { appendHookLog, isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
 import { isChildSession } from "./session-role.mjs";
 import { kitBrokenStop, ledgerHookOn, rootFor } from "../lib/kit-config.mjs";
-import { printConflicts } from "./ledger-conflicts.mjs";
-import { printSessionFiles } from "./ledger-files.mjs";
 import { indexIsGenerated, renderIndex, runIndex } from "./ledger-index.mjs";
-import { markRecordDone, printOwed, runArchive, runSweep } from "./ledger-items.mjs";
 import { init, KIT, LEDGER_DIR, recordRel, recordsFor, ROOT } from "./ledger-state.mjs";
 import { isTrivial, listTranscripts, parseTranscript, rootOf } from "./ledger-transcript.mjs";
 import { hostOf, ownHost, recordOnDemand, refreshRecords, spawnSummarizer, writeRecord } from "./ledger-write.mjs";
@@ -55,6 +52,11 @@ import { hostOf, ownHost, recordOnDemand, refreshRecords, spawnSummarizer, write
  */
 
 export { comparableIndex } from "./ledger-index.mjs";
+
+// Loaded only by the flag that needs them: the Stop hook runs after every turn and uses neither.
+const items = () => import("./ledger-items.mjs");
+const files = () => import("./ledger-files.mjs");
+const conflicts = () => import("./ledger-conflicts.mjs");
 
 /** This plugin's hook id for the Stop hook, as `kit.json` `hooks.off` names it. */
 const HOOK_ID = "ledger-stop";
@@ -122,7 +124,7 @@ function runRecord(args) {
   }
 }
 
-function runFiles(args) {
+async function runFiles(args) {
   // Skill `!` preambles cannot expand `$CLAUDE_CODE_SESSION_ID` (the permission check rejects
   // shell expansion), so a bare `--files` falls back to the calling session's own id.
   const prefixes = prefixesOrOwn(flagOperands(args, "--files"));
@@ -130,7 +132,7 @@ function runFiles(args) {
     console.error("session-ledger --files: no session id — CLAUDE_CODE_SESSION_ID is unset, pass a prefix");
     return;
   }
-  printSessionFiles(prefixes);
+  (await files()).printSessionFiles(prefixes);
 }
 
 function runRefresh(args) {
@@ -151,12 +153,12 @@ function runRefresh(args) {
   if (generated && written > 0 && indexIsGenerated() !== null) renderIndex();
 }
 
-function runOwed(args) {
+async function runOwed(args) {
   const next = args[args.indexOf("--owed") + 1];
-  printOwed(next && !next.startsWith("--") ? next : "");
+  (await items()).printOwed(next && !next.startsWith("--") ? next : "");
 }
 
-function runDone(args) {
+async function runDone(args) {
   const [prefix, n] = flagOperands(args, "--done");
   if (!prefix || n === undefined) {
     console.error("session-ledger --done: pass <session-id-prefix> <item number> [--as <id8>]");
@@ -177,10 +179,10 @@ function runDone(args) {
     process.exitCode = 1;
     return;
   }
-  markRecordDone(prefix, n, own);
+  (await items()).markRecordDone(prefix, n, own);
 }
 
-function runConflicts(args) {
+async function runConflicts(args) {
   const separator = args.indexOf("--");
   const paths = separator === -1 ? [] : args.slice(separator + 1);
   const options = separator === -1 ? args : args.slice(0, separator);
@@ -196,7 +198,7 @@ function runConflicts(args) {
     process.exitCode = 1;
     return;
   }
-  printConflicts(own, paths, allowed);
+  (await conflicts()).printConflicts(own, paths, allowed);
 }
 
 const USAGE = `Session ledger: one Markdown record per Claude Code session, in kit.json paths.ledger
@@ -242,8 +244,8 @@ const FLAG_COMMANDS = [
   ["--refresh", runRefresh],
   ["--owed", runOwed],
   ["--done", runDone],
-  ["--sweep", runSweep],
-  ["--archive", runArchive],
+  ["--sweep", async (args) => (await items()).runSweep(args)],
+  ["--archive", async (args) => (await items()).runArchive(args)],
   ["--index", runIndex],
   ["--conflicts", runConflicts],
 ];
