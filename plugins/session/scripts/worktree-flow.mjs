@@ -799,30 +799,143 @@ function cmdLand({ flags, cwd }) {
     const install = readKit(holder.path).commands.install;
     const hint = landInstallHint({ changed, base: me.base, holderPath: holder.path, install });
     if (hint) console.log(hint);
-    // A checkout already behind before this landing (F27): what npm installed there against its lockfile.
+    // A checkout already behind before this landing (F27): what its package manager installed
+    // there against its lockfile.
     else {
-      const drift = npmInstallDrift(holder.path);
+      const drift = installDrift(holder.path);
       if (drift) console.log(staleInstallLine({ drift, base: me.base, holderPath: holder.path, install }));
     }
   }
   return undefined;
 }
 
+/** A file in `dir` as text, or null. @param {string} dir @param {string} file */
+function readText(dir, file) {
+  try {
+    return readFileSync(join(dir, file), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** A file in `dir` as JSON, or null. @param {string} dir @param {string} file */
+function readJsonIn(dir, file) {
+  try {
+    return JSON.parse(readText(dir, file) ?? "");
+  } catch {
+    return null;
+  }
+}
+
 /**
- * How the dependencies npm installed in `dir` differ from its `package-lock.json`, read from npm's
- * own record of the install (`node_modules/.package-lock.json`, npm 7 and later); "" when they
- * match, or when the checkout is no npm one (no `package-lock.json`). pnpm and yarn keep their
- * records in other forms, which are not read: a checkout on them is never named.
+ * How the dependencies installed in `dir` differ from its lockfile, read from the package
+ * manager's own record of the install; "" when they match, or when there is nothing to compare.
+ * The lockfile picks the manager: `package-lock.json` (npm), `pnpm-lock.yaml` (pnpm),
+ * `yarn.lock` (yarn 1). A yarn 2+ lockfile (`__metadata:`) is not read: its install record was
+ * not seen on a real install (F4, 2026-12-23).
  * @param {string} dir
  */
-export function npmInstallDrift(dir) {
-  const read = (file) => {
-    try {
-      return JSON.parse(readFileSync(join(dir, file), "utf8"));
-    } catch {
-      return null;
+export function installDrift(dir) {
+  if (existsSync(join(dir, "package-lock.json"))) return npmInstallDrift(dir);
+  if (existsSync(join(dir, "pnpm-lock.yaml"))) return pnpmInstallDrift(dir);
+  if (existsSync(join(dir, "yarn.lock"))) return yarnInstallDrift(dir);
+  return "";
+}
+
+/**
+ * The `packages:` keys of a pnpm lockfile (`ajv@8.20.0`), as pnpm 9 and 10 write it. Pure.
+ * @param {string} text
+ */
+export function pnpmPackageKeys(text) {
+  const keys = new Set();
+  let inPackages = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\S/.test(line)) inPackages = /^packages:\s*$/.test(line);
+    else if (inPackages) {
+      const match = line.match(/^ {2}(['"]?)([^\s'"].*?)\1:\s*$/);
+      if (match) keys.add(match[2]);
     }
-  };
+  }
+  return keys;
+}
+
+/** `ajv` of `ajv@8.20.0`, `@scope/x` of `@scope/x@1.0.0(peer@2)`. Pure. @param {string} key */
+const packageName = (key) => key.slice(0, key.indexOf("@", 1) > 0 ? key.indexOf("@", 1) : key.length);
+
+/**
+ * pnpm: `pnpm-lock.yaml` against the copy pnpm keeps of the lockfile it installed from
+ * (`node_modules/.pnpm/lock.yaml`); what it skipped on purpose (`.modules.yaml` `skipped`, the
+ * optional packages for another OS) is no drift. @param {string} dir
+ */
+export function pnpmInstallDrift(dir) {
+  const pinned = pnpmPackageKeys(readText(dir, "pnpm-lock.yaml") ?? "");
+  if (pinned.size === 0) return "";
+  if (!existsSync(join(dir, "node_modules"))) return "node_modules is missing";
+  const record = readText(dir, "node_modules/.pnpm/lock.yaml");
+  if (record === null) return "pnpm's record of the install (node_modules/.pnpm/lock.yaml) is missing";
+  const installed = pnpmPackageKeys(record);
+  // pnpm 10 writes .modules.yaml as JSON; older versions as YAML, a `skipped:` list of `- id` lines.
+  const modules = readText(dir, "node_modules/.modules.yaml") ?? "";
+  let skipped = [];
+  try {
+    skipped = JSON.parse(modules).skipped ?? [];
+  } catch {
+    const block = modules.match(/^skipped:\s*\n((?:\s+-\s.*\n?)*)/m)?.[1] ?? "";
+    skipped = [...block.matchAll(/-\s+['"]?([^'"\n]+)/g)].map((m) => m[1].trim());
+  }
+  const skip = new Set(skipped.map((id) => String(id).replace(/^\//, "")));
+  const off = [...pinned].filter((key) => !installed.has(key) && !skip.has(key));
+  if (off.length === 0) return "";
+  const name = packageName(off[0]);
+  const has = [...installed].find((key) => packageName(key) === name);
+  return `${off.length} package(s) in pnpm-lock.yaml are not installed, e.g. ${off[0]} pinned, ${has ? `${has} installed` : "none installed"}`;
+}
+
+/**
+ * The entries of a yarn 1 lockfile: each pattern (`ajv@^8.0.0`) and the URL it resolved to. Null
+ * for a yarn 2+ lockfile. Pure. @param {string} text
+ */
+export function yarnLockEntries(text) {
+  if (/^__metadata:/m.test(text)) return null;
+  const entries = new Map();
+  let patterns = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (/^[^\s#].*:\s*$/.test(line)) {
+      patterns = line.replace(/:\s*$/, "").split(/,\s*/).map((p) => p.trim().replace(/^"|"$/g, ""));
+      continue;
+    }
+    const resolved = line.match(/^\s+resolved\s+"([^"]+)"/);
+    if (resolved) for (const pattern of patterns) entries.set(pattern, resolved[1]);
+  }
+  return entries;
+}
+
+/**
+ * yarn 1: `yarn.lock` against yarn's record of the install (`node_modules/.yarn-integrity`
+ * `lockfileEntries`, each pattern and the URL it installed). @param {string} dir
+ */
+export function yarnInstallDrift(dir) {
+  const pinned = yarnLockEntries(readText(dir, "yarn.lock") ?? "");
+  if (!pinned || pinned.size === 0) return "";
+  if (!existsSync(join(dir, "node_modules"))) return "node_modules is missing";
+  const installed = readJsonIn(dir, "node_modules/.yarn-integrity")?.lockfileEntries;
+  if (!installed) return "yarn's record of the install (node_modules/.yarn-integrity) is missing";
+  const off = [...pinned].filter(([pattern, url]) => installed[pattern] !== url);
+  if (off.length === 0) return "";
+  const file = (url) => (url ? url.replace(/#.*$/, "").split("/").pop() : null);
+  const [pattern, url] = off[0];
+  // What is installed under that name, when the pattern itself is not (a changed pin).
+  const name = packageName(pattern);
+  const has = file(installed[pattern] ?? Object.entries(installed).find(([other]) => packageName(other) === name)?.[1]);
+  return `${off.length} entr${off.length === 1 ? "y in yarn.lock differs" : "ies in yarn.lock differ"} from what is installed, e.g. ${pattern} pinned to ${file(url)}, ${has ? `${has} installed` : "not installed"}`;
+}
+
+/**
+ * npm: `package-lock.json` against npm's own record of the install
+ * (`node_modules/.package-lock.json`, npm 7 and later). @param {string} dir
+ */
+export function npmInstallDrift(dir) {
+  const read = (file) => readJsonIn(dir, file);
   const lock = read("package-lock.json");
   if (!lock?.packages) return "";
   // What npm leaves out on purpose is not drift: optional and dev-optional packages (fsevents,
