@@ -13,14 +13,16 @@
  * **staged** blob, not the working copy — the index is what the commit will push — and fails with
  * the path and kind of each match, never the match itself, so the log does not leak it either.
  */
-import { gitRaw } from "../lib/git.mjs";
+import { gitRaw, runGit } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { findSecrets } from "./ledger-text.mjs";
 
 /** The staged copy; "" when it is deleted or not staged: nothing of it will be committed. @param {string} root @param {string} path */
 function stagedText(root, path) {
-  return gitRaw(["show", `:${path.replace(/\\/g, "/")}`], root) ?? "";
+  const shown = runGit(["show", `:${path.replace(/\\/g, "/")}`], { cwd: root });
+  // `error` too: output cut off at the buffer limit may still come with exit 0.
+  return !shown.error && shown.status === 0 ? shown.stdout : "";
 }
 
 /** The staged (added, copied, modified, renamed) files in the ledger folder. @param {string} root */

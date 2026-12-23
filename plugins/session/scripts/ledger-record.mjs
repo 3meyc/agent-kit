@@ -106,7 +106,7 @@ function mergeFiles(r, previous) {
  * computed and cannot lie; every prose section is written by whoever did the work (a commit route,
  * or the summarizer fallback). Nothing here clips a prompt or an assistant message: a truncated
  * quote reads like a record of the session while describing only its first or last minute.
- * @param {object} r The parsed transcript (`emptyRecord` shape in `session-ledger.mjs`).
+ * @param {object} r The parsed transcript (`emptyRecord` shape in `ledger-transcript.mjs`).
  *
  * Nothing a commit changes is stored — not pending paths, not an `uncommitted` flag, not the
  * commits a trailer can name — so rendering again after the last commit gives the same bytes.

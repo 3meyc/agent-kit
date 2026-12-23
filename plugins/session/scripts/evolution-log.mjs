@@ -61,7 +61,7 @@ export function commitsIn(root, { range, after }) {
 /**
  * The tag the last release moved or made: `kit.json` `release.tag`, else `stable`, when it exists;
  * else the newest tag reachable from HEAD; null without any.
- * @param {string} root @param {ReturnType<typeof readKit>} kit
+ * @param {string} root @param {import("../lib/kit-config.mjs").Kit} kit
  */
 export function releaseTag(root, kit) {
   const named = typeof kit.raw?.release?.tag === "string" && kit.raw.release.tag.trim() ? kit.raw.release.tag.trim() : "stable";
@@ -72,7 +72,7 @@ export function releaseTag(root, kit) {
 /**
  * The changelog the release notes go to: the first `kit.json` `release.notes` entry in changelog
  * format without a language, else `CHANGELOG.md`. Repo-relative.
- * @param {ReturnType<typeof readKit>} kit
+ * @param {import("../lib/kit-config.mjs").Kit} kit
  */
 export function changelogPath(kit) {
   const notes = Array.isArray(kit.raw?.release?.notes) ? kit.raw.release.notes : [];

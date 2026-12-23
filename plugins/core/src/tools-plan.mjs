@@ -5,6 +5,10 @@ import { dirname, join } from "node:path";
 import { launcherPlan } from "./launcher.mjs";
 import { expandHome, meetsPin, probeVersion, readTools } from "./tools-probe.mjs";
 
+/** @typedef {import("./tools-probe.mjs").ToolSpec} ToolSpec */
+/** @typedef {import("./tools-probe.mjs").Probe} Probe */
+/** @typedef {import("./tools-probe.mjs").ToolStep} ToolStep */
+
 export const TOOLS_COMMAND = "kit tools";
 
 /**

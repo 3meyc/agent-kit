@@ -3,8 +3,8 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path
 import { commandName, DEPENDENCY_SUBCOMMANDS, simpleCommands, stripHeredocs, tokenizeShell, unwrap } from "./shell-words.mjs";
 
 /**
- * Write targets of a shell command, for the shell hooks (`shell-deletions`), the CodeGraph sync
- * (`stripHeredocs`) and the session ledger's Stop hooks.
+ * Write targets of a shell command, for the shell hooks (`shell-guard`, `shell-deletions`) and
+ * the session ledger's Stop hook. Reading the line into words is `shell-words.mjs`.
  *
  * An Edit/Write tool call names its file; a Bash or PowerShell call does not. This module reads
  * a command the way a reviewer would and reports three things:

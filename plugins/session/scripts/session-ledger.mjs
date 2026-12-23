@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { appendHookLog, isDirectRun, readHookInput } from "../lib/hook-utils.mjs";
-import { isChildSession } from "./session-role.mjs";
 import { kitBrokenStop, ledgerHookOn, rootFor } from "../lib/kit-config.mjs";
 import { indexIsGenerated, renderIndex, runIndex } from "./ledger-index.mjs";
 import { init, KIT, LEDGER_DIR, recordRel, recordsFor, ROOT } from "./ledger-state.mjs";
@@ -53,10 +52,11 @@ import { hostOf, ownHost, recordOnDemand, refreshRecords, spawnSummarizer, write
 
 export { comparableIndex } from "./ledger-index.mjs";
 
-// Loaded only by the flag that needs them: the Stop hook runs after every turn and uses neither.
+// Loaded only by the flag that needs them: the Stop hook runs after every turn and uses none of them.
 const items = () => import("./ledger-items.mjs");
 const files = () => import("./ledger-files.mjs");
 const conflicts = () => import("./ledger-conflicts.mjs");
+const role = () => import("./session-role.mjs");
 
 /** This plugin's hook id for the Stop hook, as `kit.json` `hooks.off` names it. */
 const HOOK_ID = "ledger-stop";
@@ -170,7 +170,7 @@ async function runDone(args) {
   // A sub-session marks only its own record: the parent marks the others at /close-siblings, from
   // the child's `## Next`, so two branches never edit one record (a merge conflict every time).
   const ownRecord = own && (own.startsWith(prefix) || prefix.startsWith(own.slice(0, 8)));
-  if (!ownRecord && !args.includes("--in-child") && isChildSession(ROOT)) {
+  if (!ownRecord && !args.includes("--in-child") && (await role()).isChildSession(ROOT)) {
     console.error(
       `session-ledger --done: this is a sub-session, so it leaves ${prefix} ${n} to its parent: add ` +
         `"mark done: ${prefix} ${n} — <what finished it>" to this session's own record's ## Next, which the parent ` +

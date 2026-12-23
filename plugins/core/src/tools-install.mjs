@@ -20,6 +20,8 @@ import {
   uninstallHint,
 } from "./tools-probe.mjs";
 
+/** @typedef {import("./tools-probe.mjs").ToolSpec} ToolSpec */
+
 /**
  * A checksums file's sums, by asset name: `sha256  name` lines, and the `certutil -hashfile`
  * form (`SHA256 hash of [file: ]name:` then the hex, its bytes spaced in older Windows), which

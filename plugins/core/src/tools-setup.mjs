@@ -11,6 +11,8 @@ import { runCommand } from "./tools-install.mjs";
 import { TOOLS_COMMAND } from "./tools-plan.mjs";
 import { expandHome, findOnPath, probeVersion } from "./tools-probe.mjs";
 
+/** @typedef {import("./tools.mjs").ToolsOptions} ToolsOptions */
+
 /** The rtk setting that stops its "No hook installed" warning, under `[hooks]` in its config.toml. */
 const RTK_HOOK_WARNING_LINE = "suppress_hook_warning = true";
 

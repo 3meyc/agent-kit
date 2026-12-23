@@ -86,7 +86,7 @@ export function spawnSummarizer(recordPath, transcriptPath) {
  * describes this process's own session, so only that session's record is asked about: the live
  * hook's, and `--refresh` of the calling session's own id. A host found is noted for the host's
  * own claims check (`noteHost`), which cannot see this session's environment.
- * @param {ReturnType<typeof emptyRecord>} record @param {string} transcriptPath @param {string} root
+ * @param {object} record the parsed transcript (`emptyRecord` in `ledger-transcript.mjs`) @param {string} transcriptPath @param {string} root
  */
 export function hostOf(record, transcriptPath, root) {
   if (!record.started) return null;

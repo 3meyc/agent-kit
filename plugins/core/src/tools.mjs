@@ -25,6 +25,8 @@ import { planTools, TOOLS_COMMAND, toolsCacheFile } from "./tools-plan.mjs";
 import { expandHome, npmBinOccupant, npmGlobalPrefix, probeVersion, readTools, resolveCopy } from "./tools-probe.mjs";
 import { offerIndex, offerMergiraf, silenceRtkHookWarning } from "./tools-setup.mjs";
 
+/** @typedef {import("./tools-probe.mjs").ToolSpec} ToolSpec */
+
 // The parts the tests read from this file; each lives in its module.
 export { compareVersions, findOnPath, leftoverFiles, meetsPin, npmBinOccupant, readTools, shadowedVerdict, staleCopies, uninstallCommand, uninstallHint } from "./tools-probe.mjs";
 export { download, parseChecksums, tarCommand } from "./tools-install.mjs";

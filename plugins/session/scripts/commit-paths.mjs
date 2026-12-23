@@ -8,6 +8,8 @@ import { doneMarks } from "./ledger-record.mjs";
 import { fail, filesOf, git, kit, LEDGER, normalizePaths, statusEntries, top } from "./commit-repo.mjs";
 import { sessionFiles } from "./commit-sessions.mjs";
 
+/** @typedef {import("./commit-repo.mjs").StatusEntry} StatusEntry */
+
 /**
  * The changed files this session did not write. Two edits are its own although `--files` cannot
  * show them: a staged rename, when either side is a path it wrote or both sides are under the SDLC
