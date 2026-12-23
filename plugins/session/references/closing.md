@@ -211,11 +211,15 @@ archive drops it. The user settles the Next cells before anything is carried out
       line, a check that failed) or leaving it hurts concretely (a defect a user sees, a release
       blocker, an unfinished item of the current charter). Doing it now costs less than writing it
       down for a session that has to find it all again. Where:
-      1. `here` when it is small (a few edits, files this session knows), done before the landing.
-      2. `fork` when it is bigger and its evidence lives in this conversation (what was tried,
-         read or ruled out): a sub-session started with `context: "fork"`, which inherits it.
-      3. `fresh` when it is bigger and its evidence lives in files: a sub-session started with
-         `context: "fresh"` and a brief this session writes (the files, what done looks like).
+      1. `here` when its context is in this session, whatever its size: done before the landing,
+         after its own local check. Size alone never sends a row away: a fix this session can make
+         with what it already knows costs less here than a row someone must rediscover.
+      2. `fork` when its evidence lives in this conversation (what was tried, read or ruled out)
+         but this session cannot carry the work (its context is running out, or it should run
+         beside other work): a sub-session started with `context: "fork"`, which inherits it.
+      3. `fresh` when its evidence lives in files this session did not work in: a sub-session
+         started with `context: "fresh"` and a brief this session writes (the files, what done
+         looks like).
    2. **To issue** or **To backlog** when it is real and clear but not for now, and writing it
       down needs no decision: a defect seen in passing in code this work did not touch, an
       enhancement with an obvious shape, polish, wording, a refactor, a process tweak. The home is
