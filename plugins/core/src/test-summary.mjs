@@ -11,10 +11,11 @@
 // `reports/junit.xml`; without `--coverage`, the first of `coverage/coverage-summary.json`,
 // `coverage/cobertura-coverage.xml`, `coverage/lcov.info` (none: no coverage line). Paths are from
 // the current folder. Exit 0 when nothing failed, 1 when a test failed or errored, 2 when no JUnit
-// file was found. Node built-ins only; a regular-expression reader, enough for the files test
-// runners write, not a general XML parser.
+// file was found. A regular-expression reader, enough for the files test runners write, not a
+// general XML parser.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { isDirectRun, runCommand } from "../lib/hook-utils.mjs";
 
 const JUNIT_CANDIDATES = ["coverage/junit.xml", "junit.xml", "test-results/junit.xml", "reports/junit.xml"];
 const COVERAGE_CANDIDATES = ["coverage/coverage-summary.json", "coverage/cobertura-coverage.xml", "coverage/lcov.info"];
@@ -171,3 +172,5 @@ export function main(args, { cwd = process.cwd(), now = Date.now(), out = (line)
   for (const line of summaryLines(junit, { junitPath, ageMs: now - statSync(junitFile).mtimeMs, coverage, maxFailures: maxFailures > 0 ? maxFailures : DEFAULT_FAILURES })) out(line);
   return junit.failed + junit.errored > 0 ? 1 : 0;
 }
+
+if (isDirectRun(import.meta.url)) await runCommand("test-summary", main);

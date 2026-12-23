@@ -1,3 +1,8 @@
-#!/bin/sh
-# Plugin bin/ is on the Bash tool's PATH in a Claude Code session; this runs the script beside it.
-exec node "$(dirname "$0")/../scripts/git-branch-session.mjs" "$@"
+#!/usr/bin/env node
+// agent-kit session: `git-branch-session`, on the Bash tool's PATH while the plugin is enabled. It runs
+// scripts/git-branch-session.mjs as if node had been given that file. CommonJS, as the plugin's package.json marks it.
+const { join } = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+process.argv[1] = join(__dirname, "..", "scripts", "git-branch-session.mjs");
+import(pathToFileURL(process.argv[1]).href);

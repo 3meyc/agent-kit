@@ -2,7 +2,6 @@
 // Bash PATH; the fields and their meaning are in lib/git-branch-context.mjs (from shared/), which
 // session's `/git` reads too.
 import { printBranchContext } from "../lib/git-branch-context.mjs";
+import { isDirectRun, runCommand } from "../lib/hook-utils.mjs";
 
-export function main() {
-  return printBranchContext();
-}
+if (isDirectRun(import.meta.url)) await runCommand("git-branch-context", printBranchContext);

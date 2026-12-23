@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { globMatcher } from "../lib/globs.mjs";
+import { isDirectRun, runCommand } from "../lib/hook-utils.mjs";
 import { kitBrokenStop, readKit } from "../lib/kit-config.mjs";
 
 const COMMAND_LANGS = new Set(["bash", "sh", "shell", "zsh", "powershell", "pwsh", "console"]);
@@ -200,7 +201,7 @@ function repoRoot(cwd) {
 }
 
 /** @param {string[]} args */
-export function main(args) {
+function main(args) {
   const parsed = parseArgs(args);
   const targets = parsed.targets.length > 0 ? parsed.targets : ["."];
   const cwd = process.cwd();
@@ -243,4 +244,6 @@ export function main(args) {
   if (!failed) console.log(`ok   docs parity: ${pairs} page pair(s) under ${under}${skipped > 0 ? `, ${skipped} path(s) ignored` : ""}`);
   return failed ? 1 : 0;
 }
+
+if (isDirectRun(import.meta.url)) await runCommand("kit-docs-parity", main);
 

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "commonjs",
+  "description": "Marks the extensionless bin/ launchers as CommonJS wherever the plugin sits; every module under scripts/ and lib/ is .mjs."
+}

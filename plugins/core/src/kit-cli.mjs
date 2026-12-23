@@ -1,7 +1,7 @@
 // `kit <command>`: the core plugin's command line, on the Bash PATH through bin/kit. Skills call
 // it as `node "${CLAUDE_PLUGIN_ROOT}/src/kit-cli.mjs" …`, which needs no PATH.
 import { join } from "node:path";
-import { isDirectRun, projectRoot, readJson } from "../lib/hook-utils.mjs";
+import { isDirectRun, projectRoot, readJson, runCommand } from "../lib/hook-utils.mjs";
 import { runAdopt } from "./adopt.mjs";
 import { runDev } from "./dev-plugins.mjs";
 import { runDoctor } from "./doctor.mjs";
@@ -270,7 +270,6 @@ export function main(argv) {
   }
 }
 
-// Run directly (`node src/kit-cli.mjs …`), as the skills do; bin/kit imports `main` instead.
-if (isDirectRun(import.meta.url)) {
-  process.exitCode = await main(process.argv.slice(2));
-}
+// Run directly (`node src/kit-cli.mjs …`), as the skills and bin/kit do; the launcher in
+// ~/.local/bin (launcher.mjs) imports `main` instead.
+if (isDirectRun(import.meta.url)) await runCommand("kit", main);

@@ -24,6 +24,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { constants } from "node:os";
 import { performance } from "node:perf_hooks";
+import { isDirectRun, runCommand } from "../lib/hook-utils.mjs";
 import { readKit, rootFor } from "../lib/kit-config.mjs";
 import { isProjectCheck, osName, recordLocalProof, treeState } from "../lib/os-proof.mjs";
 
@@ -93,7 +94,7 @@ export function rtkRewrite(command, env = process.env) {
  * @param {string[]} args
  * @param {{ stderr?: NodeJS.WritableStream, stdin?: () => string, env?: NodeJS.ProcessEnv }} [io]
  */
-export function main(args, { stderr = process.stderr, stdin = () => readFileSync(0, "utf8"), env = process.env } = {}) {
+function main(args, { stderr = process.stderr, stdin = () => readFileSync(0, "utf8"), env = process.env } = {}) {
   if (args[0] === "--help" || args[0] === "-h") {
     stderr.write(`${STEP_USAGE}\n`);
     return Promise.resolve(0);
@@ -129,3 +130,5 @@ export function main(args, { stderr = process.stderr, stdin = () => readFileSync
     run(spawn("bash", ["-c", command], options), () => spawn(command, { ...options, shell: true }));
   });
 }
+
+if (isDirectRun(import.meta.url)) await runCommand("kit-step", main);

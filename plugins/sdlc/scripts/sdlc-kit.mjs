@@ -11,7 +11,7 @@ import { createServer } from "node:http";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitRaw } from "../lib/git.mjs";
-import { isProcessPath, projectRoot } from "../lib/hook-utils.mjs";
+import { isDirectRun, isProcessPath, projectRoot, runCommand } from "../lib/hook-utils.mjs";
 import { KIT_COMMANDS, KIT_DEFAULTS, KIT_FILE } from "../lib/kit-config.mjs";
 import { formatKitRepo, kitRepo } from "../lib/kit-repo.mjs";
 
@@ -564,3 +564,5 @@ export function main(argv, { root = projectRoot(), out = console.log, configDir 
   out(`sdlc-kit: unknown command "${cmd}". ${USAGE}`);
   return 2;
 }
+
+if (isDirectRun(import.meta.url)) await runCommand("sdlc-kit", main);

@@ -335,6 +335,21 @@ export function isDirectRun(metaUrl) {
   }
 }
 
+/**
+ * Run a command module's `main` as the process: its number is the exit code (0 when it returns
+ * none), and an error it throws is one `<name>: <message>` line and exit 1, not a stack trace.
+ * @param {string} name @param {(args: string[]) => unknown} main
+ */
+export async function runCommand(name, main) {
+  try {
+    const code = await main(process.argv.slice(2));
+    process.exitCode = typeof code === "number" ? code : 0;
+  } catch (error) {
+    console.error(`${name}: ${error instanceof Error ? error.message : error}`);
+    process.exitCode = 1;
+  }
+}
+
 /** Claude Code hands the hook payload to stdin as a single JSON document. */
 export async function readHookInput() {
   const chunks = [];

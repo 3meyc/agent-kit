@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createReadStream } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { isDirectRun, runCommand } from "../lib/hook-utils.mjs";
 
 /** @param {string} filePath */
 async function countLines(filePath) {
@@ -17,7 +18,7 @@ async function countLines(filePath) {
 }
 
 /** @param {string[]} files */
-export async function main(files) {
+async function main(files) {
   if (files.length === 0) {
     console.error("Usage: count-lines <file>...");
     return 1;
@@ -34,3 +35,5 @@ export async function main(files) {
   }
   return exitCode;
 }
+
+if (isDirectRun(import.meta.url)) await runCommand("count-lines", main);
