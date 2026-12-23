@@ -1,6 +1,6 @@
 ---
 id: process-evolution
-version: 1.4.0
+version: 1.4.1
 last_verified: 2026-12-23
 ---
 
@@ -80,7 +80,7 @@ flowchart TD
 | Naming guard before every push | 2026-11-15 | `fix(naming-guard): run before every push, with an opt-out for contributors` |
 | hooks:install, not prepare | 2026-11-16 | `fix: install the git hooks with hooks:install, not prepare` |
 | Windows CI leg blocks a merge | 2026-11-25 | `fix: pass the tests on Windows and make the Windows CI leg blocking` |
-| kit tools on clean runners | 12-08 → 12-23 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (gitleaks and mergiraf checked too); `fix(repo, core, session): review of the script splits` and `ci: the install run also starts on the kit launcher and the installs clean-up` (every installer file starts it) |
+| kit tools on clean runners | 12-08 → 12-23 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (gitleaks and mergiraf checked too); `fix(repo, core, session): review of the script splits` and `ci: the install run also starts on the kit launcher and the installs clean-up` (every installer file starts it); `ci: the tools workflow watches every file kit tools imports` (a test holds the watch list to the import graph, #131) |
 | CI on session branches | 2026-12-22 | `ci: run the workflows on pushes of claude/** session branches too`; `ci: macOS on dev, main and by hand; a newer session-branch push cancels the older run` |
 | Your machine is the runner for its own OS | 2026-12-23 | `ci: run on dev and main only, Linux and Windows; kit release waits for green CI`; `feat(core, session): the developer's machine is the runner for its own OS, said and counted` |
 | Docs catch up with each release | 2026-11-20 | `docs: catch the human docs up with the nineteenth stable`; `docs: colour every diagram, start the evolution pages, retire the design banner` |

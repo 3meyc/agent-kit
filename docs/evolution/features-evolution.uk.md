@@ -1,6 +1,6 @@
 ---
 id: features-evolution
-version: 1.15.0
+version: 1.16.0
 last_verified: 2026-12-23
 ---
 
@@ -193,9 +193,14 @@ flowchart TD
     honestNotices["[core] Сповіщення про плагіни кажуть лише те, що видно<br/>читають керовані налаштування й --plugin-dir; без виправлення, коли його немає"]
     osProofF --> landWaits --> honestNotices
   end
+  subgraph r38["38-й stable, 12-23"]
+    ledgerRefuses["[session] Сканер секретів журналу відмовляє в тому, чого не прочитав<br/>завеликий запис, шлях не в індексі, git не дав списку"]
+    toolsExports["[core] Один шлях імпорту для помічників kit tools<br/>tools.mjs реекспортує всі помічники tools-probe, і expandHome"]
+    ledgerRefuses --> toolsExports
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34 --> r35 --> r36 --> r37
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34 --> r35 --> r36 --> r37 --> r38
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -204,9 +209,9 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF,shellAsks,toolGaps,lintBuild,cheaperHooks,neverSilent,timedChecks,kitUpdate,leanRules,osProofF,honestNotices core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF,shellAsks,toolGaps,lintBuild,cheaperHooks,neverSilent,timedChecks,kitUpdate,leanRules,osProofF,honestNotices,toolsExports core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats,finishSlices sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe,buildOwns,landInstall,nextColumn,landWaits session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe,buildOwns,landInstall,nextColumn,landWaits,ledgerRefuses session
   class shortNames,webExt,narrowTriggers frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle,partnerStyle styles
@@ -309,6 +314,8 @@ flowchart TD
 | kit update | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat: partner style, one Next column for triage, sdlc finish slices, kit update` |
 | Always-on rules down to about 4,000 characters | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat(core): always-on rules cut to about 4,000 characters, detail in core:kit-limits` (#104) |
 | Skills load on the files they are about | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat(core): always-on rules cut to about 4,000 characters, detail in core:kit-limits` |
-| Every OS proven, and by what | 2026-12-23 | CHANGELOG, тридцять сьомий `stable`; `feat(core, session): the developer's machine is the runner for its own OS, said and counted`; `ci: run on dev and main only, Linux and Windows; kit release waits for green CI` |
+| Every OS proven, and by what | 2026-12-23 | CHANGELOG, тридцять сьомий `stable`; `feat(core, session): the developer's machine is the runner for its own OS, said and counted`; `ci: run on dev and main only, Linux and Windows; kit release waits for green CI`; CHANGELOG, тридцять восьмий `stable`: `fix(core): kit proof --run exits on the check it ran` і `fix(session, core): review of the A11 follow-ups` (коди виходу й `--all`, #130) |
 | Landings and CI waits say more | 2026-12-23 | CHANGELOG, тридцять сьомий `stable`; `feat(session): forge-ci proof prints progress while it waits; docs say how macOS is checked`; `feat(session): worktree-flow land names a base checkout whose install was already behind`; `feat(session): land names a stale pnpm or yarn 1 install in the base checkout too` |
 | Plugin notices say only what they can see | 2026-12-23 | CHANGELOG, тридцять сьомий `stable`; `fix(core): the dependency notice reads managed settings and --plugin-dir, and says what it cannot see`; `fix(core): plugin notices leave the settings file to the fix command, and offer no fix when none exists` |
+| The ledger secret scan refuses what it cannot read | 2026-12-23 | CHANGELOG, тридцять восьмий `stable`; `fix(session): the ledger secret scan refuses a record too large to read`; `fix(session, core): review of the A11 follow-ups` (#129) |
+| One import path for the kit tools helpers | 2026-12-23 | CHANGELOG, тридцять восьмий `stable`; `feat(core): tools.mjs re-exports every tools-probe helper` (#128) |
