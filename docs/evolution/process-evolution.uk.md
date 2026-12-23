@@ -1,7 +1,7 @@
 ---
 id: process-evolution
-version: 1.3.1
-last_verified: 2026-12-22
+version: 1.4.0
+last_verified: 2026-12-23
 ---
 
 # Як зростав спосіб роботи
@@ -33,7 +33,8 @@ flowchart TD
     winBlocking["[tooling] Гілка CI на Windows блокує злиття<br/>тести проходять на кожній ОС"]
     toolsCi["[tooling] kit tools на чистих раннерах<br/>встановлення через npx з документації, на трьох ОС"]
     branchCi["[tooling] CI на гілках сесій<br/>push гілки claude/** запускає Linux і Windows; macOS — на dev і main"]
-    lfCi --> prePush --> hooksInstall --> winBlocking --> toolsCi --> branchCi
+    ownRunner["[tooling] Ваша машина — раннер для своєї ОС<br/>macOS доводить записана локальна перевірка; CI лише на dev і main, Linux і Windows"]
+    lfCi --> prePush --> hooksInstall --> winBlocking --> toolsCi --> branchCi --> ownRunner
   end
   subgraph s4["Етап 4: документація в ногу"]
     docsCatchUp["[docs] Документація наздоганяє кожен реліз<br/>діаграми в кольорових групах із легендою"]
@@ -51,7 +52,7 @@ flowchart TD
   classDef git fill:#96f2d7,stroke:#0ca678,color:#054d3b
   classDef docs fill:#d8f5a2,stroke:#66a80f,color:#3a5f0b
   classDef planned stroke-dasharray:5 5
-  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall,winBlocking,toolsCi,branchCi tooling
+  class skeleton,sharedCode,kitFleet,lfCi,hooksInstall,winBlocking,toolsCi,branchCi,ownRunner tooling
   class docsParity,gapIssues,docsCatchUp,evoPages docs
   class pilot sdlc
   class kitRelease,devMain,prePush git
@@ -69,7 +70,7 @@ flowchart TD
 | --- | --- | --- |
 | Marketplace skeleton | 2026-11-09 | `feat: L1 skeleton — marketplace, plugin manifests, kit.json schema, naming guard (#1)` |
 | Bilingual docs | 2026-11-09 | `feat(core): rules hook, agents, check/dev, shell and lint hooks, kit doctor/adopt/inventory, docs parity (#4)` |
-| Shared code in shared/ | 11-09 → 12-08 | `feat(integration): shared kit.json reader, schema lintOnEdit/dev/install, session kit-owned, update docs (#7)`; `feat(core): edit-guard refuses edits to kit-owned and generated files` |
+| Shared code in shared/ | 11-09 → 12-23 | `feat(integration): shared kit.json reader, schema lintOnEdit/dev/install, session kit-owned, update docs (#7)`; `feat(core): edit-guard refuses edits to kit-owned and generated files`; `refactor(core, sdlc, session): one shared git helper instead of 18 private copies`; `refactor: drop dead exports and the lib copies of plugins without scripts` |
 | Pilot on a real project | 11-09 → 11-10 | `feat: pilot fixes for lint rules, check suites, preflight counters and doctor (#8)`; CHANGELOG 2026-11-10, перший `stable` |
 | kit release | 2026-11-11 | `feat(core): add kit release to cut a stable release in one checked step` |
 | Gaps as kit-gap issues | 2026-11-11 | `feat(sdlc,session): track kit gaps as issues in the kit's repo` |
@@ -79,7 +80,8 @@ flowchart TD
 | Naming guard before every push | 2026-11-15 | `fix(naming-guard): run before every push, with an opt-out for contributors` |
 | hooks:install, not prepare | 2026-11-16 | `fix: install the git hooks with hooks:install, not prepare` |
 | Windows CI leg blocks a merge | 2026-11-25 | `fix: pass the tests on Windows and make the Windows CI leg blocking` |
-| kit tools on clean runners | 12-08 → 12-22 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (перевіряє також gitleaks і mergiraf) |
+| kit tools on clean runners | 12-08 → 12-23 | `ci: install kit tools through npx on clean Linux, macOS and Windows runners`; `feat(core): shell guard, secret scan, test-summary and cheaper hooks` (перевіряє також gitleaks і mergiraf); `fix(repo, core, session): review of the script splits` і `ci: the install run also starts on the kit launcher and the installs clean-up` (його запускає кожен файл інсталятора) |
 | CI on session branches | 2026-12-22 | `ci: run the workflows on pushes of claude/** session branches too`; `ci: macOS on dev, main and by hand; a newer session-branch push cancels the older run` |
+| Your machine is the runner for its own OS | 2026-12-23 | `ci: run on dev and main only, Linux and Windows; kit release waits for green CI`; `feat(core, session): the developer's machine is the runner for its own OS, said and counted` |
 | Docs catch up with each release | 2026-11-20 | `docs: catch the human docs up with the nineteenth stable`; `docs: colour every diagram, start the evolution pages, retire the design banner` |
 | Evolution pages | 2026-11-20 | `docs: colour every diagram, start the evolution pages, retire the design banner` |

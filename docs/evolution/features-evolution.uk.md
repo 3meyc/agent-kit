@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.14.0
-last_verified: 2026-12-22
+version: 1.15.0
+last_verified: 2026-12-23
 ---
 
 # Як зростали функції
@@ -187,9 +187,15 @@ flowchart TD
     narrowTriggers["[frameworks] Скіли завантажуються на файли, яких стосуються<br/>тригери web-ext і svelte звужено"]
     neverSilent --> timedChecks --> landInstall --> partnerStyle --> nextColumn --> finishSlices --> kitUpdate --> leanRules --> narrowTriggers
   end
+  subgraph r37["37-й stable, 12-23"]
+    osProofF["[core] Кожну ОС доведено, і сказано чим<br/>kit proof, а kit release чекає зеленого CI й називає недоведену ОС"]
+    landWaits["[session] Влиття й очікування CI кажуть більше<br/>перебіг, поки CI працює; копія бази, чиє встановлення відстало"]
+    honestNotices["[core] Сповіщення про плагіни кажуть лише те, що видно<br/>читають керовані налаштування й --plugin-dir; без виправлення, коли його немає"]
+    osProofF --> landWaits --> honestNotices
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34 --> r35 --> r36
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34 --> r35 --> r36 --> r37
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -198,9 +204,9 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF,shellAsks,toolGaps,lintBuild,cheaperHooks,neverSilent,timedChecks,kitUpdate,leanRules core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF,shellAsks,toolGaps,lintBuild,cheaperHooks,neverSilent,timedChecks,kitUpdate,leanRules,osProofF,honestNotices core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats,finishSlices sdlc
-  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe,buildOwns,landInstall,nextColumn session
+  class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe,buildOwns,landInstall,nextColumn,landWaits session
   class shortNames,webExt,narrowTriggers frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
   class discussionStyle,partnerStyle styles
@@ -298,8 +304,11 @@ flowchart TD
 | The check runner times each step | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat(core,session): the check runner times each step with kit-step; evolution status counts its lines` (#118, #110) |
 | Landing and evolution status say more | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat(session): land names the base checkout's install when a lockfile landed` (#126); `feat(core,session): the check runner times each step with kit-step; evolution status counts its lines` (#117) |
 | partner beside discussion | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat: partner style, one Next column for triage, sdlc finish slices, kit update` (#124); `docs(styles): more generic examples for the export plan and the close-out report` |
-| Triage has one Next column | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat: partner style, one Next column for triage, sdlc finish slices, kit update` (#124) |
-| Finish one slice of an item | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat: partner style, one Next column for triage, sdlc finish slices, kit update` (#100, #106) |
+| Triage has one Next column | 12-22 → 12-23 | CHANGELOG, тридцять шостий `stable`; `feat: partner style, one Next column for triage, sdlc finish slices, kit update` (#124); `docs(session): triage proposes here by context, not size` (сортування вибирає за контекстом, а не розміром) |
+| Finish one slice of an item | 12-22 → 12-23 | CHANGELOG, тридцять шостий `stable`; `feat: partner style, one Next column for triage, sdlc finish slices, kit update` (#100, #106); `fix(sdlc, core): finish commits through the commit flow; kit-limits names the RTK and OS-proof limits` (кожен коміт через потік комітів) |
 | kit update | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat: partner style, one Next column for triage, sdlc finish slices, kit update` |
 | Always-on rules down to about 4,000 characters | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat(core): always-on rules cut to about 4,000 characters, detail in core:kit-limits` (#104) |
 | Skills load on the files they are about | 2026-12-22 | CHANGELOG, тридцять шостий `stable`; `feat(core): always-on rules cut to about 4,000 characters, detail in core:kit-limits` |
+| Every OS proven, and by what | 2026-12-23 | CHANGELOG, тридцять сьомий `stable`; `feat(core, session): the developer's machine is the runner for its own OS, said and counted`; `ci: run on dev and main only, Linux and Windows; kit release waits for green CI` |
+| Landings and CI waits say more | 2026-12-23 | CHANGELOG, тридцять сьомий `stable`; `feat(session): forge-ci proof prints progress while it waits; docs say how macOS is checked`; `feat(session): worktree-flow land names a base checkout whose install was already behind`; `feat(session): land names a stale pnpm or yarn 1 install in the base checkout too` |
+| Plugin notices say only what they can see | 2026-12-23 | CHANGELOG, тридцять сьомий `stable`; `fix(core): the dependency notice reads managed settings and --plugin-dir, and says what it cannot see`; `fix(core): plugin notices leave the settings file to the fix command, and offer no fix when none exists` |
