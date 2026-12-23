@@ -175,13 +175,13 @@ export function when(iso) {
  */
 export function osProofLines(config, { here, ci, local, checkNow = false }) {
   // The commit's CI runs as a whole: a red run may be another OS's leg, so the word says "run".
-  const ciWord = { green: "green", red: "not green", running: "still running", none: "no run for this commit", unread: "not read" }[ci] ?? ci;
+  const ciWord = { green: "the commit's run is green", red: "the commit's run is not green", running: "the commit's run is still running", none: "no run for this commit yet", unread: "the commit's runs could not be read" }[ci] ?? ci;
   return config.want.map((os) => {
     const record = local[os];
     const mine = os === here ? "this machine" : `a ${os} machine of this checkout`;
     const localText = record ? `local check on ${mine}: \`${record.command}\` passed on ${record.commit.slice(0, 7)} (${when(record.at)})` : null;
     if (config.ci.includes(os)) {
-      const hosted = `hosted CI, the commit's run ${ciWord}`;
+      const hosted = `hosted CI, ${ciWord}`;
       // An OS hosted CI covers is proven by that run; a local pass beside it never hides a red run.
       const proven = ci === "green";
       const pending = !proven && (ci === "running" || (os === here && checkNow));

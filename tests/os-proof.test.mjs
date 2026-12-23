@@ -69,16 +69,16 @@ describe("osProofLines", () => {
 
   it("names hosted CI, the recorded local check, and an OS with neither as unproven", () => {
     const lines = osProofLines(config, { here: "macos", ci: "green", local: { macos: record } });
-    assert.match(lines[0].line, /^✓ linux: hosted CI, the commit's run green$/);
+    assert.match(lines[0].line, /^✓ linux: hosted CI, the commit's run is green$/);
     assert.match(lines[1].line, /^✓ macos: local check on this machine: `npm run check` passed on abcdef1 \(.+\) \(hosted CI does not cover macos\)$/);
     const none = osProofLines(config, { here: "macos", ci: "red", local: {} });
     assert.match(none[1].line, /^✗ unproven on macos: hosted CI does not cover it and no passing local check of this tree is recorded; run the project's check here/);
-    assert.match(none[0].line, /^✗ linux: hosted CI, the commit's run not green$/);
+    assert.match(none[0].line, /^✗ linux: hosted CI, the commit's run is not green$/);
     // A local pass on an OS hosted CI covers never hides a red run (review F24.2).
     const linuxRecord = { ...record, os: "linux" };
     const red = osProofLines(config, { here: "linux", ci: "red", local: { linux: linuxRecord } });
     assert.equal(red[0].proven, false);
-    assert.match(red[0].line, /^✗ linux: hosted CI, the commit's run not green; local check on this machine/);
+    assert.match(red[0].line, /^✗ linux: hosted CI, the commit's run is not green; local check on this machine/);
   });
 
   it("reads the same for a Windows developer whose hosted CI lacks Windows", () => {

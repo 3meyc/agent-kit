@@ -645,7 +645,7 @@ describe("on GitHub", () => {
       // The gate line is missing: exit 7, as without osProof; the runs themselves were green.
       assert.equal(code, EXIT.gateMissing);
       assert.match(out, /^OS proof \(kit\.json osProof, apart from the CI verdict\): hosted CI covers linux, windows/m);
-      assert.match(out, /^  ✓ linux: hosted CI, the commit's run green$/m);
+      assert.match(out, /^  ✓ linux: hosted CI, the commit's run is green$/m);
       assert.match(out, /^  ✗ unproven on macos: hosted CI does not cover it/m);
       assert.match(out.trimEnd().split("\n").at(-1), /^proof for [0-9a-f]{7}: green, but a gate line is missing/);
     });
