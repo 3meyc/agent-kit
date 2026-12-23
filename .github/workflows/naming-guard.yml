@@ -7,10 +7,12 @@ name: naming-guard
 
 on:
   pull_request:
+  # dev and main, as ci.yml: a session branch is checked by the local guard before each commit
+  # (`npm run hooks:install`), its name included.
   push:
-    branches: [dev, main, "claude/**"]
+    branches: [dev, main]
 
-# As in ci.yml: a newer push to a session branch cancels the older run; dev and main runs finish.
+# As in ci.yml: a newer push to a pull request cancels the older run; dev and main runs finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}

@@ -45,7 +45,7 @@ export const KIT_DEFAULTS = Object.freeze({
   regenerate: Object.freeze([]),
   hooks: Object.freeze({ off: Object.freeze([]) }),
   docsParity: Object.freeze({ ignore: Object.freeze([]) }),
-  closeOut: Object.freeze({ feedback: true, tracker: "auto", sessionModel: "opus", sessionEffort: "high" }),
+  closeOut: Object.freeze({ feedback: true, branchCi: false, tracker: "auto", sessionModel: "opus", sessionEffort: "high" }),
   devServer: null,
 });
 
@@ -182,7 +182,7 @@ export function regenerateRules(kit) {
  *   commands: Record<string, string>, lintOnEdit: ReturnType<typeof lintOnEdit>, lintOnEditStop: "failed" | "all",
  *   checks: Record<string, string[]>, preflight: ReturnType<typeof preflightSteps>,
  *   parentFiles: string[], ciProof: Record<string, string>, regenerate: ReturnType<typeof regenerateRules>,
- *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean, tracker: "auto" | "backlog", sessionModel: string, sessionEffort: string }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
+ *   hooks: { off: string[] }, docsParity: { ignore: string[] }, closeOut: { feedback: boolean, branchCi: boolean, tracker: "auto" | "backlog", sessionModel: string, sessionEffort: string }, devServer: { port?: number } | null, raw: Record<string, any> | null }} Kit
  */
 
 /**
@@ -230,6 +230,7 @@ export function normalizeKit(raw, error = null) {
     docsParity: { ignore: strings(kit.docsParity?.ignore) },
     closeOut: {
       feedback: kit.closeOut?.feedback !== false,
+      branchCi: kit.closeOut?.branchCi === true,
       tracker: kit.closeOut?.tracker === "backlog" ? "backlog" : "auto",
       sessionModel: typeof kit.closeOut?.sessionModel === "string" && kit.closeOut.sessionModel.trim() ? kit.closeOut.sessionModel.trim() : KIT_DEFAULTS.closeOut.sessionModel,
       sessionEffort: SESSION_EFFORTS.includes(kit.closeOut?.sessionEffort) ? kit.closeOut.sessionEffort : KIT_DEFAULTS.closeOut.sessionEffort,

@@ -81,10 +81,12 @@ Stop; `land` and `remove` name it, with the way out.
    introduced is fixed and committed first; one it did not (the base already fails) is named in the
    report. Either stops the landing until fixed or the user says land anyway; a step not run is
    reported as such.
-5. **CI on the branch**, for a session that owns its landing as a sub-session (Child or
-   top-level, item 3) onto a base that is no session's branch (not `claude/*`), in a repository
-   with CI: the branch's own run comes first, so the base is never where its work first runs off
-   this machine. On the user's word for that push (the close-out answer carries it):
+5. **CI on the branch**, only when `kit.json` `closeOut.branchCi` is `true`, for a session that
+   owns its landing as a sub-session (Child or top-level, item 3) onto a base that is no session's
+   branch (not `claude/*`), in a repository with CI: the branch's own run comes first, so the base
+   is never where its work first runs off this machine. Otherwise (the default) the session lands
+   on its local check (step 4), and the run after the base's push is the CI proof (CI wait). On the
+   user's word for that push (the close-out answer carries it):
    `git push -u origin <branch>`, plus a draft pull request to `<base>` when a push of the branch
    alone starts no run (the workflows' triggers say); then `forge-ci proof <branch>` (CI wait,
    items 1–2). Land only on green; red is fixed here and pushed again; any other exit is reported

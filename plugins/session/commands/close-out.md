@@ -145,7 +145,7 @@ touched there is flagged too, besides the committed conflicts `worktree-flow con
    commits and lands, never a commit question followed by a landing question.
 2. Land by Landing: bring the base in when the landing preview above says it has commits this
    branch lacks, run the checks on the branch as it will land, CI on the branch when Landing step
-   5 applies, then `worktree-flow land`. A
+   5 applies (`closeOut.branchCi`), then `worktree-flow land`. A
    session whose brief names another session as the owner of its landing, and whose work holds
    scope `added after the brief` (Follow-up sessions, item 5), commits but does not land: its
    resume names that scope, and the owning session checks it before it lands.

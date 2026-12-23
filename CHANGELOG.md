@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- repo, core, session: CI runs on pushes to `dev` and `main` only, on Linux and Windows. Sessions land on their local check and never wait for CI; each landing's own run on `dev` names the one change that broke Windows or a clean Linux. macOS left the `ci` matrix: the local check is the macOS proof, since the kit is developed on macOS, and hosted macOS jobs here never got a runner (`macos-latest`, then `macos-15` by hand, on 2026-12-22); `tools` still runs macOS in a run started by hand, since each OS downloads its own release assets. `kit release` gets a CI step: it refuses while the newest run of any workflow for `HEAD` is not green, while there is none, or when it cannot read them; `--no-ci` releases anyway and says it is unproven. The session plugin's Landing step 5 (push the branch and wait for its CI before landing) now runs only when `kit.json` `closeOut.branchCi` is `true`; it is off by default.
+
 ## 2026-12-22 — thirty-sixth `stable`
 
 `stable` points at the commit that adds this entry. Always-on rules cut to about 4,100 characters and replying in your language, one Next column for triage, the partner style, kit update, and a kit.json that does not parse is said

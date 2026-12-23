@@ -277,6 +277,11 @@
           "default": true,
           "description": "Show Working together before the landing question, so the user answers it with the landing choice: first-person points from Claude, as many as the session really has or none (W1 … Wn: are we going the right way, what we missed, how we talk; what, where and why, with a suggestion; no flattery) and a line inviting the user's own. Every point goes into the session's ledger record under `## Working together`, whose newest items the session-start brief shows, so a repeated point is seen. `false` leaves it out."
         },
+        "branchCi": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether a session that owns its landing pushes its branch and waits for green CI there before it lands (the session plugin's Landing, step 5), for a project whose CI runs on session-branch pushes and whose local check cannot stand for it. `false`: the session lands on its local check, and the run after the base's push is the CI proof."
+        },
         "tracker": {
           "type": "string",
           "enum": ["auto", "backlog"],

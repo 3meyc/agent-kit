@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { cutChangelog, cutTable, ordinalNumber, ordinalWord, parseReleaseArgs, releaseDirt, runRelease } from "../plugins/core/src/release.mjs";
+import { ciVerdict, cutChangelog, cutTable, ordinalNumber, ordinalWord, parseReleaseArgs, releaseDirt, runRelease } from "../plugins/core/src/release.mjs";
 
 describe("releaseDirt", () => {
   const kit = { paths: { ledger: ".claude/ledger" } };
@@ -73,9 +73,12 @@ function land(dir, files, message = "fix: something") {
   git(dir, "push", "-q", "origin", "main");
 }
 
+/** A green CI run for any commit: the fixture remotes are local folders no forge reads. */
+const GREEN_CI = () => ({ runs: [{ name: "ci", workflow: "1", state: "success", url: null }], error: null });
+
 function release(dir, args = [], options = {}) {
   const lines = [];
-  const code = runRelease(dir, args, { print: (line) => lines.push(line), today: TODAY, checkOutput: "pipe", ...options });
+  const code = runRelease(dir, args, { print: (line) => lines.push(line), today: TODAY, checkOutput: "pipe", ciRuns: GREEN_CI, ...options });
   return { code, out: lines.join("\n") };
 }
 
@@ -153,7 +156,7 @@ describe("release notes", () => {
   });
 
   it("parses --yes and per-language summaries, and rejects anything else", () => {
-    assert.deepEqual(parseReleaseArgs(["--yes", "--summary", "One.", "--summary-uk=Один."]), { yes: true, summaries: { "": "One.", uk: "Один." }, errors: [] });
+    assert.deepEqual(parseReleaseArgs(["--yes", "--summary", "One.", "--summary-uk=Один."]), { yes: true, noCi: false, summaries: { "": "One.", uk: "Один." }, errors: [] });
     assert.deepEqual(parseReleaseArgs(["--force", "--summary"]).errors, ["unknown argument --force", "--summary needs a text"]);
   });
 });
@@ -415,5 +418,38 @@ describe("kit release for an overlay", () => {
     const none = kitRepo("no-evolution", changelogKit());
     land(none.dir, { "CHANGELOG.md": CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n- core: a fix.\n") });
     assert.doesNotMatch(release(none.dir, ["--summary", "A fix."]).out, /Evolution pages/);
+  });
+});
+
+describe("kit release: CI on the forge for the released commit", () => {
+  const run = (name, state, workflow = name) => ({ name, workflow, state, url: null });
+
+  it("is green only when the newest run of each workflow succeeded or was skipped", () => {
+    assert.deepEqual(ciVerdict({ runs: [run("ci", "success"), run("tools", "skipped")], error: null }, false), { line: "CI: green (ci success, tools skipped)", refusal: null });
+    // Newest first: a re-run that passed stands for the cancelled run before it.
+    assert.equal(ciVerdict({ runs: [run("ci", "success"), run("ci", "cancelled")], error: null }, false).refusal, null);
+    assert.match(ciVerdict({ runs: [run("ci", "failed")], error: null }, false).refusal, /^CI is not green: ci failed; wait for CI, or pass --no-ci/);
+    assert.match(ciVerdict({ runs: [run("ci", "running")], error: null }, false).refusal, /ci running/);
+  });
+
+  it("refuses an unproven commit (no run, or runs it cannot read) unless --no-ci, which it names", () => {
+    assert.match(ciVerdict({ runs: [], error: null }, false).refusal, /^no CI run for this commit/);
+    assert.match(ciVerdict({ runs: [], error: "gh not found" }, false).refusal, /^its CI could not be read/);
+    const skipped = ciVerdict({ runs: [run("ci", "failed")], error: null }, true);
+    assert.equal(skipped.refusal, null);
+    assert.match(skipped.line, /--no-ci releases it unproven$/);
+    assert.equal(parseReleaseArgs(["--no-ci"]).noCi, true);
+  });
+
+  it("refuses the dry run while the released commit's CI is red, and goes on with --no-ci", () => {
+    const repo = kitRepo("ci-red", changelogKit());
+    land(repo.dir, { "CHANGELOG.md": CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n- core: a fix.\n") });
+    const red = () => ({ runs: [run("ci", "failed")], error: null });
+    const refused = release(repo.dir, ["--summary", "A fix."], { ciRuns: red });
+    assert.equal(refused.code, 1);
+    assert.match(refused.out, /refused: CI is not green: ci failed/);
+    const skipped = release(repo.dir, ["--summary", "A fix.", "--no-ci"], { ciRuns: red });
+    assert.equal(skipped.code, 0, skipped.out);
+    assert.match(skipped.out, /CI: ci failed; --no-ci releases it unproven/);
   });
 });

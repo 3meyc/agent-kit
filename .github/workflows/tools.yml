@@ -13,7 +13,7 @@ on:
       - package.json
       - .github/workflows/tools.yml
   push:
-    branches: [dev, main, "claude/**"]
+    branches: [dev, main]
     paths:
       - plugins/core/src/tools.mjs
       - plugins/core/tools.json
@@ -21,7 +21,7 @@ on:
       - package.json
       - .github/workflows/tools.yml
 
-# As in ci.yml: a newer push to a session branch cancels the older run; dev and main runs finish.
+# As in ci.yml: a newer push to a pull request cancels the older run; dev and main runs finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
@@ -36,8 +36,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS on dev, main and a run started by hand, as in ci.yml.
-        os: ${{ fromJSON((github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        # macOS only in a run started by hand: each OS downloads its own release assets, so a Darwin
+        # one can break on its own, but hosted macOS jobs here sat queued until GitHub gave up.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     defaults:
       run:
         shell: bash

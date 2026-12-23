@@ -56,9 +56,10 @@ const USAGE = `Usage: kit <command>
                        Keep ~/.claude settings, CLAUDE.md and your skills in a private folder you push as your
                        own repo: init seeds it, apply links it onto this machine, collect takes a change made
                        here back into it, check reports and scans it
-  release [--yes] [--summary <text>] [--summary-<lang> <text>]
-                       Cut a release of a kit repo: notes, check, commit, push, move the stable tag
-                       (dry run unless --yes; kit.json release says where the notes live)
+  release [--yes] [--summary <text>] [--summary-<lang> <text>] [--no-ci]
+                       Cut a release of a kit repo: notes, CI green on the forge, check, commit, push,
+                       move the stable tag (dry run unless --yes; --no-ci releases a commit CI did not
+                       prove; kit.json release says where the notes live)
   smoke-dist [--no-build] [<folder>]
                        Build this browser extension and copy it into the one folder Chrome loads unpacked,
                        shared by every worktree (paths.smokeDist in the main checkout), its card stamped

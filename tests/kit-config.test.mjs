@@ -239,10 +239,15 @@ describe("lintOnEdit, kitCommand and raw", () => {
   });
 
   it("keeps close-out feedback on unless closeOut.feedback is false", () => {
-    const rest = { tracker: "auto", sessionModel: "opus", sessionEffort: "high" };
+    const rest = { branchCi: false, tracker: "auto", sessionModel: "opus", sessionEffort: "high" };
     expect(normalizeKit({}).closeOut).toEqual({ feedback: true, ...rest });
     expect(normalizeKit({ closeOut: { feedback: false } }).closeOut).toEqual({ feedback: false, ...rest });
     expect(normalizeKit({ closeOut: { feedback: "no" } }).closeOut).toEqual({ feedback: true, ...rest });
+  });
+
+  it("waits for CI on the branch before landing only when closeOut.branchCi is true", () => {
+    expect(normalizeKit({ closeOut: { branchCi: true } }).closeOut.branchCi).toBe(true);
+    expect(normalizeKit({ closeOut: { branchCi: "yes" } }).closeOut.branchCi).toBe(false);
   });
 
   it("starts build sessions on closeOut.sessionModel and sessionEffort, Opus at high effort by default (#96)", () => {

@@ -1,6 +1,7 @@
-// `kit release [--yes] [--summary <text>] [--summary-<lang> <text>]`: cut a release of a kit's own
-// repo by moving its `stable` tag, as one checked step. A dry run by default: it runs the checks
-// and prints each step it would take. With `--yes` it writes the release notes, runs the repo's
+// `kit release [--yes] [--summary <text>] [--summary-<lang> <text>] [--no-ci]`: cut a release of a
+// kit's own repo by moving its `stable` tag, as one checked step. A dry run by default: it runs the
+// checks, the forge's CI for HEAD among them (`--no-ci` releases an unproven commit, named), and
+// prints each step it would take. With `--yes` it writes the release notes, runs the repo's
 // check on the result, commits `chore(release): <nth> stable release` on the integration branch
 // (`baseBranch`, usually `dev`) and pushes it, fast-forwards the release branch (`main`) to that
 // commit when it is another branch, moves the annotated tag and pushes it, then reads the remote
@@ -11,6 +12,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isUnreleasedHeading } from "../lib/changelog.mjs";
+import { forgeOf, listRuns, orGitHub } from "../lib/forge.mjs";
 import { kitWritten, readKit } from "../lib/kit-config.mjs";
 
 const ONES = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"];
@@ -307,10 +309,15 @@ export function parseReleaseArgs(args) {
   /** @type {Record<string, string>} */
   const summaries = {};
   let yes = false;
+  let noCi = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--yes") {
       yes = true;
+      continue;
+    }
+    if (arg === "--no-ci") {
+      noCi = true;
       continue;
     }
     const [flag, inline] = arg.includes("=") ? [arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)] : [arg, undefined];
@@ -328,7 +335,33 @@ export function parseReleaseArgs(args) {
     if (/[\r\n]/.test(value)) errors.push(`${flag} must be one line`);
     summaries[match[1] ?? ""] = value.trim();
   }
-  return { yes, summaries, errors };
+  return { yes, noCi, summaries, errors };
+}
+
+/**
+ * The CI step's verdict for the commit being released, from the forge's runs for it (newest first):
+ * the newest run of each workflow must have succeeded (or been skipped). A failed, cancelled or
+ * still running one refuses; so does no run at all, or runs that could not be read, since the
+ * release would then go out unproven; `--no-ci` releases anyway and says so. Pure.
+ * @param {{ runs: Array<{ name: string, workflow: string | null, state: string, url: string | null }>, error: string | null }} read
+ * @param {boolean} noCi
+ * @returns {{ line: string, refusal: string | null }}
+ */
+export function ciVerdict(read, noCi) {
+  const skip = noCi ? "; --no-ci releases it unproven" : "";
+  const refusal = (text) => (noCi ? null : `${text}; wait for CI, or pass --no-ci to release it unproven`);
+  if (read.error) return { line: `CI: not read (${read.error})${skip}`, refusal: refusal("its CI could not be read") };
+  const newest = new Map();
+  for (const run of read.runs) {
+    const key = run.workflow ?? run.name;
+    if (!newest.has(key)) newest.set(key, run);
+  }
+  const runs = [...newest.values()];
+  if (runs.length === 0) return { line: `CI: no run for this commit${skip}`, refusal: refusal("no CI run for this commit") };
+  const open = runs.filter((run) => run.state !== "success" && run.state !== "skipped");
+  const named = runs.map((run) => `${run.name} ${run.state}`).join(", ");
+  if (open.length === 0) return { line: `CI: green (${named})`, refusal: null };
+  return { line: `CI: ${named}${skip}`, refusal: refusal(`CI is not green: ${open.map((run) => `${run.name} ${run.state}${run.url ? ` (${run.url})` : ""}`).join(", ")}`) };
 }
 
 /**
@@ -463,6 +496,15 @@ export function runRelease(root, args, options = {}) {
     const held = baseContains(config.base);
     say(`Base: ${held.detail}`);
     if (!held.ok) refuse(`the base kit's ${config.base.tag} lacks the release this one needs (kit.json release.base.needs ${config.base.needs})`);
+  }
+
+  // 5b. CI on the forge for the commit released: the local check runs on this machine's system
+  // only, and the forge's run is the proof on the others (Windows, a clean Linux).
+  if (head) {
+    const forge = orGitHub(forgeOf(git(root, ["remote", "get-url", remote]).out, kit.forge));
+    const ci = ciVerdict(options.ciRuns ? options.ciRuns(head) : listRuns(forge, { sha: head }, { cwd: root }), parsed.noCi);
+    say(ci.line);
+    if (ci.refusal) refuse(ci.refusal);
   }
 
   if (!config.check) {
