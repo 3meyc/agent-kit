@@ -250,7 +250,7 @@ a project may allow them in `.claude/settings.json` (`Bash(session-ledger --file
 | 4 | `worktree-setup` | The set-up the `worktree-setup` hook runs |
 | 5 | `git-branch-context` | Core's command (this plugin depends on core), not this plugin's: one JSON shape for every reader, of which `/git` reads `baseBranch`, `itemPrefix`, `commitSubject` and `linkedWorktree` |
 | 6 | `ledger-export` | Renders a record as a hand-off file outside the repo (`/handoff --export`) |
-| 7 | `scan-ledger-secrets` | Pre-commit backstop: fails on secret-shaped text in staged records (without paths: the staged files in the ledger folder), and on a staged record it cannot read whole (over 64 MiB), named as too large to scan |
+| 7 | `scan-ledger-secrets` | Pre-commit backstop: fails on secret-shaped text in staged records (without paths: the staged files in the ledger folder), and on a staged record it cannot read whole (over 64 MiB), named as too large to scan, or a named path not in the index |
 | 8 | `preflight` | `status [--scope main]`, `run <id>`, `done <id>` for the `kit.json` `preflight` steps |
 | 9 | `evolution` | `status [--since-release [<tag>] \| --base <ref>]`, `init`, `bump <page>`, `check` for the evolution pages; `--help` lists them |
 | 10 | `kit-repo` | `<plugin\|plugin@marketplace\|path> [--json]`: the GitHub repo a kit gap is opened in, from the plugin's marketplace source, for `/close-out` and `/handoff` |

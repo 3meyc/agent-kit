@@ -69,6 +69,20 @@ test("refuses a record over the read limit and says it is too large to scan", as
     assert.match(out, new RegExp(`${RECORD.replaceAll(".", "\\.")}: too large to scan \\(${text.length} bytes, over the ${limit}-byte limit\\)`));
     assert.ok(!out.includes(TOKEN));
   }
+  // A named path that exists but is not in the index under that name is never skipped unread:
+  // an absolute path is read as the repo path it names, anything else is refused by name.
+  const abs = join(repo, RECORD);
+  writeFileSync(abs, `${TOKEN}\n`);
+  assert.equal(spawnSync("git", ["add", "-f", "--", RECORD], { cwd: repo }).status, 0);
+  const named = [];
+  assert.equal(main([abs], repo, { warn: (line) => named.push(line) }), 1);
+  assert.match(named.join("\n"), /github-token/);
+  writeFileSync(join(repo, "loose.md"), "x\n");
+  const loose = [];
+  assert.equal(main(["loose.md"], repo, { warn: (line) => loose.push(line) }), 1);
+  assert.match(loose.join("\n"), /loose\.md: not in the index under this path, so nothing of it was scanned/);
+  // A path that is neither on disk nor staged (deleted) has nothing to commit: it passes.
+  assert.equal(main(["gone.md"], repo, { warn: () => {} }), 0);
   // At the limit it is read and scanned as before.
   assert.equal(run("x".repeat(limit)).code, 0);
   assert.equal(run(`${TOKEN}\n${"x".repeat(limit - TOKEN.length - 1)}`).code, 1);

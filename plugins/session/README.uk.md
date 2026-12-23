@@ -255,7 +255,7 @@ Checkout визначається з `cwd` у даних хука (або з р�
 | 4 | `worktree-setup` | Підготовка, яку запускає хук `worktree-setup` |
 | 5 | `git-branch-context` | Команда core (цей плагін залежить від core), не цього плагіна: одна форма JSON для всіх читачів, з якої `/git` читає `baseBranch`, `itemPrefix`, `commitSubject` і `linkedWorktree` |
 | 6 | `ledger-export` | Перетворює запис на файл передачі поза репозиторієм (`/handoff --export`) |
-| 7 | `scan-ledger-secrets` | Запобіжник для pre-commit: падає на тексті, схожому на секрет, у staged-записах (без шляхів — staged-файли в теці журналу), а також на staged-записі, який не може прочитати цілим (понад 64 МіБ), і називає його завеликим для перевірки |
+| 7 | `scan-ledger-secrets` | Запобіжник для pre-commit: падає на тексті, схожому на секрет, у staged-записах (без шляхів — staged-файли в теці журналу), а також на staged-записі, який не може прочитати цілим (понад 64 МіБ), і називає його завеликим для перевірки, або на названому шляху, якого немає в індексі |
 | 8 | `preflight` | `status [--scope main]`, `run <id>`, `done <id>` для кроків `preflight` з `kit.json` |
 | 9 | `evolution` | `status [--since-release [<tag>] \| --base <ref>]`, `init`, `bump <page>`, `check` для сторінок еволюції; `--help` перелічує їх |
 | 10 | `kit-repo` | `<plugin\|plugin@marketplace\|path> [--json]`: репозиторій GitHub, у якому відкривають issue про прогалину набору, з джерела marketplace плагіна, для `/close-out` і `/handoff` |

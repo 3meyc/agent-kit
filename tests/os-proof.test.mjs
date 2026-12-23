@@ -168,6 +168,15 @@ describe("kit proof", () => {
     assert.equal(proof(dir, [], { platform: process.platform }).code, 1);
     assert.equal(runIn(dir, ["--run", "--all"]).status, 1);
     assert.equal(proof(dir, ["--all"], { platform: process.platform }).code, 1);
+    // A passing check on a dirty tree records nothing: the closing line says this machine's OS is
+    // not recorded, never that it waits for the push.
+    writeFileSync(join(dir, "a.txt"), "b\n");
+    git(dir, "commit", "-qam", "chore: a new tree");
+    writeFileSync(join(dir, "dirt.txt"), "x\n");
+    const dirty = runIn(dir, ["--run"]);
+    assert.equal(dirty.status, 0, dirty.stdout + dirty.stderr);
+    assert.match(dirty.stdout, new RegExp(`kit proof --run: the check passed; not recorded for ${here} \\(see above\\); not proven yet on ${other}`));
+    rmSync(join(dir, "dirt.txt"));
     // A failing check fails --run, whatever the other OSes say.
     assert.equal(runIn(dir, ["--run"], { FAIL: "1" }).status, 1);
     assert.equal(proof(dir, ["--bogus"]).code, 2);

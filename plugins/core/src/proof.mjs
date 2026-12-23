@@ -78,7 +78,14 @@ export function runProof(root, args, options = {}) {
   const lines = osProofLines(config, { here, ci: ciState(read), local });
   for (const { line } of lines) print(`   ${line}`);
   if (all) return lines.every((entry) => entry.proven) ? 0 : 1;
-  const waiting = lines.filter((entry) => !entry.proven).map((entry) => entry.os);
-  if (waiting.length > 0) print(`kit proof --run: the check passed; not proven yet on ${waiting.join(", ")} (--all fails on that)`);
+  // This machine's own OS unproven after a passing check means it was not recorded (a dirty tree:
+  // the lines above say why), not that it waits for the push.
+  const unproven = lines.filter((entry) => !entry.proven).map((entry) => entry.os);
+  const waiting = unproven.filter((os) => os !== here);
+  const parts = [
+    ...(unproven.includes(here) ? [`not recorded for ${here} (see above)`] : []),
+    ...(waiting.length > 0 ? [`not proven yet on ${waiting.join(", ")}`] : []),
+  ];
+  if (parts.length > 0) print(`kit proof --run: the check passed; ${parts.join("; ")} (--all fails on that)`);
   return 0;
 }

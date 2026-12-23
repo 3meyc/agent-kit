@@ -13,10 +13,24 @@
  * **staged** blob, not the working copy — the index is what the commit will push — and fails with
  * the path and kind of each match, never the match itself, so the log does not leak it either.
  */
+import { existsSync, realpathSync } from "node:fs";
+import { isAbsolute, relative, resolve } from "node:path";
 import { LARGE_OUTPUT, gitRaw, runGit } from "../lib/git.mjs";
 import { isDirectRun } from "../lib/hook-utils.mjs";
 import { kitBrokenStop, readKit, rootFor } from "../lib/kit-config.mjs";
 import { findSecrets } from "./ledger-text.mjs";
+
+/**
+ * A named path as git's index names it: repo-relative with `/`. An absolute path inside the repo
+ * is made relative to the root (both resolved, so a symlinked temp folder still matches).
+ * @param {string} root @param {string} path
+ */
+function repoPath(root, path) {
+  if (!isAbsolute(path)) return path.replace(/\\/g, "/");
+  const real = (/** @type {string} */ p) => (existsSync(p) ? realpathSync(p) : p);
+  const inside = relative(real(root), real(path));
+  return (inside.startsWith("..") || isAbsolute(inside) ? path : inside).replace(/\\/g, "/");
+}
 
 /** The largest staged record it reads whole: the kit's limit for large git reads (64 MiB). */
 export const SCAN_LIMIT = LARGE_OUTPUT.maxBuffer;
@@ -29,9 +43,11 @@ export const SCAN_LIMIT = LARGE_OUTPUT.maxBuffer;
  * @returns {{ text: string } | { refuse: string }}
  */
 function stagedText(root, path, limit) {
-  const spec = `:${path.replace(/\\/g, "/")}`;
+  const spec = `:${repoPath(root, path)}`;
   const size = runGit(["cat-file", "-s", spec], { cwd: root });
-  if (size.status !== 0) return { text: "" };
+  // Not in the index under this name: fine when the file is gone too (a deletion commits no text),
+  // never when it is on disk, since an unresolved name would pass a staged record unread.
+  if (size.status !== 0) return existsSync(resolve(root, path)) ? { refuse: "not in the index under this path, so nothing of it was scanned; name it relative to the repo root, as git does" } : { text: "" };
   const bytes = Number(size.stdout.trim());
   if (bytes > limit) return { refuse: `too large to scan (${bytes} bytes, over the ${limit}-byte limit); split the record or take it out of the commit` };
   const shown = runGit(["show", spec], { cwd: root, maxBuffer: bytes + 1024 });
@@ -40,13 +56,17 @@ function stagedText(root, path, limit) {
   return { text: shown.stdout };
 }
 
-/** The staged (added, copied, modified, renamed) files in the ledger folder. @param {string} root */
+/**
+ * The staged (added, copied, modified, renamed) files in the ledger folder; null when git cannot
+ * list them, which stops the commit rather than scanning nothing.
+ * @param {string} root
+ */
 function stagedLedgerFiles(root) {
   try {
     const ledger = readKit(root).paths.ledger;
-    return (gitRaw(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", "--", ledger], root) ?? "").split("\0").filter(Boolean);
+    return gitRaw(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", "--", ledger], root, LARGE_OUTPUT)?.split("\0").filter(Boolean) ?? null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -59,7 +79,9 @@ function stagedLedgerFiles(root) {
 function scanStaged(root, paths, limit) {
   const hits = [];
   const unread = [];
-  for (const path of paths.length > 0 ? paths : stagedLedgerFiles(root)) {
+  const listed = paths.length > 0 ? paths : stagedLedgerFiles(root);
+  if (listed === null) return { hits, unread: ["(ledger folder): git could not list its staged files, so nothing was scanned"] };
+  for (const path of listed) {
     const staged = stagedText(root, path, limit);
     if ("refuse" in staged) unread.push(`${path}: ${staged.refuse}`);
     else for (const { kind } of findSecrets(staged.text)) hits.push(`${path}: ${kind}`);
