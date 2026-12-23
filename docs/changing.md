@@ -84,7 +84,9 @@ sequenceDiagram
    as loaded with `--plugin-dir`.
 4. **Land** on `dev` by merge, not by pull request: merge `dev` into the branch, run the checks,
    then `worktree-flow land` (or `/close-out`) and push `dev`. CI and its naming check run on that
-   push and must pass (see below). `main` moves only at release. The commit
+   push and must pass (see below); `kit release` refuses a commit whose CI is not green. CI runs on
+   Linux and Windows only: macOS is checked as the kit is developed, since every landing's local
+   check runs on a Mac. A session branch starts no CI. `main` moves only at release. The commit
    that fixes a reported gap says `Fixes #n`, and its CHANGELOG line cites `#n`.
 5. **Release** with `kit release` (next section): it moves the `## Unreleased` lines of
    [CHANGELOG.md](../CHANGELOG.md) under a dated entry, commits, and moves `stable` to that commit.

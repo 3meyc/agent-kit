@@ -27,7 +27,8 @@ Usage:
                                                (looking up to three more times, --retry seconds
                                                apart, default 10), or with none every run of
                                                <branch>'s newest commit when that commit holds it;
-                                               waits for each; when one is cancelled
+                                               waits for each, saying first which, then a "…" line
+                                               a minute while one runs and as each ends; when one is cancelled
                                                for a newer push, waits for the same workflow's
                                                run on a newer commit of <branch> that holds the
                                                commit, else it stays cancelled (at most 2 such
@@ -252,13 +253,21 @@ async function cmdRuns({ positional, values, flags }, at, out) {
  * Wait for run `id` to end: its last state, the exit code for it, and the line that says so.
  * @returns {Promise<{ run: import("../lib/forge.mjs").Run | null, code: number, line: string }>}
  */
-async function waitRun(at, id, values) {
+async function waitRun(at, id, values, onMinute = null) {
   const interval = pollInterval(values["--interval"]) * 1000;
   const minutes = num(values["--timeout"], 60);
-  const deadline = Date.now() + minutes * 60_000;
+  const started = Date.now();
+  const deadline = started + minutes * 60_000;
   let failures = 0;
   let last = null;
+  let told = 0;
   for (;;) {
+    // A line a minute while the run is open, so a long wait never looks like a hang.
+    const elapsed = Math.floor((Date.now() - started) / 60_000);
+    if (onMinute && elapsed > told && last?.state === "running") {
+      told = elapsed;
+      onMinute(last, elapsed);
+    }
     const { run, error } = runState(at.forge, id, at.options);
     if (error) {
       failures += 1;
@@ -442,13 +451,22 @@ async function cmdProof({ positional, values }, at, out) {
     return EXIT.none;
   }
   const ended = new Map();
+  // Progress as it happens: which runs it waits for, a line a minute while one is open, and a line
+  // as each ends; the report and the verdict follow, the verdict last as before.
+  const since = Date.now();
+  const clock = () => {
+    const s = Math.round((Date.now() - since) / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+  out(`waiting for ${runs.length} run(s) of ${short}: ${runs.map((run) => run.name || run.id).join(", ")}`);
   for (const first of runs) {
     let run = first;
     for (let handovers = 0; ; handovers += 1) {
       if (ended.has(run.id)) break;
-      const result = await waitRun(at, run.id, values);
+      const result = await waitRun(at, run.id, values, (open, minutes) => out(`  … ${open.name || open.id} still running (${minutes} min)`));
       const ran = result.run ?? run;
       const newer = result.code === EXIT.cancelled && base && handovers < MAX_HANDOVERS ? successorOf(at, base, ran, sha) : null;
+      if (!newer && ran.state && ran.state !== "running") out(`  … ${ran.name || ran.id} ended ${ran.state} at ${clock()}`);
       if (newer) {
         out(`${result.line}: cancelled for a newer push; run ${newer.id} of ${ran.name || "the same workflow"} on ${base} holds ${short}, waiting for it`);
         run = newer;

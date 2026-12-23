@@ -62,6 +62,8 @@ function standIn(name, answers) {
 }
 
 /** `main` with a stand-in, collecting what it prints; `proto` is PROTO_HOME (none by default). */
+const PROGRESS = /^(waiting for \d+ run\(s\) of |  … )/;
+
 async function forgeCi(cwd, env, ...argv) {
   const saved = { gh: process.env.FORGE_CI_GH, glab: process.env.FORGE_CI_GLAB, proto: process.env.PROTO_HOME, min: process.env.FORGE_CI_MIN_INTERVAL };
   process.env.FORGE_CI_GH = env.gh ?? join(root, "no-such-gh");
@@ -72,7 +74,10 @@ async function forgeCi(cwd, env, ...argv) {
   const lines = [];
   try {
     const code = await main(argv, { cwd, out: (line) => lines.push(line) });
-    return { code, out: lines.join("\n") };
+    // `proof`'s progress lines (what it waits for, a line a minute, a line as each run ends) are
+    // kept apart, so the report and its verdict are compared as before.
+    const isProgress = (line) => PROGRESS.test(line);
+    return { code, out: lines.filter((line) => !isProgress(line)).join("\n"), progress: lines.filter(isProgress) };
   } finally {
     for (const [key, name] of [["gh", "FORGE_CI_GH"], ["glab", "FORGE_CI_GLAB"], ["proto", "PROTO_HOME"], ["min", "FORGE_CI_MIN_INTERVAL"]]) {
       if (saved[key] === undefined) delete process.env[name];
@@ -424,9 +429,12 @@ describe("on GitHub", () => {
       "run view 5 --json databaseId": [run5("in_progress", null), run5("completed", "success")],
       "run view 5 --json jobs": [okJobs],
     });
-    const { code, out } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
+    const { code, out, progress } = await forgeCi(at.dir, { gh: gh.file }, "proof", "dev", "--interval", "0", "--retry", "0");
     assert.equal(code, EXIT.success);
     assert.equal(out, `5 success Checks — u5\n  ✓ lint\nproof for ${at.head.slice(0, 7)}: ✓ green (1 run(s): Checks)`);
+    // It says what it waits for before the wait, and when each run ends; the verdict stays last.
+    assert.equal(progress[0], `waiting for 1 run(s) of ${at.head.slice(0, 7)}: Checks`);
+    assert.match(progress[1], /^  … Checks ended success at \d+:\d\d$/);
   });
 
   test("proof follows a run cancelled for a newer push to the same workflow's run on the newer commit", async () => {
