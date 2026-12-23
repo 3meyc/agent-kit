@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - plugins/core/src/tools*.mjs
+      - plugins/core/src/launcher.mjs
+      - plugins/core/src/installs.mjs
       - plugins/core/tools.json
       - bin/agent-kit.mjs
       - package.json
@@ -16,6 +18,8 @@ on:
     branches: [dev, main]
     paths:
       - plugins/core/src/tools*.mjs
+      - plugins/core/src/launcher.mjs
+      - plugins/core/src/installs.mjs
       - plugins/core/tools.json
       - bin/agent-kit.mjs
       - package.json
