@@ -3,6 +3,10 @@ name: tools
 # `kit tools` on clean machines: install every pinned tool through the documented terminal command
 # (`npx --yes npm@11 exec --yes -- github:<repo>#<ref> tools`) on Linux, macOS and Windows, then confirm the shell runs each
 # pinned copy. Runs when the installer or its pins change, and by hand.
+# The paths are every file `kit tools` imports (from plugins/core/src/tools.mjs, transitively), plus
+# the entry, the pins, the package and this file; tests/ci.tools-workflow.test.mjs fails when they
+# and the import graph disagree. A vendored lib/ copy changes with its shared/ source, so lib/ is
+# enough. Keep both lists the same.
 on:
   workflow_dispatch:
   pull_request:
@@ -10,6 +14,12 @@ on:
       - plugins/core/src/tools*.mjs
       - plugins/core/src/launcher.mjs
       - plugins/core/src/installs.mjs
+      - plugins/core/src/update-check.mjs
+      - plugins/core/hooks/rtk-rewrite.mjs
+      - plugins/core/hooks/own-hooks.mjs
+      - plugins/core/lib/hook-utils.mjs
+      - plugins/core/lib/kit-config.mjs
+      - plugins/core/lib/shell-words.mjs
       - plugins/core/tools.json
       - bin/agent-kit.mjs
       - package.json
@@ -20,6 +30,12 @@ on:
       - plugins/core/src/tools*.mjs
       - plugins/core/src/launcher.mjs
       - plugins/core/src/installs.mjs
+      - plugins/core/src/update-check.mjs
+      - plugins/core/hooks/rtk-rewrite.mjs
+      - plugins/core/hooks/own-hooks.mjs
+      - plugins/core/lib/hook-utils.mjs
+      - plugins/core/lib/kit-config.mjs
+      - plugins/core/lib/shell-words.mjs
       - plugins/core/tools.json
       - bin/agent-kit.mjs
       - package.json
