@@ -60,8 +60,12 @@ describe("plugin fit", () => {
     assert.deepEqual(unfit.map((item) => item.id), ["python@agent-kit", "svelte@agent-kit"], "sdlc declares no fit, so it fits every repo");
     const note = pluginFitNote({ projectDir: app, paths: [app], userDir: user, plugins: PLUGINS }).split("\n");
     console.log(`# first line: ${note[0]}`);
-    assert.match(note[1], /^⚠︎ svelte@agent-kit is enabled \(your user settings\) but this repo shows none of its signs \(svelte in a package\.json, @sveltejs\/kit in a package\.json, svelte\.config\.js, …\); its skills still load here\. Fix: `kit plugin off svelte@agent-kit` \(into the repo's \.claude\/settings\.json\)\.$/);
+    assert.match(note[1], /^⚠︎ svelte@agent-kit is enabled \(your user settings\) but this repo shows none of its signs \(svelte in a package\.json, @sveltejs\/kit in a package\.json, svelte\.config\.js, …\); its skills still load here\. Fix: `kit plugin off svelte@agent-kit`\.$/);
     assert.equal(note.at(-1), "Tell the user this first, before any other work; run a fix only on their yes, and it holds from the next session.");
+    // F3: when managed settings decide every row, no fix is offered at the end either.
+    const managedOnly = fitText([{ id: "svelte@agent-kit", where: "managed settings", signals: [{ file: "svelte.config.js" }] }]).split("\n");
+    assert.match(managedOnly[0], /Managed settings enable it, which only whoever manages this machine can change\.$/);
+    assert.equal(managedOnly.at(-1), "Tell the user this first, before any other work.");
   });
 
   it("match: says nothing when the repo fits, or when the project switches the plugin off", () => {
@@ -119,7 +123,7 @@ describe("plugin fit", () => {
       ["my-rules@my-kit", "sdlc@agent-kit", "which is off in .claude/settings.json"],
     ]);
     const lines = depsText(off).split("\n");
-    assert.equal(lines[1], "⚠︎ my-rules@my-kit is enabled but does not load: it needs sdlc@agent-kit, which is off in .claude/settings.json; its rules, skills and hooks are missing. Fix: `kit plugin on sdlc@agent-kit` (into the repo's .claude/settings.json).");
+    assert.equal(lines[1], "⚠︎ my-rules@my-kit is enabled but does not load: it needs sdlc@agent-kit, which is off in .claude/settings.json; its rules, skills and hooks are missing. Fix: `kit plugin on sdlc@agent-kit`.");
     // F25: what it cannot see is said, not guessed.
     assert.match(lines.at(-1), /^Predicted from settings files; a `--plugin-dir` or MDM\/server-policy load may be unseen: check `\/plugin`\. Tell the user first/);
     assert.deepEqual(unloadedPlugins({ projectDir: app, userDir: user, sessionNames: new Set(["sdlc"]) }), [], "a --plugin-dir copy meets it");

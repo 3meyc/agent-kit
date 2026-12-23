@@ -106,9 +106,6 @@ export function switchFix(mode, id, where) {
   return where === LOCAL ? `kit plugin ${mode} ${id} --local` : `kit plugin ${mode} ${id}`;
 }
 
-/** The settings file a `switchFix` command writes. Pure. @param {string} fix */
-const fixFile = (fix) => (fix.endsWith("--local") ? LOCAL : ".claude/settings.json");
-
 /** Rows the dependency note lists one by one; the rest share one line. */
 export const DEPS_ROWS = 3;
 
@@ -167,13 +164,14 @@ export function depsText(unloaded) {
   if (unloaded.length === 0) return "";
   // It shares the checks hook's output budget (docs/spikes.md S10).
   const lines = unloaded.slice(0, DEPS_ROWS).map(({ id, dep, why, fix }) => {
-    const how = fix ? ` Fix: \`${fix}\` (into the repo's ${fixFile(fix)}).` : "";
+    const how = fix ? ` Fix: \`${fix}\`.` : "";
     return `⚠︎ ${id} is enabled but does not load: it needs ${dep}, ${why}; its rules, skills and hooks are missing.${how}`;
   });
   if (unloaded.length > DEPS_ROWS) lines.push(`⚠︎ and ${unloaded.length - DEPS_ROWS} more enabled plugins with a dependency that is not met; \`kit doctor\` lists them.`);
   // What the kit cannot see (F25): no hook input lists the loaded plugins, `--plugin-dir` is read
   // from the process list only where `ps` exists, and MDM, registry or server policy is no file.
-  lines.push("Predicted from settings files; a `--plugin-dir` or MDM/server-policy load may be unseen: check `/plugin`. Tell the user first; fix only on their yes, for next session.");
+  const fixable = unloaded.some(({ fix }) => fix);
+  lines.push(`Predicted from settings files; a \`--plugin-dir\` or MDM/server-policy load may be unseen: check \`/plugin\`. Tell the user first${fixable ? "; fix only on their yes, for next session" : ""}.`);
   return lines.join("\n");
 }
 
@@ -276,11 +274,14 @@ export function fitText(unfit) {
   const lines = unfit.slice(0, FIT_ROWS).map(({ id, where, signals }) => {
     const shows = signals.slice(0, 3).map(signalLabel).join(", ");
     const fix = switchFix("off", id, where);
-    const how = fix ? `Fix: \`${fix}\` (into the repo's ${fixFile(fix)}).` : "Managed settings enable it, which only whoever manages this machine can change.";
+    // The command names its file (`--local`) and says what it wrote, so the row does not (F1 room).
+    const how = fix ? `Fix: \`${fix}\`.` : "Managed settings enable it, which only whoever manages this machine can change.";
     return `⚠︎ ${id} is enabled (${where}) but this repo shows none of its signs (${shows}${signals.length > 3 ? ", …" : ""}); its skills still load here. ${how}`;
   });
   if (unfit.length > FIT_ROWS) lines.push(`⚠︎ and ${unfit.length - FIT_ROWS} more enabled plugins this repo shows no sign of; switch each off the same way.`);
-  lines.push("Tell the user this first, before any other work; run a fix only on their yes, and it holds from the next session.");
+  // With no row a command fixes (managed settings decide them all), there is no fix to offer (F3).
+  const fixable = unfit.some(({ id, where }) => switchFix("off", id, where));
+  lines.push(fixable ? "Tell the user this first, before any other work; run a fix only on their yes, and it holds from the next session." : "Tell the user this first, before any other work.");
   return lines.join("\n");
 }
 
