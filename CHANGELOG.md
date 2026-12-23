@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-23 — thirty-seventh `stable`
+
+`stable` points at the commit that adds this entry. Which OS a commit is proven on, and by what; kit release waits for green CI; the kit's scripts consolidated with no behaviour change
+
 What a project that updates should know first (each is told in full below):
 
 1. **New, optional: `kit.json` `osProof`** names the OSes a commit must be proven on and the ones hosted CI covers; **`kit proof [<ref>] [--run]`** says which OS is proven and by what. The machine you work on proves its own OS: a passing local check on a clean tree is recorded for that commit's tree. A project that sets no `osProof` sees no change.
