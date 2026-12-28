@@ -4,6 +4,11 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+What a project that updates should know first (each is told in full below):
+
+1. **`kit tools` now pins rtk 1.4.0**: run `kit tools` after updating. On 1.3.0 a Vitest 5 run under rtk showed no counts and no failing test's name, only its exit code; 1.4.0 shows both. A machine that put `vitest` into rtk's `exclude_commands` meanwhile can take the entry out afterwards.
+2. **A Vitest run that names its own `--reporter` is still cut at 2,000 characters under rtk**, on 1.4.0 too: read such a run with `test-summary`, which now also finds the JUnit file Vitest 5 writes by default, `.vitest/junit/output.xml`.
+
 - styles: `partner` holds its voice through a long session. Rule 3.7 gets a test instead of one more reminder: a report that opens with a status line, a count or a table is rewritten before it is sent, with two to four short first-person paragraphs first, the lists after and the proof left in the files. Example E6 now shows such a report. Both styles' rule 6.3 no longer pulls the other way: a longer reply still opens with the verdict, as a plain sentence and never a status line or a count, and a **TL;DR:** label is for a long answer, not a report. The rest of `discussion` reads as before.
 - session: `/close-out` and `/close-siblings` show Working together right after the opening paragraphs, before the buckets or the review table and the triage table, instead of last before the closing question, where a long close-out buried it. It is still answered in the same message as that question. Their last report, after the landing, opens with one to three short paragraphs too, before its lists; close-out's 250-word limit counts the lists only.
 - session: the closing reference says two things a week of orchestration taught. A starter passes on facts and answers to triage rows, never an approval: a push, a landing, a wider charter or a change on the user's machine is approved in the session that does it, and the relay line says so. And a follow-up taken from another session's note is checked against the current base before it is filed, since a release in between may have settled part of it. Text only; no command changes.

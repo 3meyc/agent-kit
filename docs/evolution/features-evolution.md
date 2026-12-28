@@ -1,7 +1,7 @@
 ---
 id: features-evolution
-version: 1.16.0
-last_verified: 2026-12-23
+version: 1.17.0
+last_verified: 2026-12-28
 ---
 
 # How the features grew
@@ -198,9 +198,14 @@ flowchart TD
     toolsExports["[core] One import path for the kit tools helpers<br/>tools.mjs re-exports every tools-probe helper, expandHome too"]
     ledgerRefuses --> toolsExports
   end
+  subgraph r39["39th stable, 12-28"]
+    voiceHolds["[styles] The voice holds through a long session<br/>a report opens with first-person paragraphs, lists after"]
+    vitest5Seen["[core] A Vitest 5 run shows its result again<br/>rtk 1.4.0 pinned; test-summary finds Vitest 5's JUnit file"]
+    voiceHolds --> vitest5Seen
+  end
   r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> r7 --> r8 --> r9 --> r10
   r10 --> r11 --> r12 --> r13 --> r14 --> r15 --> r16 --> r17 --> r18 --> r19 --> r20 --> r21
-  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34 --> r35 --> r36 --> r37 --> r38
+  r21 --> r22 --> r23 --> r24 --> r25 --> r27 --> r29 --> r30 --> r31 --> r32 --> r33 --> r34 --> r35 --> r36 --> r37 --> r38 --> r39
 
   classDef core fill:#a5d8ff,stroke:#1c7ed6,color:#0b3f75
   classDef sdlc fill:#d0bfff,stroke:#7048e8,color:#3b1f9e
@@ -209,12 +214,12 @@ flowchart TD
   classDef infrastructure fill:#dee2e6,stroke:#495057,color:#212529
   classDef styles fill:#fcc2d7,stroke:#d6336c,color:#6b1236
   classDef planned stroke-dasharray:5 5
-  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF,shellAsks,toolGaps,lintBuild,cheaperHooks,neverSilent,timedChecks,kitUpdate,leanRules,osProofF,honestNotices,toolsExports core
+  class sweep,remoteRef,userScope,ownSource,strictDoctor,machineDoctor,kitReleaseF,kitDev,changeReview,auditLessons,kitTools,oneLine,dotfiles,chatDiagrams,parityIgnore,knownFacts,leanChat,machineSetup,rideAlongs,smokeDist,appChat,editGuard,targetGate,cacheGuard,lintFinal,kitLauncher,newPluginsF,worktreeWarn,pluginFit,checkRunnerF,shellAsks,toolGaps,lintBuild,cheaperHooks,neverSilent,timedChecks,kitUpdate,leanRules,osProofF,honestNotices,toolsExports,vitest5Seen core
   class sdlcLessons,gapIssuesF,verifierPid,slimRecords,mockGate,processStats,finishSlices sdlc
   class ledgerTitle,evoPagesF,autoClose,devBranch,staleRemote,mainOnce,backlog,adoptInstall,triageOpen,uiFixes,landingsGit,backlogRows,flowMerge,ledgerHolds,workingTogether,yoursToCheck,cleanup,gitlabForge,fewerStops,parentPages,worktreesRetire,triageLanes,backlogReview,processGate,claimsFollow,guardedGit,familyBriefs,ciProofF,kitWritten,siblingsSafe,buildOwns,landInstall,nextColumn,landWaits,ledgerRefuses session
   class shortNames,webExt,narrowTriggers frameworks
   class firstPlugins,gitDep,docsCatch,winTests infrastructure
-  class discussionStyle,partnerStyle styles
+  class discussionStyle,partnerStyle,voiceHolds styles
 ```
 
 ## Legend
@@ -319,3 +324,5 @@ flowchart TD
 | Plugin notices say only what they can see | 2026-12-23 | CHANGELOG, thirty-seventh `stable`; `fix(core): the dependency notice reads managed settings and --plugin-dir, and says what it cannot see`; `fix(core): plugin notices leave the settings file to the fix command, and offer no fix when none exists` |
 | The ledger secret scan refuses what it cannot read | 2026-12-23 | CHANGELOG, thirty-eighth `stable`; `fix(session): the ledger secret scan refuses a record too large to read`; `fix(session, core): review of the A11 follow-ups` (#129) |
 | One import path for the kit tools helpers | 2026-12-23 | CHANGELOG, thirty-eighth `stable`; `feat(core): tools.mjs re-exports every tools-probe helper` (#128) |
+| The voice holds through a long session | 2026-12-28 | CHANGELOG, thirty-ninth `stable`; `fix(styles, session): the voice comes before the lists after long work`; `fix(styles, session): the last report opens with paragraphs too` |
+| A Vitest 5 run shows its result again | 2026-12-28 | CHANGELOG, thirty-ninth `stable`; `fix(core): kit tools pins rtk 1.4.0, which reads Vitest 5's report file`; `fix(core): test-summary finds the JUnit file Vitest 5 writes by default`; `docs(core): which Vitest output rtk 1.4.0 still cannot condense` |
