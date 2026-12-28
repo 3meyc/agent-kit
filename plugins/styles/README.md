@@ -18,7 +18,7 @@ claude plugin install styles@agent-kit --scope user
 | ID | Style | Select as | What it does |
 | --- | --- | --- | --- |
 | 1 | `discussion` | `styles:discussion` | A thinking partner for discussion. Discussion is the default unless the user names files to change or asks for the work; a discussion ends in keep, defer or drop; take a side first; detail only when it changes the decision; brevity in the reply, never in the checking; uncertainty in one line. Carries the chat markup convention: `_text_` is irony, `~~text~~` is a hint said between the lines. Keeps Claude Code's coding instructions (`keep-coding-instructions: true`) |
-| 2 | `partner` | `styles:partner` | The same thinking partner with a personality: a colleague over coffee, a little cheeky, humor when the moment brings it, and after long work a sentence or two of its own view before any report. Everything else is `discussion` word for word |
+| 2 | `partner` | `styles:partner` | The same thinking partner with a personality: a colleague over coffee, a little cheeky, humor when the moment brings it, and after long work a few short paragraphs of its own view before any report's lists. Everything else is `discussion` word for word |
 
 Pick one: both are opt-in, and enabling the plugin switches neither on.
 
@@ -29,7 +29,7 @@ derivation is a build step, as the vendored copies are: `npm run vendor` reads
 [output-styles/partner.md](output-styles/partner.md) and the overlay
 [scripts/styles/discussion.overlay.md](../../scripts/styles/discussion.overlay.md) and writes
 [output-styles/discussion.md](output-styles/discussion.md). The overlay names the only parts that
-differ (frontmatter, title, intro, items 3.1, 3.2, 3.3 and 3.7 of Voice, example E2); every other
+differ (frontmatter, title, intro, items 3.1, 3.2, 3.3 and 3.7 of Voice, examples E2 and E6); every other
 part is copied word for word and renumbered. `npm run check` fails when `discussion.md` is stale,
 and `tests/styles.derive.test.mjs` fails when a shared part differs. So edit `partner.md` and run
 `npm run vendor`; never edit `discussion.md`.

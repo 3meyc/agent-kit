@@ -102,6 +102,16 @@ test("Working together holds as many items as the session has, or none (#95)", (
   }
 });
 
+test("Working together comes after the opening paragraphs, before the lists and tables", () => {
+  for (const name of ["close-out", "close-siblings"]) {
+    const text = command(name);
+    assert.match(text, /comes right after the reply's opening paragraphs and before every list and table/, name);
+    assert.doesNotMatch(text, /the report ends with Working together|closes the resume, unless|right before this question/, name);
+  }
+  assert.match(command("close-out"), /\*\*Order in the reply\*\*: the opening paragraphs, \*\*Working together\*\*/);
+  assert.match(command("close-siblings"), /right after the opening paragraphs, before the review table and the triage table/);
+});
+
 test("close-siblings runs the whole suite and build on the merged tree, even as a child", () => {
   const text = command("close-siblings");
   assert.match(text, /with its three exceptions only: one narrowed command inline/);

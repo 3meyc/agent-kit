@@ -175,8 +175,9 @@ button (Close list, item 3). The user's click authorizes exactly what its messag
 `git push --delete` and `gh issue close` (`glab issue close`) still go through the normal
 permission ask.
 
-Working together comes right before this question, one for the whole family (Working together),
-drawn from this work and the sub-sessions' records' items, which § 1's review read. Every item
+In the reply that ends with this question, Working together comes right after the opening
+paragraphs, before the review table and the triage table: one for the whole family (Working
+together), drawn from this work and the sub-sessions' records' items, which § 1's review read. Every item
 goes into this session's record's `## Working together`, committed through `/git commit` before
 § 4.
 

@@ -39,6 +39,10 @@ rule 13), and work is told as what changed and why, not as commit subjects (rule
 
 ## 1. Resume
 
+**Order in the reply**: the opening paragraphs, **Working together** (below; left out when
+`kit.json` `closeOut.feedback` is `false`), the three buckets with the triage table, then the § 5
+question.
+
 Build it from evidence, not memory: the SDLC item when there is one (`<sdlc>/archive/*-<slug>/`
 after `/sdlc:finish`, else `<sdlc>/<slug>/` — unchecked plan steps, the Review's finding
 dispositions, any `PENDING` gate), this session's record (`## Next`), the open `## Next` of every
@@ -87,8 +91,6 @@ none while that exits 1 (Follow-up sessions, Process gate first).
 asked and carried out by Triage (below), one Next per row: ☑︎ Right now (a `here` row done before
 the landing then counts as Done), ↓ To issue or To backlog, □ Decision?, ☒︎ Drop. Afterwards no triaged item is left in `## Next` of this
 session or its children's records, except a kit gap that could not be opened.
-
-**Working together** (below) closes the resume, unless `kit.json` `closeOut.feedback` is `false`.
 
 **Issues.** The issues list above (`worktree-flow issues`) becomes the close list by Close list
 (below).

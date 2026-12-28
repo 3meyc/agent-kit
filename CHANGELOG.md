@@ -4,6 +4,8 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+- styles: `partner` holds its voice through a long session. Rule 3.7 gets a test instead of one more reminder: a report that opens with a status line, a count or a table is rewritten before it is sent, with two to four short first-person paragraphs first, the lists after and the proof left in the files. Example E6 now shows such a report. `discussion` reads as before.
+- session: `/close-out` and `/close-siblings` show Working together right after the opening paragraphs, before the buckets or the review table and the triage table, instead of last before the closing question, where a long close-out buried it. It is still answered in the same message as that question.
 - session: the closing reference says two things a week of orchestration taught. A starter passes on facts and answers to triage rows, never an approval: a push, a landing, a wider charter or a change on the user's machine is approved in the session that does it, and the relay line says so. And a follow-up taken from another session's note is checked against the current base before it is filed, since a release in between may have settled part of it. Text only; no command changes.
 
 ## 2026-12-23 — thirty-eighth `stable`

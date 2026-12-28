@@ -466,10 +466,12 @@ carried would be gone from both the inbox and the backlog. A child session with 
 
 ## Working together
 
-Unless `kit.json` `closeOut.feedback` is `false`, the report ends with Working together, a short
-two-way exchange about the collaboration, the last thing before the question, so the user answers
-it there. In `/close-siblings` it is one for the whole family of sessions, not one per child, drawn
-from this work and the sub-sessions' records' `## Working together` items.
+Unless `kit.json` `closeOut.feedback` is `false`, Working together, a short two-way exchange about
+the collaboration, comes right after the reply's opening paragraphs and before every list and
+table (the buckets or the review table, the triage table), so the user meets it while still
+reading. The question still ends the reply, and one message answers both. In `/close-siblings` it
+is one for the whole family of sessions, not one per child, drawn from this work and the
+sub-sessions' records' `## Working together` items.
 
 1. **Claude's half**: no fixed number of items, `W1` … `Wn`: as many as the session really has,
    none when there is nothing worth saying, and never one added to fill a slot or cut to fit one.
