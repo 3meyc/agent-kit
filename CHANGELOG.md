@@ -4,6 +4,10 @@ Each `stable` release gets one entry: date, the commit it points at, and what ch
 
 ## Unreleased
 
+## 2026-12-28 — thirty-ninth `stable`
+
+`stable` points at the commit that adds this entry. A Vitest 5 run shows its result under rtk again, with rtk 1.4.0 pinned and test-summary finding Vitest 5's JUnit file, and the partner voice holds through a long session
+
 What a project that updates should know first (each is told in full below):
 
 1. **`kit tools` now pins rtk 1.4.0**: run `kit tools` after updating. On 1.3.0 a Vitest 5 run under rtk showed no counts and no failing test's name, only its exit code; 1.4.0 shows both. A machine that put `vitest` into rtk's `exclude_commands` meanwhile can take the entry out afterwards.
