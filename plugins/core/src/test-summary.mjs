@@ -1,7 +1,8 @@
 // `test-summary`: the result of a test run, read from the JUnit and coverage files the run wrote,
 // in a few lines: the totals, each failure with its first message line and `file:line`, and the
-// coverage totals. For test output RTK cannot condense — Vitest in browser mode comes through its
-// `rtk vitest` filter raw and cut at 2,000 characters, totals and coverage lost (#94) — so the agent
+// coverage totals. For test output RTK cannot condense — a Vitest run that names its own reporter
+// comes through the `rtk vitest` filter raw and cut at 2,000 characters, totals and coverage lost
+// (#94); a plain run is condensed from rtk 1.4.0 on, browser mode included — so the agent
 // runs the tests with their output sent to a scratch file outside the repo (or one git ignores, so
 // core's shell-guard does not take it for an edit), then this, instead of grepping the log.
 //
