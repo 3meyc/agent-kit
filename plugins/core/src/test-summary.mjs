@@ -8,7 +8,8 @@
 //   test-summary [--junit <file>] [--coverage <file>] [--failures <n>]
 //
 // Without `--junit` it takes the first of `coverage/junit.xml`, `junit.xml`, `test-results/junit.xml`,
-// `reports/junit.xml`; without `--coverage`, the first of `coverage/coverage-summary.json`,
+// `reports/junit.xml`, `.vitest/junit/output.xml` (where Vitest 5's JUnit reporter writes when no
+// file is named); without `--coverage`, the first of `coverage/coverage-summary.json`,
 // `coverage/cobertura-coverage.xml`, `coverage/lcov.info` (none: no coverage line). Paths are from
 // the current folder. Exit 0 when nothing failed, 1 when a test failed or errored, 2 when no JUnit
 // file was found. A regular-expression reader, enough for the files test runners write, not a
@@ -17,7 +18,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { isDirectRun, runCommand } from "../lib/hook-utils.mjs";
 
-const JUNIT_CANDIDATES = ["coverage/junit.xml", "junit.xml", "test-results/junit.xml", "reports/junit.xml"];
+const JUNIT_CANDIDATES = ["coverage/junit.xml", "junit.xml", "test-results/junit.xml", "reports/junit.xml", ".vitest/junit/output.xml"];
 const COVERAGE_CANDIDATES = ["coverage/coverage-summary.json", "coverage/cobertura-coverage.xml", "coverage/lcov.info"];
 const DEFAULT_FAILURES = 10;
 const STALE_MS = 60 * 60_000;

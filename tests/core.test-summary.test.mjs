@@ -143,6 +143,9 @@ describe("test-summary main", () => {
     const old = (Date.now() - 3 * 3600_000) / 1000;
     utimesSync(join(dir, "reports/junit.xml"), old, old);
     assert.match(run(dir).lines[1], /older than an hour/);
+    const vitest5 = run(project("vitest5", { ".vitest/junit/output.xml": `<testsuites><testcase classname="a.test.ts" name="ok"/></testsuites>` }));
+    assert.equal(vitest5.code, 0);
+    assert.match(vitest5.lines[0], /^tests: 1 passed \(1 in 1 files; \.vitest\/junit\/output\.xml/);
     const missing = run(project("none", { "README.md": "x" }));
     assert.equal(missing.code, 2);
     assert.match(missing.lines[0], /no JUnit file/);
