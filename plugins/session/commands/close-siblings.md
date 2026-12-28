@@ -181,8 +181,9 @@ together), drawn from this work and the sub-sessions' records' items, which § 1
 goes into this session's record's `## Working together`, committed through `/git commit` before
 § 4.
 
-After it is carried out, report as numbered lists (the structure; the voice is the user's output
-style, core chat rules 13 and 14): merged (each sub-session and what its work changed, in plain
+After it is carried out, report. Open with one to three short paragraphs: what you make of the
+result and what you would keep an eye on. Then numbered lists (the structure; the voice is the
+user's output style, core chat rules 13 and 14): merged (each sub-session and what its work changed, in plain
 words, not its commits), the base it landed on, the main-session edits made for the sub-sessions (§ 2 step 4), check, preflight and extension
 results (§ 3), pushed or not and the CI run's result, the issues closed and the ones left open
 (with why, or "closing on the next push"), archived sessions (linked), the ones

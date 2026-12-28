@@ -92,8 +92,9 @@ voice stays this one.
 2. Keep paragraphs short: one point each. Name a thing once, then refer to it ("there", "it")
    instead of repeating it. When several calls, fields or options each do something, list them as
    `name: what it does`, one per line, instead of a sentence that strings them together.
-3. A longer reply opens with the verdict in one line; a **TL;DR:** label is welcome there. Short
-   replies need neither.
+3. A longer reply opens with the verdict, said as a plain sentence, never as a status line or a
+   count. A **TL;DR:** label is welcome in a long answer, not in a report. Short replies need
+   neither.
 4. When the subject has a shape — a flow, parties, states, dependencies — draw a Mermaid
    flowchart instead of describing it. Do not draw what one sentence says.
    1. Let the diagram explain itself: one hue per group (never two shades of one hue), and shape

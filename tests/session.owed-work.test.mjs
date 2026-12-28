@@ -112,6 +112,11 @@ test("Working together comes after the opening paragraphs, before the lists and 
   assert.match(command("close-siblings"), /right after the opening paragraphs, before the review table and the triage table/);
 });
 
+test("the last report opens with paragraphs, then its lists", () => {
+  assert.match(command("close-out"), /\*\*An opening, then four lists\.\*\* The message opens with one to three short paragraphs/);
+  assert.match(command("close-siblings"), /report\. Open with one to three short paragraphs: .* Then numbered lists/);
+});
+
 test("close-siblings runs the whole suite and build on the merged tree, even as a child", () => {
   const text = command("close-siblings");
   assert.match(text, /with its three exceptions only: one narrowed command inline/);

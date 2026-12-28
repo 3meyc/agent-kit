@@ -262,7 +262,10 @@ product or the way of working, not of git.
    file path unless the file is the area. The _why_ is the reason the change was made, in a few
    words. A line whose change closed an issue ends with it, `(owner/repo#n)`. Example:
    `report-export: failed rows listed after the run — users could not tell which rows were skipped (my-org/my-app#41).`
-3. **Four lists, in this order, each numbered, empty ones left out:**
+3. **An opening, then four lists.** The message opens with one to three short paragraphs, in the
+   voice of the user's output style: what you make of the result now that it is carried out, and
+   what you would keep an eye on. Item 1's sources bind its facts, not its opinions. Then the
+   lists, in this order, each numbered, empty ones left out:
    1. **Major changes** — at most seven lines, one per outcome the user would notice.
    2. **Process changes** — every file changed since the base under the ledger's process paths
       (`PROCESS_PATHS` in the plugin's `lib/hook-utils.mjs`: `CLAUDE.md`, `AGENTS.md`, `kit.json`,
@@ -284,7 +287,8 @@ product or the way of working, not of git.
 5. **A flow diagram only on request** (`with diagram` in the arguments, or asked in chat): the
    session's stages as a flowchart (at most six boxes, labels of a few words) before the lists. It
    costs tokens on every close-out, so it is never drawn unasked.
-6. **Under 250 words** without the diagram. Full sentences only where a line needs a reason;
+6. **Lists under 250 words**, the opening and the diagram not counted. In them, full sentences
+   only where a line needs a reason;
    no headings inside the message, the list names are enough.
 7. **Chat only.** The resume is not written into the record or the item: the record's Intent,
    Decisions and Next hold the same facts for agents, and a second copy would rot (the reason the
